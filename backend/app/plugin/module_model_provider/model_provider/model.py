@@ -1,0 +1,57 @@
+from tkinter import NO
+
+from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String
+from backend.app.core.base_model import DeptMixin, ModelMixin, TenantMixin, UserMixin
+
+
+class ModelProviderModel(ModelMixin, TenantMixin, UserMixin, DeptMixin):
+    """
+    模型提供商管理实体类
+    """
+
+    __tablename__: str = "model_provider"
+    __table_args__: dict[str, str] = {"comment": "模型供应商表"}
+
+    provider_id: Mapped[str] = mapped_column(
+        String(100), nullable=False, unique=True, index=True, comment="供应商稳定表示"
+    )
+    display_name: Mapped[str] = mapped_column(
+        String(100), unique=False, comment="展示名称"
+    )
+    provider_type: Mapped[str | None] = mapped_column(
+        String(32), nullable=True, default="opanai", comment="供应商适配类型，默认openai"
+    )
+
+    default_protocal: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, comment="默认协议，如openai_compatible"
+    )
+    base_url: Mapped[str] = mapped_column(
+        String(500), nullable=False, comment="模型请求基础 URL"
+    )
+    models_endpoint: Mapped[str | None] = mapped_column(
+        String(200), nullable=True, comment="聊天/通用模型列表端点"
+    )
+    embedding_base_url: Mapped[str | None] = mapped_column(
+        String(500), nullable=True, comment="Embedding 模型请求基础 URL"
+    )
+    embedding_models_endpoint: Mapped[str | None] = mapped_column(
+        String(200), nullable=True, comment="Embedding 模型列表端点"
+    )
+    rerank_base_url: Mapped[str | None] = mapped_column(
+        String(200), nullable=True, comment="Rerank 模型请求基础 URL"
+    )
+    rerank_models_endpoint: Mapped[str | None] = mapped_column(
+        String(200), nullable=True, comment="Rerank 模型列表端点"
+    )
+    api_key_env: Mapped[str | None] = mapped_column(
+        String(128), nullable=True, comment="API Key 环境变量名"
+    )
+    api_key: Mapped[str | None] = mapped_column(
+        String(500), nullable=True, comment="直接配置的 API Key"
+    )
+
+    capabilities: Mapped[list[str]] = mapped_column(
+        JSON, nullable=False, default=list, comment="支持能力： chat/embedding/rerank"
+    )
+

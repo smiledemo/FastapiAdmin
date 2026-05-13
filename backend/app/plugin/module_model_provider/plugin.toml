@@ -1,0 +1,6 @@
+name = "model provider"
+title = "模型管理"
+version = "1.0.0"
+description = "提供多AI模型供应商统一配置与管理能力，支持ollama、SiliconFlow、DashScope等OpenAI兼容接口，可配置Base URL、启用状态，管理已启用模型数量，实现多模型服务的统一接入。"
+optional = true
+tags = ["ai", "model", "provider"]

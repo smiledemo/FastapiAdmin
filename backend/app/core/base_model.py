@@ -144,6 +144,23 @@ class TenantMixin(MappedBase):
         comment="租户ID",
     )
 
+class DeptMixin(MappedBase):
+    """
+    部门隔离字段 Mixin
+
+    业务表通过 dept_id 关联 sys_dept，实现行级数据隔离。
+    """
+
+    __abstract__ = True
+
+    dept_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("sys_dept.id", ondelete="RESTRICT", onupdate="CASCADE"),
+        nullable=False,
+        default=1,
+        index=True,
+        comment="部门ID",
+    )
 
 class UserMixin(MappedBase):
     """
