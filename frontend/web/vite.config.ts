@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import vue from "@vitejs/plugin-vue";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -169,7 +169,7 @@ export default ({ mode }: { mode: string }) => {
         output: {
           manualChunks(id) {
             if (id.includes("node_modules")) {
-              if (id.includes("echarts")) return "echarts";
+              if (id.includes("echarts") || id.includes("zrender")) return "echarts";
               if (id.includes("element-plus")) return "element-plus";
               if (id.includes("@wangeditor-next")) return "wangeditor";
               if (id.includes("codemirror")) return "codemirror";
@@ -178,8 +178,29 @@ export default ({ mode }: { mode: string }) => {
               if (id.includes("highlight.js") || id.includes("highlightjs")) return "highlight";
               if (id.includes("xgplayer")) return "xgplayer";
               if (id.includes("markdown-it")) return "markdown";
-              const module = id.toString().split("node_modules/")[1].split("/")[0];
-              if (["birpc", "hookable", "tslib", "copy-anything"].includes(module)) return;
+              if (id.includes("@iconify-json")) return "iconify-icons";
+
+              const module = id
+                .toString()
+                // 兼容 pnpm 嵌套路径：node_modules/.pnpm/pkg@ver/node_modules/real-pkg/...
+                .replace(/^.*[/\\]node_modules[/\\]\.pnpm[/\\][^/\\]+[/\\]node_modules[/\\]/, "")
+                .split("node_modules/")
+                .pop()
+                ?.split("/")[0];
+              // 跳过被 tree-shake 清空的模块，避免生成空 chunk
+              if (
+                !module ||
+                [
+                  "birpc",
+                  "hookable",
+                  "tslib",
+                  "copy-anything",
+                  "danmu.js",
+                  "lodash-unified",
+                  "perfect-debounce",
+                ].includes(module)
+              )
+                return;
               return module;
             }
           },
@@ -201,6 +222,22 @@ export default ({ mode }: { mode: string }) => {
       },
     },
     plugins: [
+      // @vueuse/core 已发布产物中存在位置无效的 /* #__PURE__ */ 注释（单独成行或包裹对象字面量），
+      // 导致 Rollup 无法识别而告警。在构建阶段修复这些注释位置，从根源消除告警。
+      {
+        name: "fix-vueuse-pure-annotations",
+        enforce: "pre",
+        transform(code: string, id: string) {
+          if (id.includes("@vueuse/core") && id.endsWith(".js")) {
+            // 移除单独成行的 /* #__PURE__ */（不在函数调用前，Rollup 无法识别）
+            code = code.replace(/^\s*\/\* #__PURE__ \*\/\s*$/gm, "");
+            // 修复括号内包裹对象字面量的 /* #__PURE__ */，如 const x = (/* #__PURE__ */ { ... })
+            code = code.replace(/\(\/\* #__PURE__ \*\/\s*\{/g, "({");
+            return code;
+          }
+          return null;
+        },
+      } satisfies Plugin,
       vue(),
       tailwindcss(),
       AutoImport({

@@ -216,7 +216,7 @@
         </template>
 
         <template #footer>
-          <div class="dialog-footer" style="padding-right: var(--el-dialog-padding-primary)">
+          <div class="dialog-footer" :style="'padding-right: var(--el-dialog-padding-primary)'">
             <ElButton @click="handleCloseDialog">取消</ElButton>
             <ElButton v-if="dialogVisible.type !== 'detail'" type="primary" @click="handleSubmit">
               确定
@@ -446,6 +446,7 @@ const {
     },
     columnsFactory: (): ColumnOption<DictDataTable>[] => [
       { type: "selection", width: 48, fixed: "left" },
+      { type: "globalIndex", width: 56, label: "序号" },
       { prop: "dict_label", label: "标签", minWidth: 150, showOverflowTooltip: true },
       {
         prop: "status",

@@ -50,6 +50,7 @@
             autocomplete="off"
             show-password
             clearable
+            :placeholder="$t('login.placeholder.password')"
             @keyup="checkCapsLock"
             @keyup.enter="$emit('submit')"
           >
@@ -129,7 +130,7 @@
           </ElCheckbox>
           <ElLink
             type="primary"
-            :underline="false"
+            underline="never"
             class="inline-flex items-center text-sm !leading-[inherit]"
             @click="$emit('forget')"
           >

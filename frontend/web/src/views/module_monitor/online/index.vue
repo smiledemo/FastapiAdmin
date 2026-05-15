@@ -17,7 +17,11 @@
       @reset="onResetSearch"
     />
 
-    <ElCard class="fa-table-card" :style="{ 'margin-top': showSearchBar ? '12px' : '0' }">
+    <ElCard
+      shadow="hover"
+      class="fa-table-card"
+      :style="{ 'margin-top': showSearchBar ? '12px' : '0' }"
+    >
       <FaTableHeader
         v-model:columns="columnChecks"
         v-model:showSearchBar="showSearchBar"
@@ -161,6 +165,7 @@ const {
       page_size: 10,
     },
     columnsFactory: (): ColumnOption<OnlineUserTable>[] => [
+      { type: "globalIndex", width: 56, label: "序号" },
       {
         prop: "session_id",
         label: "会话编号",
