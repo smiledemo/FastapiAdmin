@@ -1,5 +1,9 @@
 from tkinter import NO
+from token import OP
+from typing import Optional
 
+from git import Tree
+from pydantic import Json
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String
 from backend.app.core.base_model import DeptMixin, ModelMixin, TenantMixin, UserMixin
@@ -54,4 +58,19 @@ class ModelProviderModel(ModelMixin, TenantMixin, UserMixin, DeptMixin):
     capabilities: Mapped[list[str]] = mapped_column(
         JSON, nullable=False, default=list, comment="支持能力： chat/embedding/rerank"
     )
+    enabled_models: Mapped[list[dict]] = mapped_column(
+        JSON, nullable=False, default=list, comment="已启用模型配置对象"
+    )
+    headers_json: Mapped[dict | None] = mapped_column(
+        JSON, nullable=True, comment="额外请求头"
+    )
+    extra_json: Mapped[dict | None] = mapped_column(
+        JSON, nullable=True, comment="扩展配置"
+    )
 
+    is_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, index=True, comment="供应商是否启用"
+    )
+    is_builtin: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, comment="是否内置"
+    )
