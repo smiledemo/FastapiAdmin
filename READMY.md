@@ -9,3 +9,6 @@ docker compose up --pull never
 
 - 每次接口请求时，都默认开启事务和占用数据库连接，后续可进行优化，拆分带事务和数据库连接的、不带二者的
 
+- 后端启动
+uv run main.py run --env=dev
+

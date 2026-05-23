@@ -6,7 +6,7 @@ from git import Tree
 from pydantic import Json
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String
-from backend.app.core.base_model import DeptMixin, ModelMixin, TenantMixin, UserMixin
+from app.core.base_model import DeptMixin, ModelMixin, TenantMixin, UserMixin
 
 
 class ModelProviderModel(ModelMixin, TenantMixin, UserMixin, DeptMixin):

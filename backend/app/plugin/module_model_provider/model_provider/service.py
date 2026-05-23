@@ -1,11 +1,11 @@
 
 from re import A
 
-from backend.app.api.v1.module_system.auth.schema import AuthSchema
-from backend.app.core.exceptions import CustomException
-from backend.app.plugin.module_model_provider import model_provider
-from backend.app.plugin.module_model_provider.model_provider.crud import ModelProviderCRUD
-from backend.app.plugin.module_model_provider.model_provider.schema import ModelProViderCreateSchema, ModelProviderOutSchema, ModelProviderQueryParam, ModelProviderUpdateSchema
+from app.api.v1.module_system.auth.schema import AuthSchema
+from app.core.exceptions import CustomException
+from app.plugin.module_model_provider import model_provider
+from app.plugin.module_model_provider.model_provider.crud import ModelProviderCRUD
+from app.plugin.module_model_provider.model_provider.schema import ModelProViderCreateSchema, ModelProviderOutSchema, ModelProviderQueryParam, ModelProviderUpdateSchema
 
 
 class ModelProviderService:

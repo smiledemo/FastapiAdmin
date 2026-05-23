@@ -2,13 +2,13 @@
 from collections.abc import Sequence
 from typing import Any
 
-from backend.app.api.v1.module_system.auth.schema import AuthSchema
-from backend.app.core.base_crud import CRUDBase
-from backend.app.plugin.module_model_provider.model_provider.model import ModelProviderModel
-from backend.app.plugin.module_model_provider.model_provider.schema import ModelProViderCreateSchema, ModelProviderOutSchema
+from app.api.v1.module_system.auth.schema import AuthSchema
+from app.core.base_crud import CRUDBase
+from app.plugin.module_model_provider.model_provider.model import ModelProviderModel
+from app.plugin.module_model_provider.model_provider.schema import ModelProViderCreateSchema, ModelProviderOutSchema, ModelProviderUpdateSchema
 
 
-class ModelProviderCRUD(CRUDBase[ModelProviderModel, ModelProViderCreateSchema]):
+class ModelProviderCRUD(CRUDBase[ModelProviderModel, ModelProViderCreateSchema, ModelProviderUpdateSchema]):
     """模型供应商管理数据层"""
 
     def __init__(self, auth: AuthSchema) -> None:

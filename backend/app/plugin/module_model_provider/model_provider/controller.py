@@ -6,10 +6,10 @@ from fastapi.responses import JSONResponse
 from app.core.logger import log
 from app.core.router_class import OperationLogRoute
 from app.common.response import ResponseSchema, SuccessResponse
-from backend.app.api.v1.module_system.auth.schema import AuthSchema
-from backend.app.core.base_params import PaginationQueryParam
-from backend.app.core.dependencies import AuthPermission
-from backend.app.plugin.module_model_provider.model_provider.schema import ModelProViderCreateSchema, ModelProviderOutSchema, ModelProviderQueryParam, ModelProviderUpdateSchema
+from app.api.v1.module_system.auth.schema import AuthSchema
+from app.core.base_params import PaginationQueryParam
+from app.core.dependencies import AuthPermission
+from app.plugin.module_model_provider.model_provider.schema import ModelProViderCreateSchema, ModelProviderOutSchema, ModelProviderQueryParam, ModelProviderUpdateSchema
 
 from .service import ModelProviderService
 

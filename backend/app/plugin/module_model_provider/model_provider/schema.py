@@ -5,8 +5,8 @@ from fastapi import Query
 from openai import BaseModel
 from pydantic import ConfigDict, Field
 
-from backend.app.common.enums import QueueEnum
-from backend.app.core.base_schema import BaseSchema, TenantBySchema, UserBySchema
+from app.common.enums import QueueEnum
+from app.core.base_schema import BaseSchema, TenantBySchema, UserBySchema
 
 
 class ModelProViderCreateSchema(BaseModel):
@@ -14,7 +14,7 @@ class ModelProViderCreateSchema(BaseModel):
 
     provider_id: str = Field(..., max_length=100, description="模型供应商稳定表示")
     display_name: str = Field(..., max_length=100, description="模型供应商展示名称")
-    provider_type: str = Field(..., default="openai", max_length=32, description="供应商适配类型，默认openai")
+    provider_type: str = Field(default="openai", max_length=32, description="供应商适配类型，默认openai")
     base_url: str = Field(..., max_length=500, description="模型请求基础 URL")
     api_key_env: str | None = Field(default=None, description="API Key 环境变量名")
     api_key: str | None = Field(default=None, description="API Key")
