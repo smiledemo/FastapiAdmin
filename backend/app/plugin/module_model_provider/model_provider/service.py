@@ -4,8 +4,8 @@ from re import A
 from app.api.v1.module_system.auth.schema import AuthSchema
 from app.core.exceptions import CustomException
 from app.plugin.module_model_provider import model_provider
-from app.plugin.module_model_provider.model_provider.crud import ModelProviderCRUD
-from app.plugin.module_model_provider.model_provider.schema import ModelProViderCreateSchema, ModelProviderOutSchema, ModelProviderQueryParam, ModelProviderUpdateSchema
+from app.plugin.module_model_provider.model_provider.crud import ModelProviderCRUD, ModelsManagerCRUD
+from app.plugin.module_model_provider.model_provider.schema import ModelProViderCreateSchema, ModelProviderOutSchema, ModelProviderQueryParam, ModelProviderUpdateSchema, ModelsManagerCreateSchema, ModelsManagerOutSchema, ModelsManagerUpdateSchema
 
 
 class ModelProviderService:
@@ -162,5 +162,135 @@ class ModelProviderService:
         返回:
         - None
         """
-        #TODO 后续加入模型供应商被使用后，不允许删除，重点是Embedding模型
+        #TODO 后续加入模型供应商中模型被使用后，不允许删除，重点是Embedding模型
         await ModelProviderCRUD.delete(id=id)
+
+    @classmethod
+    async def get_models_manager_page_service(
+        cls,
+        auth: AuthSchema,
+        page_no: int,
+        page_size: int,
+        search: ModelProviderQueryParam | None = None,
+        order_by: list[dict[str, str]] | None = None
+    ) -> dict:
+        """
+        模型管理分页查询
+
+        参数：
+        - auth(AuthSchema): 认证信息
+        - page_no(int): 页码(从1开始)
+        - page_size(int): 每页大小
+        - search(ModelProviderQueryParam): 查询参数
+        - order_by(list[dict[str, str]]): 排序字段列表
+
+        响应:
+        - dict: 分页结果（结构由`CURD`返回约定）
+        """
+        offset = (page_no - 1) * page_size
+        return await ModelsManagerCRUD(auth).page(
+            offset=offset,
+            limit=page_size,
+            search=search.__dict__ if search else {},
+            order_by=order_by or [{"id":"asc"}],
+            out_schema=ModelsManagerOutSchema
+        )
+    
+    @classmethod
+    async def get_models_manager_detail_by_id_service(
+        cls,
+        id: int,
+        auth: AuthSchema
+    ) -> dict:
+        """
+        模型管理详情查询
+
+        参数:
+        - id(int): 模型管理id
+        - auth(AuthSchema): 认证信息
+
+        响应:
+        - dict: 模型管理详情字典
+        """
+        detail = await ModelsManagerCRUD(auth).get(id=id)
+        if not detail:
+            raise CustomException("模型供应商对应的模型不存在")
+        return ModelsManagerOutSchema.model_validate(detail).model_dump()
+    
+    @classmethod
+    async def create_models_manager_service(
+        cls,
+        data: ModelsManagerCreateSchema,
+        auth: AuthSchema
+    ) -> dict:
+        """
+        新增模型管理信息
+
+        参数:
+        - data(ModelsManagerCreateSchema): 模型管理信息
+        - auth(AuthSchema): 认证信息
+
+        返回:
+        - dict: 新增后的模型信息字典
+        """
+        if not data.model_id:
+            raise CustomException("模型管理稳定表示不允许为空")
+        # 检查模型管理稳定表示是否存在
+        models_exist = await ModelsManagerCRUD(auth).get(model_id=data.model_id)
+        if models_exist:
+            raise CustomException("模型供应商对应的模型稳定表示已存在")
+        # 将pydantic转为字典
+        # exclude_unset=True只更新前端/调用方 “主动传过来” 的字段，忽略没传的字段，不覆盖为 None / 默认值。
+        models_manager_dict = data.model_dump(exclude_unset=True)
+        new_models_manager = await ModelsManagerCRUD(auth).create(data=models_manager_dict)
+        new_models_manager_dict = ModelsManagerOutSchema.model_validate(new_models_manager).model_dump()
+        return new_models_manager_dict
+    
+    @classmethod
+    async def update_models_manager_service(
+        cls,
+        id: int,
+        data: ModelsManagerUpdateSchema,
+        auth: AuthSchema
+    ) -> dict:
+        """
+        更新模型管理信息
+
+        参数:
+        - id(int): 模型管理id
+        - data(ModelsManagerUpdateSchema): 模型管理信息
+        - auth(AuthSchema): 认证信息
+
+        返回:
+        - dict: 更新后的模型信息字典
+        """
+        if not data.model_id:
+            raise CustomException("模型供应商对应的模型稳定表示不存在")
+        model_exist = await ModelsManagerCRUD(auth).get(id=id)
+        if not model_exist:
+            raise CustomException("模型供应商对应的模型不存在")
+        model_id_exist = await ModelsManagerCRUD(auth).get(model_id=data.model_id)
+        if model_id_exist and model_id_exist.id != id:
+            raise CustomException("模型供应商对应的模型稳定表示已存在")
+        models_manager_dict = data.model_dump(exclude_unset=True)
+        new_models_manager = await ModelsManagerCRUD(auth).update(id=id, data=models_manager_dict)
+        return ModelsManagerOutSchema.model_validate(new_models_manager).model_dump()
+    
+    @classmethod
+    async def delete_models_manager_service(
+        cls,
+        id: int,
+        auth: AuthSchema
+    ) -> None:
+        """
+        删除模型供应商对应的模型信息
+
+        参数:
+        - id(int): 模型id
+        - auth(AuthSchema): 认证信息
+
+        返回
+        - None
+        """
+        #TODO 后续加入模型被使用后不允许删除，尤其是Embedding模型
+        await ModelsManagerCRUD(auth).delete(id=id)

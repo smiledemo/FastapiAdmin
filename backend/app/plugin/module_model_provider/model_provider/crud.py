@@ -4,8 +4,8 @@ from typing import Any
 
 from app.api.v1.module_system.auth.schema import AuthSchema
 from app.core.base_crud import CRUDBase
-from app.plugin.module_model_provider.model_provider.model import ModelProviderModel
-from app.plugin.module_model_provider.model_provider.schema import ModelProViderCreateSchema, ModelProviderOutSchema, ModelProviderUpdateSchema
+from app.plugin.module_model_provider.model_provider.model import ModelProviderModel, ModelsManagerModel
+from app.plugin.module_model_provider.model_provider.schema import ModelProViderCreateSchema, ModelProviderOutSchema, ModelProviderUpdateSchema, ModelsManagerCreateSchema, ModelsManagerUpdateSchema
 
 
 class ModelProviderCRUD(CRUDBase[ModelProviderModel, ModelProViderCreateSchema, ModelProviderUpdateSchema]):
@@ -85,3 +85,22 @@ class ModelProviderCRUD(CRUDBase[ModelProviderModel, ModelProViderCreateSchema, 
         return await self.get(
             preload=preload,
             provider_id=provider_id)
+    
+
+class ModelsManagerCRUD(CRUDBase[ModelsManagerModel, ModelsManagerCreateSchema, ModelsManagerUpdateSchema]):
+    """
+    模型供应商对应的模型管理数据层
+    """
+
+    def __init__(self, auth: AuthSchema) -> None:
+        """
+        初始化模型供应商对应的模型管理数据层
+
+        参数:
+        - auth(AuthSchema): 认证信息（含 DB 会话等上下文信息）
+
+        返回:
+        - None
+        """
+        self.auth = auth
+        super().__init__(model=ModelsManagerModel, auth=auth)

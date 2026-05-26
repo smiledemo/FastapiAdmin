@@ -2,6 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path
 from fastapi.responses import JSONResponse
+from regex import F
 
 from app.core.logger import log
 from app.core.router_class import OperationLogRoute
@@ -9,7 +10,7 @@ from app.common.response import ResponseSchema, SuccessResponse
 from app.api.v1.module_system.auth.schema import AuthSchema
 from app.core.base_params import PaginationQueryParam
 from app.core.dependencies import AuthPermission
-from app.plugin.module_model_provider.model_provider.schema import ModelProViderCreateSchema, ModelProviderOutSchema, ModelProviderQueryParam, ModelProviderUpdateSchema
+from app.plugin.module_model_provider.model_provider.schema import ModelProViderCreateSchema, ModelProviderOutSchema, ModelProviderQueryParam, ModelProviderUpdateSchema, ModelsManagerCreateSchema, ModelsManagerOutSchema, ModelsManagerQueryParam, ModelsManagerUpdateSchema
 
 from .service import ModelProviderService
 
@@ -144,3 +145,136 @@ async def delete_model_provider(
     await ModelProviderService.delete_model_provider_service(id=id, auth=auth)
     log.info(f"删除模型供应商成功 {id}")
     return SuccessResponse(msg="删除模型供应商成功")
+
+@ModelProviderRouter.get(
+    "/models-manager-list",
+    summary="模型供应商对应模型列表",
+    description="模型供应商对应模型列表",
+    response_model=ResponseSchema[list[ModelsManagerOutSchema]]
+
+)
+async def get_models_manager_list(
+    page: Annotated[PaginationQueryParam, Depends()],
+    search: Annotated[ModelsManagerQueryParam, Depends()],
+    auth: Annotated[AuthSchema, Depends(AuthPermission(["models_manager:get:list"]))]
+) -> JSONResponse:
+    """
+    查询模型供应商对应的模型列表
+
+    参数:
+    - page(PaginationQueryParam): 分页查询参数
+    - search(ModelsManagerQueryParam): 查询参数
+    - auth(AuthSchema): 认证信息
+
+    响应:
+    - JSONResponse: 分页查询结果JSON响应
+    """
+
+    result_dict = await ModelProviderService.get_models_manager_page_service(
+        auth=auth,
+        page_no=page.page_no,
+        page_size=page.page_size,
+        search=search,
+        order_by=page.order_by
+    )
+    log.info("模型供应商对应的模型管理列表查询成功")
+    return SuccessResponse(data=result_dict, msg="模型供应商对应的模型管理列表查询成功")
+
+@ModelProviderRouter.get(
+    "/models-manager-detail/{id}",
+    summary="查询模型供应商对应的模型详情",
+    description="查询模型供应商对应的模型详情",
+    response_model=ResponseSchema[ModelsManagerOutSchema]
+)
+async def get_models_manager_detail(
+    id: Annotated[int, Path(description="模型管理id")],
+    auth: Annotated[AuthSchema, Depends(AuthPermission(["models_manager:get:detail"]))]
+) -> JSONResponse:
+    """
+    根据id查询模型供应商对应的模型信息
+
+    参数:
+    - id(int): 模型id
+    - auth(AuthSchema): 认证信息
+
+    返回:
+    - JSONResponse: 模型信息查询结果JSON响应
+    """
+
+    result_dict = await ModelProviderService.get_models_manager_detail_by_id_service(auth=auth, id=id)
+    log.info(f"模型供应商对应的模型管理详情查询成功: {id}")
+    return SuccessResponse(data=result_dict, msg="模型供应商对应的模型管理详情查询成功")
+
+@ModelProviderRouter.post(
+    "/create-manager-models",
+    summary="新增模型供应商对应的模型信息",
+    description="新增模型供应商对应的模型信息",
+    response_model=ResponseSchema[ModelsManagerOutSchema]
+)
+async def create_manager_models(
+    data: ModelsManagerCreateSchema,
+    auth: Annotated[AuthSchema, Depends(AuthPermission(["models_manager:post:create"]))]
+) -> JSONResponse:
+    """
+    新增模型供应商对应的模型信息
+
+    参数:
+    - data(ModelsManagerCreateSchema): 模型供应商对应的模型信息
+    - auth(AuthSchema): 认证信息
+
+    返回:
+    - JSONResponse: 新增模型信息结果JSON响应
+    """
+    result_dict = await ModelProviderService.create_models_manager_service(auth=auth, data=data)
+    log.info(f"新增模型供应商对应的模型信息成功：{result_dict}")
+    return SuccessResponse(data=result_dict, msg="新增模型供应商对应的模型信息成功：")
+
+@ModelProviderRouter.put(
+    "/update-manager-models/{id}",
+    summary="修改模型供应商对应的模型信息",
+    description="修改模型供应商对应的模型信息",
+    response_model=ResponseSchema[ModelsManagerOutSchema]
+)
+async def update_manager_models(
+    id: Annotated[int, Path(description="模型id")],
+    data: ModelsManagerUpdateSchema,
+    auth: Annotated[AuthSchema, Depends(AuthPermission(["models_manager:put:update"]))]
+) -> JSONResponse:
+    """
+    更新模型供应商对应的模型信息
+
+    参数:
+    - id(int): 模型id
+    - data(ModelsManagerUpdateSchema): 更新模型信息
+    - auth(AuthSchema): 认证信息
+
+    返回
+    - JSONResponse: 更新模型信息结果JSON响应
+    """
+    result_dict = await ModelProviderService.update_models_manager_service(id=id, data=data, auth=auth)
+    log.info(f"更新模型供应商对应的模型信息成功：{result_dict}")
+    return SuccessResponse(data=result_dict, msg="更新模型供应商对应的模型信息成功：")
+
+@ModelProviderRouter.delete(
+    "/delete-manager-models/{id}",
+    summary="删除模型供应商对应的模型信息",
+    description="删除模型供应商对应的模型信息",
+    response_model=ResponseSchema[None]
+)
+async def delete_manager_models(
+    id: Annotated[int, Path(description="模型信息id")],
+    auth: Annotated[AuthSchema, Depends(AuthPermission(["models_manager:delete:delete"]))]
+) -> JSONResponse:
+    """
+    删除模型供应商对应的模型信息
+
+    参数:
+    - id(int): 模型id
+    - auth(AuthSchema): 认证信息
+
+    返回
+    - JSONResponse: 删除模型信息JSON响应
+    """
+    await ModelProviderService.delete_models_manager_service(id=id, auth=auth)
+    log.info(f"删除模型供应商对应的模型信息成功")
+    return SuccessResponse(msg="删除模型供应商对应的模型信息成功")

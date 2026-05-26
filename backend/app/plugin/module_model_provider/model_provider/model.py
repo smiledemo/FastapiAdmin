@@ -5,7 +5,7 @@ from typing import Optional
 from git import Tree
 from pydantic import Json
 from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, Nullable, String
 from app.core.base_model import DeptMixin, ModelMixin, TenantMixin, UserMixin
 
 
@@ -21,7 +21,7 @@ class ModelProviderModel(ModelMixin, TenantMixin, UserMixin, DeptMixin):
         String(100), nullable=False, unique=True, index=True, comment="供应商稳定表示"
     )
     display_name: Mapped[str] = mapped_column(
-        String(100), unique=False, comment="展示名称"
+        String(100), nullable=False, comment="展示名称"
     )
     provider_type: Mapped[str | None] = mapped_column(
         String(32), nullable=True, default="opanai", comment="供应商适配类型，默认openai"
@@ -73,4 +73,44 @@ class ModelProviderModel(ModelMixin, TenantMixin, UserMixin, DeptMixin):
     )
     is_builtin: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, comment="是否内置"
+    )
+
+class ModelsManagerModel(ModelMixin, TenantMixin, UserMixin, DeptMixin):
+    """
+    模型供应商对应的模型配置
+    """
+    
+    __tablename__: str = "model_provider_models"
+    __table_args__: dict[str, str] = {"comment": "模型供应商对应的模型配置表"}
+
+    model_id: Mapped[str] = mapped_column(
+        String(100), Nullable=False, unique=True, index=True, comment="模型配置稳定表示"
+    )
+
+    model_provider_id: Mapped[int] = mapped_column(
+        Integer, nullable=False, comment="模型供应商id"
+    )
+
+    display_name: Mapped[str | None] = mapped_column(
+        String(100), Nullable=True, comment="模型展示名称" 
+    )
+
+    model_type: Mapped[str] = mapped_column(
+        String(50), nullable=False, comment="模型类型"
+    )
+
+    protocol_override: Mapped[str | None] = mapped_column(
+        String(100), nullable=True, comment="协议覆盖"
+    )
+
+    base_url_override: Mapped[str | None] = mapped_column(
+        String(100), nullable=True, comment="base url 覆盖"
+    )
+
+    dimension: Mapped[int | None] = mapped_column(
+        Integer, nullable=True, comment="维度"
+    )
+
+    batch_size: Mapped[int | None] = mapped_column(
+        Integer, nullable=True, comment="batch size"
     )
