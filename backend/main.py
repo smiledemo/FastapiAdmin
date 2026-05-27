@@ -96,7 +96,7 @@ def run(
             app="main:create_app",
             host=settings.SERVER_HOST,
             port=settings.SERVER_PORT,
-            reload=env.value == EnvironmentEnum.DEV.value,
+            reload=False,
             factory=True,
             log_config=None,
         )

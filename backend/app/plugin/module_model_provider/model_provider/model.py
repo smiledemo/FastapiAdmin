@@ -84,7 +84,7 @@ class ModelsManagerModel(ModelMixin, TenantMixin, UserMixin, DeptMixin):
     __table_args__: dict[str, str] = {"comment": "模型供应商对应的模型配置表"}
 
     model_id: Mapped[str] = mapped_column(
-        String(100), Nullable=False, unique=True, index=True, comment="模型配置稳定表示"
+        String(100), nullable=False, unique=True, index=True, comment="模型配置稳定表示"
     )
 
     model_provider_id: Mapped[int] = mapped_column(
@@ -92,7 +92,7 @@ class ModelsManagerModel(ModelMixin, TenantMixin, UserMixin, DeptMixin):
     )
 
     display_name: Mapped[str | None] = mapped_column(
-        String(100), Nullable=True, comment="模型展示名称" 
+        String(100), nullable=True, comment="模型展示名称" 
     )
 
     model_type: Mapped[str] = mapped_column(

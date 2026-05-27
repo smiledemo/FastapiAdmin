@@ -14,7 +14,7 @@ from app.plugin.module_model_provider.model_provider.schema import ModelProVider
 
 from .service import ModelProviderService
 
-ModelProviderRouter = APIRouter(route_class=OperationLogRoute, prefix="/model-provide", tags=["模型供应商管理"])
+ModelProviderRouter = APIRouter(route_class=OperationLogRoute, prefix="/model-provider", tags=["模型供应商管理"])
 
 @ModelProviderRouter.get(
     "/list",
