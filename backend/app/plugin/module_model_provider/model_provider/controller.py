@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path
+from fastapi import APIRouter, Depends, Path, Query
 from fastapi.responses import JSONResponse
 from regex import F
 
@@ -278,3 +278,25 @@ async def delete_manager_models(
     await ModelProviderService.delete_models_manager_service(id=id, auth=auth)
     log.info(f"删除模型供应商对应的模型信息成功")
     return SuccessResponse(msg="删除模型供应商对应的模型信息成功")
+
+@ModelProviderRouter.get(
+    "/models/v2",
+    summary="获取 v2 格式的模型列表",
+    description="获取 v2 格式的模型列表",
+    response_model=ResponseSchema[list[ModelsManagerOutSchema]]
+)
+async def get_v2_models(
+    auth: Annotated[AuthSchema, Depends(AuthPermission(["models_manager:get:model_v2_list"]))],
+    model_type: Annotated[str, Query(description="模型类型")]="chat"
+) -> JSONResponse:
+    """
+    获取 v2 格式的模型列表，按 provider 分组。
+
+    v2 模型 spec 格式: provider_id:model_id
+    返回数据供前端选择器使用
+    """
+
+    result = await ModelProviderService.get_models_group_by_provider_service(model_type=model_type, auth=auth)
+    log.info(f"获取 v2 格式的模型列表成功：{result}")
+    return SuccessResponse(data=result, msg="获取 v2 格式的模型列表成功")
+    

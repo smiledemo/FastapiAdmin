@@ -1,4 +1,5 @@
 
+from collections import defaultdict
 from re import A
 
 from app.api.v1.module_system.auth.schema import AuthSchema
@@ -294,3 +295,41 @@ class ModelProviderService:
         """
         #TODO 后续加入模型被使用后不允许删除，尤其是Embedding模型
         await ModelsManagerCRUD(auth).delete(id=id)
+
+    @classmethod
+    async def get_models_group_by_provider_service(
+        cls,
+        model_type: str,
+        auth: AuthSchema
+    ) -> list[dict]:
+        """
+        根据模型类型查询模型集合，并根据模型供应商分组
+
+        参数:
+        - model_type(str): 模型类型
+        - auth(AuthSchema): 认证信息
+
+        返回:
+        - dict: 根据模型供应商分组后的信息
+        """
+        # 根据模型类型查询模型集合
+        search = {"model_type": model_type}
+        models_result = await ModelsManagerCRUD(auth).list(search=search)
+        # model_list = [ModelsManagerOutSchema.model_validate(model).model_dump() for model in models_result]
+        # 根据模型供应商 provider_id 分组
+        group_model = defaultdict(list)
+        for model in models_result:
+            group_model[model.model_provider_id].append(model)
+
+        # 进一步转换为list格式
+        model_list = []
+        for provider_id, models in group_model.items():
+            list = [
+                ModelsManagerOutSchema.model_validate(model).model_dump() for model in models
+            ]
+            model_list.append({
+                "provider_id": provider_id,
+                "models": list
+            })
+        
+        return model_list

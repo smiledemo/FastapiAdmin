@@ -26,7 +26,7 @@ passlib==1.7.4                         # 密码加密
 prefect>=3.5.0,<4                      # 工作流编排（与 typer>=0.19 兼容；部署与 requirements.txt 一致）
 pillow==11.0.0                         # 图片处理
 psutil==6.1.0                          # 系统信息
-psycopg==3.3.2                         # PostgreSQL 异步操作数据库
+psycopg[pool]==3.3.2                         # PostgreSQL 异步操作数据库
 psycopg-binary==3.3.2                  # PostgreSQL 异步操作数据库二进制版本
 pydantic-settings==2.5.2               # 配置设置
 pydantic-validation-decorator==0.1.4   # 模型验证
@@ -36,9 +36,12 @@ python-multipart==0.0.9                # request.form() 对表单进行「解析
 redis==7.1.0                           # Redis 异步操作数据库
 rich==13.9.4                           # 终端打印美化
 tomli>=2.0.1; python_version < "3.15"  # 解析 plugin.toml（3.11+ 用标准库 tomllib）
+tomli-w>=1.0.0; python_version < "3.15"
 sqlalchemy==2.0.45                     # 数据库ORM
 sqlglot[rs]==27.8.0                    # sql 解析
 typer==0.19.0                          # 命令行工具
 user-agents==2.2.0                     # 获取用户UA
 uvicorn==0.30.6                        # uvicorn web 框架
 websockets>=15.0.1,<16.0               # websocket（prefect>=3.5 需 >=15.0.1；与部署 requirements.txt 一致）
+PyMuPDF>=1.24.0,<2.0.0
+langchain-text-splitters>=1.0.0,<2.0.0
