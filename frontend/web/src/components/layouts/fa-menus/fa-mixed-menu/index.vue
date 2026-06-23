@@ -1,6 +1,6 @@
 <!-- 混合菜单 -->
 <template>
-  <div id="app-menu-top-left" class="relative box-border flex-c w-full overflow-hidden">
+  <div id="app-menu-top-left" class="relative box-border flex items-center w-full overflow-hidden">
     <!-- 左侧滚动按钮 -->
     <div v-show="showLeftArrow" class="button-arrow" @click="scroll('left')">
       <ElIcon>
@@ -16,11 +16,11 @@
       @scroll="handleScroll"
       @wheel="handleWheel"
     >
-      <div class="box-border flex-c shrink-0 flex-nowrap h-15 whitespace-nowrap">
+      <div class="box-border flex items-center shrink-0 flex-nowrap h-15 whitespace-nowrap">
         <template v-for="item in processedMenuList" :key="item.meta.title">
           <div
             v-if="!item.meta.isHide"
-            class="menu-item relative shrink-0 h-10 px-3 text-sm flex-c c-p hover:text-theme"
+            class="menu-item relative shrink-0 h-10 px-3 text-sm flex items-center cursor-pointer hover:text-theme"
             :class="{
               'menu-item-active text-theme': item.isActive,
             }"
@@ -222,28 +222,6 @@ const initScrollState = (): void => {
 
 onMounted(initScrollState);
 </script>
-
-<style scoped>
-@reference '@styles/core/tailwind.css';
-
-.button-arrow {
-  @apply absolute 
-    top-1/2
-    z-2 
-    flex
-    items-center
-    justify-center
-    size-7.5
-    text-g-600 
-    cursor-pointer
-    rounded 
-    transition-all
-    duration-300
-    -translate-y-1/2 
-    hover:text-g-900 
-    hover:bg-g-200;
-}
-</style>
 
 <style scoped>
 :deep(.el-scrollbar__bar.is-horizontal) {

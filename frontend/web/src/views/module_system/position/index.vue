@@ -13,18 +13,11 @@
       :show-search="true"
       :disabled-search="false"
       :default-expanded="false"
+      include-audit
+      :audit-item-options="{ showTenantId: true }"
       @search="handleSearchBarSearch"
       @reset="onResetSearch"
-    >
-      <template #created_id>
-        <FaUserTableSelect
-          :model-value="searchForm.created_id == null ? undefined : searchForm.created_id"
-          @update:model-value="(v: number | undefined) => (searchForm.created_id = v)"
-          @confirm-click="afterUserSelectSearch"
-          @clear-click="afterUserSelectSearch"
-        />
-      </template>
-    </FaSearchBar>
+    />
 
     <ElCard
       shadow="hover"
@@ -45,7 +38,9 @@
             :perm-delete="['module_system:position:delete']"
             :perm-patch="['module_system:position:patch']"
             :delete-loading="batchDeleting"
-            @add="handleOpenDialog('create')"
+            :create-loading="createLoading"
+            :more-loading="moreLoading"
+            @add="handleAdd"
             @export="openExport"
             @delete="handleBatchDelete"
             @more="handleMoreClick"
@@ -68,7 +63,7 @@
     <FaDialog
       v-model="dialogVisible.visible"
       :title="dialogVisible.title"
-      width="720px"
+      width="640px"
       dialog-class="crud-embed-dialog"
       modal-class="crud-embed-dialog"
       :form-mode="dialogVisible.type"
@@ -104,8 +99,8 @@
         >
           <template #status>
             <ElRadioGroup v-model="formData.status">
-              <ElRadio value="0">启用</ElRadio>
-              <ElRadio value="1">停用</ElRadio>
+              <ElRadio :value="0">启用</ElRadio>
+              <ElRadio :value="1">停用</ElRadio>
             </ElRadioGroup>
           </template>
         </FaForm>
@@ -123,6 +118,7 @@
 </template>
 
 <script setup lang="ts">
+import { h } from "vue";
 import { useTable } from "@/hooks/core/useTable";
 import { useImportExport } from "@/hooks/core/useImportExport";
 import { useCrudDialog } from "@/hooks/core/useCrudDialog";
@@ -140,19 +136,12 @@ import { useAuth } from "@/hooks/core/useAuth";
 import { useUserStore } from "@stores";
 import type { IObject } from "@/components/modal/types";
 import type { SearchFormItem } from "@/components/forms/fa-search-bar/index.vue";
+import type FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
 import type { FormItem } from "@/components/forms/fa-form/index.vue";
-import FaUserTableSelect from "@/components/forms/fa-search-bar/FaUserTableSelect.vue";
-import FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
-import FaForm from "@/components/forms/fa-form/index.vue";
+import type FaForm from "@/components/forms/fa-form/index.vue";
 import FaButtonTable from "@/components/forms/fa-button-table/index.vue";
-import {
-  ElTag,
-  ElMessage,
-  ElTooltip,
-  ElDropdown,
-  ElDropdownMenu,
-  ElDropdownItem,
-} from "element-plus";
+import { resolveStatusColumns } from "@utils";
+import { ElMessage, ElTooltip, ElDropdown, ElDropdownMenu, ElDropdownItem } from "element-plus";
 
 defineOptions({
   name: "Position",
@@ -165,7 +154,7 @@ const userStore = useUserStore();
 
 type PositionSearchForm = {
   name?: string;
-  status?: string;
+  status?: number;
   created_time?: string[];
   created_id?: number;
 };
@@ -310,8 +299,8 @@ const searchBarRef = ref<InstanceType<typeof FaSearchBar> | null>(null);
 const searchBarRules: Record<string, unknown> = {};
 
 const statusOptions = ref([
-  { label: "启用", value: "0" },
-  { label: "停用", value: "1" },
+  { label: "启用", value: 0 },
+  { label: "停用", value: 1 },
 ]);
 
 const positionSearchItems = computed<SearchFormItem[]>(() => [
@@ -334,32 +323,14 @@ const positionSearchItems = computed<SearchFormItem[]>(() => [
     },
     span: 6,
   },
-  {
-    label: "创建时间",
-    key: "created_time",
-    type: "datetimerange",
-    span: 6,
-    props: {
-      type: "datetimerange",
-      rangeSeparator: "至",
-      startPlaceholder: "开始日期",
-      endPlaceholder: "结束日期",
-      format: "YYYY-MM-DD HH:mm:ss",
-      valueFormat: "YYYY-MM-DD HH:mm:ss",
-      style: { width: "100%" },
-    },
-  },
-  {
-    label: "创建人",
-    key: "created_id",
-    type: "input",
-    span: 6,
-  },
 ]);
 
 const faTableRef = ref<{ elTableRef?: { clearSelection: () => void } } | null>(null);
 const { selectedRows, selectedIds, batchDeleting, onTableSelectionChange } =
   useTableSelection<PositionTable>();
+
+const createLoading = ref(false);
+const moreLoading = ref(false);
 
 const opCtx = {
   onDetail: (id: number) => void handleOpenDialog("detail", id),
@@ -390,7 +361,7 @@ const {
       page_no: 1,
       page_size: 10,
     },
-    columnsFactory: (): ColumnOption<PositionTable>[] => [
+    columnsFactory: resolveStatusColumns<PositionTable>(() => [
       { type: "selection", width: 48, fixed: "left" },
       { type: "globalIndex", width: 56, label: "序号" },
       { prop: "name", label: "岗位名称", minWidth: 100, showOverflowTooltip: true },
@@ -398,10 +369,10 @@ const {
         prop: "status",
         label: "状态",
         width: 88,
-        formatter: (row: PositionTable) =>
-          h(ElTag, { type: row.status === "0" ? "success" : "danger" }, () =>
-            row.status === "0" ? "启用" : "停用"
-          ),
+        status: {
+          0: { type: "success", text: "启用" },
+          1: { type: "danger", text: "停用" },
+        },
       },
       { prop: "order", label: "岗位排序", width: 100, showOverflowTooltip: true },
       { prop: "description", label: "描述", minWidth: 120, showOverflowTooltip: true },
@@ -427,7 +398,7 @@ const {
         align: "right",
         formatter: (row: PositionTable) => formatPositionOperationCell(row, opCtx),
       },
-    ],
+    ]),
   },
 });
 
@@ -486,8 +457,9 @@ const positionDetailItems: import("@/components/others/fa-descriptions/index.vue
 const formData = ref<PositionForm>({
   id: undefined,
   name: undefined,
+  code: undefined,
   order: 1,
-  status: "0",
+  status: 0,
   description: undefined,
 });
 
@@ -495,6 +467,7 @@ const { dialogVisible } = useCrudDialog();
 
 const rules = reactive({
   name: [{ required: true, message: "请输入岗位名称", trigger: "blur" }],
+  code: [{ required: true, message: "请输入岗位编码", trigger: "blur" }],
   order: [{ required: true, message: "请输入岗位排序", trigger: "blur" }],
   status: [{ required: true, message: "请选择岗位状态", trigger: "blur" }],
 });
@@ -502,8 +475,9 @@ const rules = reactive({
 const initialFormData: PositionForm = {
   id: undefined,
   name: undefined,
+  code: undefined,
   order: 1,
-  status: "0",
+  status: 0,
   description: undefined,
 };
 
@@ -534,6 +508,15 @@ const { submitLoading, handleCloseDialog, handleOpenDialog, handleSubmit } =
     },
   });
 
+async function handleAdd() {
+  createLoading.value = true;
+  try {
+    await handleOpenDialog("create");
+  } finally {
+    createLoading.value = false;
+  }
+}
+
 const positionDialogFormItems = computed<FormItem[]>(() => [
   {
     label: "岗位名称",
@@ -541,6 +524,13 @@ const positionDialogFormItems = computed<FormItem[]>(() => [
     type: "input",
     span: 24,
     props: { placeholder: "请输入岗位名称", maxlength: 50 },
+  },
+  {
+    label: "岗位编码",
+    key: "code",
+    type: "input",
+    span: 24,
+    props: { placeholder: "请输入岗位编码", maxlength: 64 },
   },
   {
     label: "排序",
@@ -578,17 +568,6 @@ async function handleSearchBarSearch(params: PositionSearchForm) {
   getData();
 }
 
-async function applyPositionSearchFromForm() {
-  await searchBarRef.value?.validate?.();
-  replaceSearchParams(buildPositionReplaceParams(searchForm.value));
-  getData();
-}
-
-async function afterUserSelectSearch() {
-  await nextTick();
-  await applyPositionSearchFromForm();
-}
-
 function onResetSearch() {
   searchForm.value = {
     name: undefined,
@@ -604,11 +583,10 @@ async function deletePositionRow(id: number) {
     await confirmDelete();
     await PositionAPI.deletePosition([id]);
     await userStore.getUserInfo();
-    ElMessage.success("删除成功");
     faTableRef.value?.elTableRef?.clearSelection();
     await refreshRemove();
   } catch {
-    // 用户取消
+    ElMessage.info("删除取消");
   }
 }
 
@@ -620,7 +598,6 @@ async function handleBatchDelete() {
     batchDeleting.value = true;
     await PositionAPI.deletePosition(ids);
     await userStore.getUserInfo();
-    ElMessage.success("删除成功");
     faTableRef.value?.elTableRef?.clearSelection();
     await refreshRemove();
   } catch {
@@ -630,7 +607,7 @@ async function handleBatchDelete() {
   }
 }
 
-async function handleMoreClick(status: string) {
+async function handleMoreClick(status: number) {
   const ids = selectedIds.value;
   if (!ids.length) {
     ElMessage.warning("请先选择要操作的数据");
@@ -638,11 +615,14 @@ async function handleMoreClick(status: string) {
   }
   try {
     await confirmToggleStatus(status);
+    moreLoading.value = true;
     await PositionAPI.batchPosition({ ids, status });
     await refreshData();
     await userStore.getUserInfo();
   } catch {
     // 用户取消
+  } finally {
+    moreLoading.value = false;
   }
 }
 </script>

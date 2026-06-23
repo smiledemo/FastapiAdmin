@@ -1,11 +1,9 @@
 /** UI helpers (flattened). */
 
 import NProgress from "nprogress";
-import "nprogress/nprogress.css";
 import { ThemeMode } from "@/enums";
 import { useSettingsStore } from "@stores";
 import { fourDotsSpinnerSvg } from "@/assets/svg/loading";
-import { useCommon } from "@/hooks/core/useCommon";
 import { useTheme } from "@/hooks/core/useTheme";
 import { SystemThemeEnum } from "@/enums/appEnum";
 
@@ -59,7 +57,11 @@ export function hexToRgba(hex: string, opacity: number): RgbaResult {
       .join("");
   }
 
-  const [red, green, blue] = cleanHex.match(/\w\w/g)!.map((x) => parseInt(x, 16));
+  const [red, green, blue] = cleanHex.match(/\w\w/g)!.map((x) => parseInt(x, 16)) as [
+    number,
+    number,
+    number,
+  ];
   const validOpacity = Math.max(0, Math.min(1, opacity));
   const rgba = `rgba(${red}, ${green}, ${blue}, ${validOpacity.toFixed(2)})`;
   return { red, green, blue, rgba };
@@ -105,11 +107,11 @@ export function colourBlend(color1: string, color2: string, ratio: number): stri
   const rgb2 = hexToRgb(color2);
 
   const blendedRgb = rgb1.map((value1, index) => {
-    const value2 = rgb2[index];
+    const value2 = rgb2[index]!;
     return Math.round(value1 * (1 - validRatio) + value2 * validRatio);
   });
 
-  return rgbToHex(blendedRgb[0], blendedRgb[1], blendedRgb[2]);
+  return rgbToHex(blendedRgb[0]!, blendedRgb[1]!, blendedRgb[2]!);
 }
 
 export function getLightColor(color: string, level: number, isDark: boolean = false): string {
@@ -122,7 +124,7 @@ export function getLightColor(color: string, level: number, isDark: boolean = fa
 
   const rgb = hexToRgb(color);
   const lightRgb = rgb.map((value) => Math.floor((255 - value) * level + value));
-  return rgbToHex(lightRgb[0], lightRgb[1], lightRgb[2]);
+  return rgbToHex(lightRgb[0]!, lightRgb[1]!, lightRgb[2]!);
 }
 
 export function getDarkColor(color: string, level: number): string {
@@ -133,7 +135,7 @@ export function getDarkColor(color: string, level: number): string {
 
   const rgb = hexToRgb(color);
   const darkRgb = rgb.map((value) => Math.floor(value * (1 - level)));
-  return rgbToHex(darkRgb[0], darkRgb[1], darkRgb[2]);
+  return rgbToHex(darkRgb[0]!, darkRgb[1]!, darkRgb[2]!);
 }
 
 export function handleElementThemeColor(theme: string, isDark: boolean = false): void {
@@ -265,13 +267,14 @@ export const getTabConfig = (style: string) =>
 
 // -----------------------------
 // EmojiText (default export-compatible)
+// const EmojiIcon = ['🟢', '🔴', '🟡 ', '🚀', '✨', '💡', '🛠️', '🔥', '🎉', '🌟', '🌈']
 // -----------------------------
 
 export const EmojiText: { [key: string]: string } = {
-  "0": "O_O",
-  "200": "^_^",
-  "400": "T_T",
-  "500": "X_X",
+  "0": "O_O", // 空
+  "200": "^_^", // 成功
+  "400": "T_T", // 错误请求
+  "500": "X_X", // 服务器内部错误，无法完成请求
 };
 
 // -----------------------------
@@ -280,22 +283,33 @@ export const EmojiText: { [key: string]: string } = {
 
 const { LIGHT, DARK } = SystemThemeEnum;
 
-export const themeAnimation = (e: any) => {
+export const themeAnimation = (e: MouseEvent) => {
   const x = e.clientX;
   const y = e.clientY;
   const endRadius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
 
-  document.documentElement.style.setProperty("--x", x + "px");
-  document.documentElement.style.setProperty("--y", y + "px");
-  document.documentElement.style.setProperty("--r", endRadius + "px");
+  // 动态注入含硬编码坐标的 @keyframes，绕过 View Transition 伪元素对 CSS 变量的继承问题
+  const id = "vt-clip-kf";
+  let el = document.getElementById(id) as HTMLStyleElement | null;
+  if (!el) {
+    el = document.createElement("style");
+    el.id = id;
+    document.head.appendChild(el);
+  }
+  el.textContent = `@keyframes clip{from{clip-path:circle(0% at ${x}px ${y}px)}to{clip-path:circle(${endRadius}px at ${x}px ${y}px)}}`;
+  document.head.appendChild(el);
 
-  if (document.startViewTransition) document.startViewTransition(() => toggleTheme());
-  else toggleTheme();
+  requestAnimationFrame(() => {
+    if (document.startViewTransition) document.startViewTransition(() => toggleTheme());
+    else toggleTheme();
+  });
 };
 
 const toggleTheme = () => {
+  // 主题切换通过 CSS 变量 + html.dark 类名实时应用，无需重建 RouterView。
+  // 历史代码曾在这里调用 useCommon().refresh() 触发整页重建，会造成闪烁，
+  // 且对正确实现的主题切换没有必要 —— 移除后切换即无刷新。
   useTheme().switchThemeStyles(useSettingsStore().systemThemeType === LIGHT ? DARK : LIGHT);
-  useCommon().refresh();
 };
 
 export const toggleTransition = (enable: boolean) => {

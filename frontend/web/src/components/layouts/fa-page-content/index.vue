@@ -8,7 +8,7 @@
       <!-- 路由信息调试 -->
       <div
         v-if="isOpenRouteInfo === 'true'"
-        class="px-2 py-1.5 mb-3 text-sm text-g-500 bg-g-200 border-full-d rounded-md"
+        class="px-2 py-1.5 mb-3 text-sm text-g-500 bg-g-200 border border-[var(--default-border)] rounded-md"
       >
         router meta：{{ route.meta }}
       </div>
@@ -48,7 +48,7 @@
       :bottom="28"
       class="z-90"
     >
-      <FaSvgIcon icon="ri:arrow-up-circle-line" class="text-2xl text-g-600" />
+      <FaSvgIcon icon="ri:arrow-up-circle-line" class="text-2xl text-theme" />
     </ElBacktop>
   </div>
 </template>

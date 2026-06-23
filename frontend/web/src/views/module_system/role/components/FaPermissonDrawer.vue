@@ -7,7 +7,7 @@
     destroy-on-close
     @close="handleCancel"
   >
-    <div class="drawer-perm-content flex flex-col min-h-0 flex-1 overflow-hidden">
+    <div class="drawer-perm-content flex flex-col flex-1 overflow-hidden">
       <ElContainer class="h-full min-h-0 flex-1">
         <!-- 数据权限 -->
         <ElAside>
@@ -15,10 +15,10 @@
             class="border-r border-r-(--el-border-color-lighter) b-r-solid h-full p-[20px] box-border"
           >
             <div class="flex items-center">
-              <div :style="'display: flex; gap: 10px'">
-                <div :style="'width: 10px; background-color: var(--el-color-primary)'"></div>
+              <div class="flex gap-[10px]">
+                <div class="w-[10px] bg-(--el-color-primary)"></div>
                 <div>
-                  <span :style="'font-size: 16px'">数据授权</span>
+                  <span class="text-[16px]">数据授权</span>
                   <ElTooltip placement="right">
                     <template #content>
                       <span>授权用户可操作的数据范围</span>
@@ -43,9 +43,9 @@
                 </ElFormItem>
               </ElForm>
 
-              <div
+              <ElScrollbar
                 v-if="permissionState.data_scope === 5 && deptTreeData.length"
-                class="mt-5 max-h-[60vh] b-1 b-solid b-[var(--el-border-color-lighter)] p-10px overflow-auto box-border"
+                class="mt-5 max-h-[72vh] b-1 b-solid b-[var(--el-border-color-lighter)] p-10px box-border"
               >
                 <ElInput v-model="deptFilterText" placeholder="部门名称" />
                 <ElTree
@@ -56,28 +56,27 @@
                   :filter-node-method="handleFilter"
                   default-expand-all
                   :highlight-current="true"
-                  :check-strictly="!parentChildLinked"
-                  :style="'height: calc(100% - 60px); margin-top: 10px; overflow-y: auto'"
+                  :style="'height: calc(100% - 60px); margin-top: 10px'"
                   @check="deptTreeCheck"
                 >
                   <template #empty>
                     <ElEmpty :image-size="80" description="暂无数据" />
                   </template>
                 </ElTree>
-              </div>
+              </ElScrollbar>
             </div>
           </div>
         </ElAside>
 
         <!-- 菜单权限 -->
         <ElMain>
-          <div :style="'display: flex; gap: 10px'">
-            <div :style="'width: 10px; background-color: var(--el-color-primary)'"></div>
+          <div class="flex gap-[10px]">
+            <div class="w-[10px] bg-(--el-color-primary)"></div>
             <div>
-              <span :style="'font-size: 16px'">菜单授权</span>
+              <span class="text-[16px]">菜单授权</span>
               <ElTooltip placement="right">
                 <template #content>
-                  <span>授权用户可操作的菜单权限</span>
+                  <span>勾选菜单和对应的功能按钮权限</span>
                 </template>
                 <ElIcon class="ml-1 inline-block cursor-pointer">
                   <QuestionFilled />
@@ -85,53 +84,13 @@
               </ElTooltip>
             </div>
           </div>
-          <div class="mt-3 flex-x-between">
-            <ElInput v-model="permFilterText" placeholder="菜单名称" />
-            <div class="flex-center ml-5">
-              <ElButton type="primary" size="small" plain @click="togglePermTree">
-                <template #icon>
-                  <SwitchIcon />
-                </template>
-                {{ isExpanded ? "收缩" : "展开" }}
-              </ElButton>
-              <ElCheckbox
-                v-model="parentChildLinked"
-                class="ml-5"
-                @change="handleParentChildLinkedChange"
-              >
-                父子联动
-              </ElCheckbox>
-
-              <ElTooltip placement="bottom">
-                <template #content>
-                  如果只需勾选菜单权限，不需要勾选子菜单或者按钮权限，请关闭父子联动
-                </template>
-                <ElIcon class="ml-1 color-[--el-color-primary] inline-block cursor-pointer">
-                  <QuestionFilled />
-                </ElIcon>
-              </ElTooltip>
-            </div>
-          </div>
-
-          <div
-            class="mt-5 max-h-[69vh] b-1 b-solid b-[var(--el-border-color-lighter)] p-10px overflow-auto box-border"
-          >
-            <ElTree
-              ref="permTreeRef"
-              node-key="value"
-              show-checkbox
-              :data="menuTreeData"
-              :filter-node-method="handleFilter"
-              default-expand-all
-              :highlight-current="true"
-              :check-strictly="!parentChildLinked"
-              :style="'height: calc(100% - 60px); margin-top: 10px; overflow: auto'"
-              @check="menuTreeCheck"
-            >
-              <template #empty>
-                <ElEmpty :image-size="80" description="暂无数据" />
-              </template>
-            </ElTree>
+          <div class="mt-3 flex-1 min-h-0">
+            <FaMenuTreeTable
+              ref="menuTreeTableRef"
+              :menu-tree="rawMenuTree"
+              :checked-ids="menuCheckedIds"
+              :loading="loading"
+            />
           </div>
         </ElMain>
       </ElContainer>
@@ -147,24 +106,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, onMounted } from "vue";
-import { QuestionFilled, Switch as SwitchIcon } from "@element-plus/icons-vue";
+import { computed, ref, watch, onMounted, nextTick } from "vue";
+import { QuestionFilled } from "@element-plus/icons-vue";
 import type { TreeInstance } from "element-plus";
-import FaDrawer from "@/components/modal/fa-drawer/index.vue";
-import { listToTree, formatTree } from "@utils";
-import RoleAPI, {
-  permissionDataType,
-  permissionDeptType,
-  permissionMenuType,
-} from "@/api/module_system/role";
+import { listToTree, formatTree, type CascaderNode } from "@utils";
+import FaMenuTreeTable from "@/components/others/fa-menu-tree-table/index.vue";
+import RoleAPI, { permissionDataType } from "@/api/module_system/role";
 import DeptAPI from "@/api/module_system/dept";
-import MenuAPI from "@/api/module_system/menu";
+import MenuAPI, { MenuTable } from "@/api/module_platform/menu";
 import { DeviceEnum } from "@/enums/settings/device.enum";
 import { useAppStore, useUserStore } from "@stores";
 import { ElMessage } from "element-plus";
-
-/** formatTree 后的菜单节点带 value（同原 id），与接口里的 id 二选一存在 */
-type MenuTreeNode = permissionMenuType & { value?: number };
 
 const props = defineProps<{
   roleName: string;
@@ -172,33 +124,32 @@ const props = defineProps<{
   modelValue: boolean;
 }>();
 
-const emit = defineEmits<{
+interface Emits {
   "update:modelValue": [v: boolean];
   saved: [];
-}>();
+}
+
+const emit = defineEmits<Emits>();
 
 const appStore = useAppStore();
-const drawerSize = computed(() => (appStore.device === DeviceEnum.DESKTOP ? "800px" : "90%"));
+const drawerSize = computed(() => (appStore.device === DeviceEnum.DESKTOP ? "1200px" : "90%"));
 
 const drawerVisible = computed({
-  get() {
-    return props.modelValue;
-  },
-  set(value: boolean) {
-    emit("update:modelValue", value);
+  get: () => props.modelValue,
+  set(v) {
+    emit("update:modelValue", v);
   },
 });
 
-const permTreeRef = ref<TreeInstance>();
 const deptTreeRef = ref<TreeInstance>();
 const deptFilterText = ref("");
-const permFilterText = ref("");
 const dataFormRef = ref();
-const isExpanded = ref(true);
-const parentChildLinked = ref(false);
 const loading = ref(false);
-const deptTreeData = ref<permissionDeptType[]>([]);
-const menuTreeData = ref<MenuTreeNode[]>([]);
+const deptTreeData = ref<CascaderNode[]>([]);
+const rawMenuTree = ref<MenuTable[]>([]);
+const menuCheckedIds = ref<number[]>([]);
+const menuTreeTableRef = ref<InstanceType<typeof FaMenuTreeTable>>();
+
 const permissionState = ref<permissionDataType>({
   role_ids: [],
   menu_ids: [],
@@ -208,31 +159,26 @@ const permissionState = ref<permissionDataType>({
 
 const init = async () => {
   loading.value = true;
-
   try {
     const deptResponse = await DeptAPI.listDept();
     deptTreeData.value = formatTree(listToTree(deptResponse.data.data));
 
     const menuResponse = await MenuAPI.listMenu();
-    menuTreeData.value = formatTree(listToTree(menuResponse.data.data));
+    rawMenuTree.value = menuResponse.data.data || [];
 
     const roleResponse = await RoleAPI.detailRole(props.roleId);
+    const savedMenuIds = roleResponse.data.data.menus?.map((menu: any) => menu.id) || [];
 
     permissionState.value = {
       role_ids: [props.roleId],
-      menu_ids: roleResponse.data.data.menus?.map((menu) => menu.id) || [],
+      menu_ids: savedMenuIds,
       data_scope: roleResponse.data.data.data_scope || 1,
-      dept_ids: roleResponse.data.data.depts?.map((dept) => dept.id) || [],
+      dept_ids: roleResponse.data.data.depts?.map((dept: any) => dept.id) || [],
     };
 
-    parentChildLinked.value = checkParentChildLinked(
-      permissionState.value.menu_ids,
-      menuTreeData.value
-    );
+    menuCheckedIds.value = savedMenuIds;
 
-    if (permTreeRef.value) {
-      await permTreeRef.value.setCheckedKeys(permissionState.value.menu_ids);
-    }
+    await nextTick();
 
     if (permissionState.value.data_scope === 5 && deptTreeRef.value) {
       await deptTreeRef.value.setCheckedKeys(permissionState.value.dept_ids);
@@ -257,8 +203,8 @@ async function handleDrawerSave() {
     }
     loading.value = true;
 
-    const rawChecked = (permTreeRef.value?.getCheckedKeys() || []).map((key) => Number(key));
-    const menu_ids = expandMenuIdsWithAncestors(rawChecked, menuTreeData.value);
+    const checkedIds = menuTreeTableRef.value?.getCheckedIds() ?? [];
+    const menu_ids = expandMenuIdsWithAncestors(checkedIds, rawMenuTree.value);
 
     const submitData: permissionDataType = {
       role_ids: [props.roleId],
@@ -285,104 +231,19 @@ const deptTreeCheck = (checkedIds: number[]) => {
   permissionState.value.dept_ids = checkedIds;
 };
 
-const menuTreeCheck = (checkedIds: number[]) => {
-  permissionState.value.menu_ids = checkedIds;
-};
-
-function togglePermTree() {
-  isExpanded.value = !isExpanded.value;
-  if (permTreeRef.value) {
-    Object.values(permTreeRef.value.store.nodesMap).forEach((node: any) => {
-      if (isExpanded.value) {
-        node.expand();
-      } else {
-        node.collapse();
-      }
-    });
-  }
-}
-
-watch(deptFilterText, (val) => {
-  deptTreeRef.value!.filter(val);
-});
-
-watch(permFilterText, (val) => {
-  permTreeRef.value!.filter(val);
-});
-
 function handleFilter(value: string, data: { [key: string]: any }) {
   if (!value) return true;
-  return data.label.includes(value);
+  return data.label?.includes(value);
 }
 
-function menuTreeNodeId(node: MenuTreeNode): number {
-  const v = node.value ?? node.id;
-  return Number(v);
-}
-
-function checkParentChildLinked(menuIds: number[], menuTreeData: MenuTreeNode[]): boolean {
-  if (!menuIds.length || !menuTreeData.length) return false;
-
-  const menuMap = new Map<number, MenuTreeNode>();
-  const buildMenuMap = (menus: MenuTreeNode[]) => {
-    menus.forEach((menu) => {
-      menuMap.set(menuTreeNodeId(menu), menu);
-      if (menu.children) {
-        buildMenuMap(menu.children as MenuTreeNode[]);
-      }
-    });
-  };
-  buildMenuMap(menuTreeData);
-
-  let hasParentChildConflict = false;
-
-  for (const menuId of menuIds) {
-    const menu = menuMap.get(menuId);
-    if (!menu) continue;
-
-    if (menu.children && menu.children.length > 0) {
-      const hasUnselectedChildren = menu.children.some(
-        (child) => !menuIds.includes(menuTreeNodeId(child as MenuTreeNode))
-      );
-      if (hasUnselectedChildren) {
-        hasParentChildConflict = true;
-        break;
-      }
-    }
-
-    const parentMenu = findParentMenu(menuId, menuTreeData);
-    if (parentMenu && !menuIds.includes(menuTreeNodeId(parentMenu))) {
-      hasParentChildConflict = true;
-      break;
-    }
-  }
-
-  return !hasParentChildConflict;
-}
-
-function findParentMenu(menuId: number, menuTreeData: MenuTreeNode[]): MenuTreeNode | null {
-  for (const menu of menuTreeData) {
-    if (menu.children) {
-      for (const child of menu.children) {
-        if (menuTreeNodeId(child as MenuTreeNode) === menuId) {
-          return menu;
-        }
-        const found = findParentMenu(menuId, [child as MenuTreeNode]);
-        if (found) return found;
-      }
-    }
-  }
-  return null;
-}
-
-/** 为已选菜单补齐所有祖先 id，避免仅选子节点时父级未入库导致侧栏/路由缺入口（BUG #1/#14） */
-function expandMenuIdsWithAncestors(checkedIds: number[], roots: MenuTreeNode[]): number[] {
+/** 将选中的菜单/按钮 ID 展开为包含所有祖先菜单的完整集合 */
+function expandMenuIdsWithAncestors(checkedIds: number[], roots: MenuTable[]): number[] {
   const parentById = new Map<number, number | undefined>();
-  const walk = (nodes: MenuTreeNode[], parent: number | undefined) => {
+  const walk = (nodes: MenuTable[], parent: number | undefined) => {
     for (const n of nodes) {
-      const id = menuTreeNodeId(n);
+      const id = n.id!;
       parentById.set(id, parent);
-      if (n.children?.length) walk(n.children as MenuTreeNode[], id);
+      if (n.children?.length) walk(n.children as MenuTable[], id);
     }
   };
   walk(roots, undefined);
@@ -397,13 +258,11 @@ function expandMenuIdsWithAncestors(checkedIds: number[], roots: MenuTreeNode[])
   return [...out];
 }
 
-function handleParentChildLinkedChange(val: any) {
-  parentChildLinked.value = val;
-}
+watch(deptFilterText, (val) => {
+  deptTreeRef.value!.filter(val);
+});
 
 onMounted(async () => {
   await init();
 });
 </script>
-
-<style lang="scss" scoped></style>

@@ -49,7 +49,7 @@
           <slot v-if="$slots.default" />
           <template #empty>
             <div v-if="loading"></div>
-            <ElEmpty v-else :description="emptyText" :image-size="120" />
+            <ElEmpty v-else :description="emptyText" :image-size="80" />
           </template>
         </ElTable>
       </VueDraggable>
@@ -149,7 +149,7 @@ interface PaginationOptions {
 }
 
 /** FaTable 组件的 Props 接口 */
-interface FaTableProps extends TableProps<Record<string, any>> {
+interface Props extends TableProps<Record<string, any>> {
   /** 加载状态 */
   loading?: boolean;
   /** 列渲染配置 */
@@ -168,7 +168,7 @@ interface FaTableProps extends TableProps<Record<string, any>> {
   disableRowDrag?: boolean;
 }
 
-const props = withDefaults(defineProps<FaTableProps>(), {
+const props = withDefaults(defineProps<Props>(), {
   columns: () => [],
   fit: true,
   showHeader: true,
@@ -314,12 +314,14 @@ const mergedTableProps = computed(() => ({
     : undefined,
 }));
 
-const emit = defineEmits<{
+interface Emits {
   (e: "pagination:size-change", val: number): void;
   (e: "pagination:current-change", val: number): void;
   (e: "update:data", val: Record<string, unknown>[]): void;
   (e: "row-order-change", val: Record<string, unknown>[]): void;
-}>();
+}
+
+const emit = defineEmits<Emits>();
 
 /** 无 data 时用固定空数组，避免 v-model 每次拿到新 [] */
 const emptyDataStub = ref<Record<string, unknown>[]>([]);
@@ -494,5 +496,119 @@ defineExpose({
 </script>
 
 <style lang="scss" scoped>
-@use "@styles/fa-table";
+.fa-table {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+
+  .fa-table__main {
+    flex: 1;
+    min-height: 0;
+    padding-top: 10px;
+
+    /* VueDraggable 透传高度，确保 ElTable height: 100% 能正确解析 */
+    > * {
+      height: 100%;
+    }
+  }
+
+  .el-table {
+    height: 100%;
+  }
+
+  :deep(.el-loading-mask) {
+    z-index: 100;
+    background-color: var(--default-box-color) !important;
+  }
+
+  /* Loading 过渡动画 - 消失时淡出 */
+  .loading-fade-leave-active {
+    transition: opacity 0.3s ease-out;
+  }
+
+  .loading-fade-leave-to {
+    opacity: 0;
+  }
+
+  /* 空状态垂直居中 */
+  &.is-empty {
+    :deep(.el-table__body-wrapper) {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+  }
+
+  .pagination {
+    display: flex;
+    flex-shrink: 0;
+    padding-top: 13px;
+
+    :deep(.el-select) {
+      width: 102px !important;
+    }
+
+    /* 分页对齐方式 */
+    &.left {
+      justify-content: flex-start;
+    }
+
+    &.center {
+      justify-content: center;
+    }
+
+    &.right {
+      justify-content: flex-end;
+    }
+
+    /* 自定义分页组件样式 */
+    &.custom-pagination {
+      :deep(.el-pagination) {
+        .btn-prev,
+        .btn-next {
+          background-color: transparent;
+          border: 1px solid var(--fa-gray-300);
+          transition: border-color 0.15s;
+
+          &:hover:not(.is-disabled) {
+            color: var(--theme-color);
+            border-color: var(--theme-color);
+          }
+        }
+
+        li {
+          box-sizing: border-box;
+          font-weight: 400 !important;
+          background-color: transparent;
+          border: 1px solid var(--fa-gray-300);
+          transition: border-color 0.15s;
+
+          &.is-active {
+            font-weight: 400;
+            color: #fff;
+            background-color: var(--theme-color);
+            border: 1px solid var(--theme-color);
+          }
+
+          &:hover:not(.is-disabled) {
+            border-color: var(--theme-color);
+          }
+        }
+      }
+    }
+  }
+}
+
+/* 移动端分页 */
+@media (width <= 640px) {
+  :deep(.el-pagination) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px 0;
+    align-items: center;
+    justify-content: center;
+  }
+}
 </style>

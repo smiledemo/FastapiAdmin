@@ -11,7 +11,7 @@
               :disabled="item.disabled"
               @click="handleClick(item)"
             >
-              <div class="flex-c gap-2" :style="{ color: item.color }">
+              <div class="flex items-center gap-2" :style="{ color: item.color }">
                 <FaSvgIcon v-if="item.icon" :icon="item.icon" />
                 <span>{{ item.label }}</span>
               </div>
@@ -45,9 +45,11 @@ const hasAnyAuthItem = computed(() => {
   return props.list.some((item) => !item.auth || hasAuth(item.auth));
 });
 
-const emit = defineEmits<{
-  (e: "click", item: ButtonMoreItem): void;
-}>();
+interface Emits {
+  click: [item: ButtonMoreItem];
+}
+
+const emit = defineEmits<Emits>();
 
 const handleClick = (item: ButtonMoreItem) => {
   emit("click", item);

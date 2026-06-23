@@ -63,35 +63,28 @@ const WorkflowDefinitionAPI = {
 export default WorkflowDefinitionAPI;
 export { WorkflowDefinitionAPI };
 
-export interface WorkflowPageQuery extends PageQuery {
+export interface WorkflowPageQuery extends PageQuery, UserByQueryParams {
   name?: string;
   code?: string;
-  status?: string;
-  created_time?: string[];
-  updated_time?: string[];
-  created_id?: number;
-  updated_id?: number;
+  status?: number;
 }
 
 export interface WorkflowTable extends BaseType {
   name?: string;
   code?: string;
-  status?: string;
-  description?: string;
   nodes?: any[];
   edges?: any[];
-  created_by?: CommonType;
-  updated_by?: CommonType;
-  deleted_by?: CommonType;
+  status?: number;
+  description?: string;
 }
 
 export interface WorkflowForm extends BaseFormType {
   name?: string;
   code?: string;
-  status?: string;
-  description?: string;
   nodes?: any[];
   edges?: any[];
+  status?: number;
+  description?: string;
 }
 
 export interface WorkflowPublishForm {
@@ -108,7 +101,7 @@ export interface WorkflowExecuteForm {
 export interface WorkflowExecuteResult {
   workflow_id: number;
   workflow_name: string;
-  status: string;
+  status: number;
   start_time?: string;
   end_time?: string;
   variables?: Record<string, any>;

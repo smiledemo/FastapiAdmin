@@ -1,7 +1,7 @@
 <!-- 卡片横幅组件 -->
 <template>
-  <div class="fa-card p-5 flex-c flex-col pb-6 h-full" :style="{ height: height }">
-    <div class="flex-c flex-col gap-4 text-center">
+  <div class="fa-card p-5 flex items-center flex-col pb-6 h-full" :style="{ height: height }">
+    <div class="flex items-center flex-col gap-4 text-center">
       <div class="w-45">
         <img :src="image" :alt="title" class="w-full h-full object-contain" loading="eager" />
       </div>
@@ -9,10 +9,10 @@
         <p class="mb-2 text-lg font-semibold text-g-800">{{ title }}</p>
         <p class="m-0 text-sm text-g-600">{{ description }}</p>
       </div>
-      <div class="flex-c gap-3">
+      <div class="flex items-center gap-3">
         <div
           v-if="cancelButton?.show"
-          class="inline-block h-9 px-3 text-sm/9 c-p select-none rounded-md border border-g-300"
+          class="inline-block h-9 px-3 text-sm/9 cursor-pointer select-none rounded-md border border-g-300"
           :style="{
             backgroundColor: cancelButton?.color,
             color: cancelButton?.textColor,
@@ -23,7 +23,7 @@
         </div>
         <div
           v-if="button?.show"
-          class="inline-block h-9 px-3 text-sm/9 c-p select-none rounded-md"
+          class="inline-block h-9 px-3 text-sm/9 cursor-pointer select-none rounded-md"
           :style="{ backgroundColor: button?.color, color: button?.textColor }"
           @click="handleClick"
         >
@@ -41,15 +41,15 @@ import defaultIcon from "@imgs/3d/icon1.webp";
 defineOptions({ name: "FaCardBanner" });
 
 // 定义卡片横幅组件的属性接口
-interface CardBannerProps {
+interface Props {
   /** 高度 */
   height?: string;
   /** 图片路径 */
   image?: string;
   /** 标题文本 */
-  title: string;
+  title?: string;
   /** 描述文本 */
-  description: string;
+  description?: string;
   /** 主按钮配置 */
   button?: {
     /** 是否显示 */
@@ -75,7 +75,7 @@ interface CardBannerProps {
 }
 
 // 定义组件属性默认值
-withDefaults(defineProps<CardBannerProps>(), {
+withDefaults(defineProps<Props>(), {
   height: "100%",
   image: defaultIcon,
   title: "",
@@ -96,11 +96,13 @@ withDefaults(defineProps<CardBannerProps>(), {
   }),
 });
 
+interface Emits {
+  click: []; // 主按钮点击事件
+  cancel: []; // 取消按钮点击事件
+}
+
 // 定义组件事件
-const emit = defineEmits<{
-  (e: "click"): void; // 主按钮点击事件
-  (e: "cancel"): void; // 取消按钮点击事件
-}>();
+const emit = defineEmits<Emits>();
 
 // 主按钮点击处理函数
 const handleClick = () => {

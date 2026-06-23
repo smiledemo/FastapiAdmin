@@ -25,7 +25,6 @@ import { nextTick } from "vue";
 import { useSettingsStore, useUserStore, useMenuStore, useWorktabStore } from "@stores";
 import { IframeRouteManager, ROUTE_PATH_LOGIN_ALT, staticRoutes } from "./staticRoutes";
 import { useCommon } from "@/hooks/core/useCommon";
-import { UserAPI } from "@/api/module_system/user";
 import {
   NProgress,
   setWorktab,
@@ -36,7 +35,7 @@ import {
   resetStorageInvalidated,
   checkStorageInvalidated,
 } from "@utils";
-import { RouteRegistry } from "./dynamicRoutes";
+import { RouteRegistry } from "./core";
 import { MenuProcessor } from "./MenuProcessor";
 
 // --- 模块级单例与守卫状态 ---
@@ -286,15 +285,19 @@ async function handleDynamicRoutes(to: RouteLocationNormalized, router: Router) 
   loadingService.showLoading();
 
   try {
-    // 1. 获取用户信息
-    await fetchUserInfo();
+    // 1. 获取用户信息（若 login() 已拉取则跳过，避免重复请求）
+    const userStore = useUserStore();
+    if (!userStore.hasGetRoute) {
+      await fetchUserInfo();
+    }
 
     // 2. 获取菜单数据
     const menuList = await menuProcessor.getMenuList();
 
-    // 3. 验证菜单数据
-    if (!menuProcessor.validateMenuList(menuList)) {
-      throw new Error("获取菜单列表失败，请重新登录");
+    // 3. 验证菜单数据（空菜单不阻塞：用户可能未分配角色，允许进入首页）
+    const menuValid = menuProcessor.validateMenuList(menuList);
+    if (!menuValid) {
+      console.warn("[RouteGuard] 菜单列表为空，用户可能未分配角色，使用空菜单继续导航");
     }
 
     // 4. 注册动态路由
@@ -367,10 +370,7 @@ async function handleDynamicRoutes(to: RouteLocationNormalized, router: Router) 
  */
 async function fetchUserInfo(): Promise<void> {
   const userStore = useUserStore();
-  const response = await UserAPI.getCurrentUserInfo();
-  const data = response.data.data;
-  userStore.setUserInfo(data);
-  // 检查并清理工作台标签页（如果是不同用户登录）
+  await userStore.getUserInfo();
   userStore.checkAndClearWorktabs();
 }
 
@@ -386,6 +386,25 @@ export function resetDynamicRoutesSync(): void {
   menuStore.setMenuList([]);
 
   resetRouteInitState();
+}
+
+/**
+ * 刷新动态路由和菜单：卸载旧路由 → 重新拉取菜单 → 注册新路由。
+ * 不拉取用户信息（由调用方并行完成），避免覆盖前端本地状态（主题色等）。
+ */
+export async function refreshMenuAndRoutes(): Promise<void> {
+  routeRegistry?.unregister();
+  IframeRouteManager.getInstance().clear();
+
+  const menuStore = useMenuStore();
+  menuStore.removeAllDynamicRoutes();
+  menuStore.setMenuList([]);
+
+  const menuList = await menuProcessor.getMenuList();
+  routeRegistry?.register(menuList);
+  menuStore.setMenuList(menuList);
+  menuStore.addRemoveRouteFns(routeRegistry?.getRemoveRouteFns() || []);
+  IframeRouteManager.getInstance().save();
 }
 
 /**

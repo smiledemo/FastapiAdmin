@@ -1,10 +1,14 @@
 <!-- 统计卡片 -->
 <template>
   <div
-    class="fa-card h-30 flex-c px-5 transition-transform duration-200 hover:-translate-y-0.5"
+    class="fa-card h-30 flex items-center px-5 transition-transform duration-200 hover:-translate-y-0.5"
     :class="boxStyle"
   >
-    <div v-if="icon" class="mr-4 size-11 flex-cc rounded-lg text-xl text-white" :class="iconStyle">
+    <div
+      v-if="icon"
+      class="mr-4 size-11 flex items-center justify-center rounded-lg text-xl text-white"
+      :class="iconStyle"
+    >
       <FaSvgIcon :icon="icon"></FaSvgIcon>
     </div>
     <div class="flex-1">
@@ -36,7 +40,7 @@
 <script setup lang="ts">
 defineOptions({ name: "FaStatsCard" });
 
-interface StatsCardProps {
+interface Props {
   /** 盒子样式 */
   boxStyle?: string;
   /** 图标 */
@@ -57,9 +61,13 @@ interface StatsCardProps {
   textColor?: string;
   /** 是否显示箭头 */
   showArrow?: boolean;
+  /** 图标大小 */
+  iconSize?: number;
+  /** 图标背景圆角 */
+  iconBgRadius?: number;
 }
 
-withDefaults(defineProps<StatsCardProps>(), {
+withDefaults(defineProps<Props>(), {
   iconSize: 30,
   iconBgRadius: 50,
   decimals: 0,

@@ -1,10 +1,11 @@
 <template>
   <FaBasicBanner
-    class="justify-center h-53! max-sm:pt-8! max-sm:h-48!"
+    class="justify-center h-54! max-sm:pt-8! max-sm:h-48!"
     :title="bannerTitle"
     :subtitle="bannerSubtitle"
     boxStyle="bg-theme/10!"
     titleColor="var(--fa-gray-900)"
+    subtitleColor="var(--fa-gray-500)"
     :decoration="false"
     :meteorConfig="{
       enabled: true,
@@ -25,7 +26,12 @@
     @click="handleBannerClick"
   >
     <div class="flex items-center gap-4 mt-2">
-      <ElAvatar v-if="currentUser.avatar" :size="56" :src="currentUser.avatar" />
+      <ElAvatar
+        v-if="currentUser.avatar"
+        :size="80"
+        :src="currentUser.avatar"
+        style="background-color: transparent"
+      />
       <ElIcon v-else :size="56" class="text-g-500"><UserFilled /></ElIcon>
       <div>
         <div class="text-lg font-semibold text-g-800">{{ currentUser.name }}</div>
@@ -50,7 +56,7 @@ const userStore = useUserStore();
 const userInfo = computed(() => userStore.basicInfo);
 
 const handleBannerClick = (): void => {
-  console.log("banner clicked");
+  // TODO: 接入真实跳转或路由
 };
 
 const timefix = greetings();

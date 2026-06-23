@@ -8,11 +8,9 @@
 环境变量见 Settings 中 OAUTH_* 字段。
 """
 
-from __future__ import annotations
-
 import json
 import secrets
-from typing import Any, Literal, Tuple
+from typing import Any, Literal
 from urllib.parse import quote, urlencode
 
 import httpx
@@ -20,16 +18,16 @@ from fastapi import Request
 from redis.asyncio.client import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.module_system.auth.schema import AuthSchema
 from app.api.v1.module_system.user.crud import UserCRUD
 from app.api.v1.module_system.user.model import UserModel
 from app.api.v1.module_system.user.schema import UserRegisterSchema
 from app.api.v1.module_system.user.service import UserService
 from app.config.setting import settings
+from app.core.base_schema import AuthSchema, JWTOutSchema
 from app.core.exceptions import CustomException
-from app.core.logger import log
+from app.core.logger import logger
 from app.core.redis_crud import RedisCURD
-from .schema import JWTOutSchema
+
 from .service import LoginService
 
 OAuthProvider = Literal["wechat", "qq", "github", "gitee"]
@@ -48,9 +46,7 @@ def _frontend_error_redirect(frontend_base: str, message: str) -> str:
     return f"{frontend_base}{sep}oauth_error={quote(message, safe='')}"
 
 
-def _frontend_success_redirect(
-    frontend_base: str, access_token: str, refresh_token: str, token_type: str
-) -> str:
+def _frontend_success_redirect(frontend_base: str, access_token: str, refresh_token: str, token_type: str) -> str:
     q = urlencode(
         {
             "access_token": access_token,
@@ -137,7 +133,7 @@ async def _http_json(method: str, url: str, **kwargs: Any) -> Any:
             return r.json()
         except json.JSONDecodeError:
             text = r.text
-            log.error(f"OAuth 非 JSON 响应: {text[:500]}")
+            logger.error(f"OAuth 非 JSON 响应: {text[:500]}")
             raise CustomException(msg="OAuth 接口返回异常")
 
 
@@ -312,9 +308,9 @@ async def ensure_oauth_user(
     unique_id: str,
     display_name: str,
 ) -> UserModel:
-    auth = AuthSchema(db=db, user=None, check_data_scope=False)
+    auth = AuthSchema(db=db, user=None, tenant_id=1, check_data_scope=False)
     username = _username_for_oauth(provider, unique_id)
-    existing = await UserCRUD(auth).get_by_username_crud(username=username)
+    existing = await UserCRUD(auth).get(username=username)
     if existing:
         return existing
 
@@ -324,11 +320,18 @@ async def ensure_oauth_user(
         name=(display_name or username)[:32],
         role_ids=list(settings.OAUTH_DEFAULT_ROLE_IDS),
     )
-    await UserService.register_user_service(auth=auth, data=reg)
-    user = await UserCRUD(auth).get_by_username_crud(username=username)
+    try:
+        await UserService(auth).register(data=reg)
+    except Exception:
+        # 并发创建可能触发唯一约束冲突，回退到再次查询
+        existing = await UserCRUD(auth).get(username=username)
+        if existing:
+            return existing
+        raise CustomException(msg="OAuth 注册失败")
+    user = await UserCRUD(auth).get(username=username)
     if not user:
         raise CustomException(msg="OAuth 注册失败")
-    log.info(f"OAuth 自动注册用户: {username} ({provider})")
+    logger.info(f"OAuth 自动注册用户: {username} ({provider})")
     return user
 
 
@@ -340,7 +343,7 @@ async def complete_oauth_login(
     provider: OAuthProvider,
     code: str,
     state: str,
-) -> Tuple[JWTOutSchema, str]:
+) -> tuple[JWTOutSchema, str]:
     rc = RedisCURD(redis)
     raw = await rc.get(f"{STATE_PREFIX}{state}")
     if not raw:
@@ -376,19 +379,15 @@ async def complete_oauth_login(
         raise CustomException(msg="不支持的 OAuth 渠道")
 
     user = await ensure_oauth_user(db=db, provider=provider, unique_id=uid, display_name=name)
-    if user.status == "1":
+    if user.status == 1:
         raise CustomException(msg="用户已被停用")
 
-    user = await UserCRUD(AuthSchema(db=db, user=None, check_data_scope=False)).update_last_login_crud(
-        id=user.id
-    )
+    user = await UserCRUD(AuthSchema(db=db, user=None, tenant_id=1, check_data_scope=False)).update_last_login_crud(id=user.id)
     if not user:
         raise CustomException(msg="用户不存在")
 
     login_type = f"oauth_{provider}"
-    token = await LoginService.create_token_service(
-        request=request, redis=redis, user=user, login_type=login_type
-    )
+    token = await LoginService.create_token(request=request, redis=redis, user=user, login_type=login_type)
     await rc.delete(f"{STATE_PREFIX}{state}")
     return token, frontend
 
@@ -410,9 +409,7 @@ async def save_oauth_state(
         raise CustomException(msg="缓存 OAuth 状态失败")
 
 
-def oauth_service_frontend_redirect_from_token(
-    frontend_base: str, token: JWTOutSchema
-) -> str:
+def oauth_service_frontend_redirect_from_token(frontend_base: str, token: JWTOutSchema) -> str:
     return _frontend_success_redirect(
         frontend_base,
         token.access_token,

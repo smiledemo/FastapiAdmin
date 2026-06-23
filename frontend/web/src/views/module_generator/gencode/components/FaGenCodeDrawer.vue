@@ -99,7 +99,6 @@ import { Close, Right, FolderOpened, Back, Download, Finished } from "@element-p
 import type { EditorConfiguration } from "codemirror";
 import type { GenTableSchema } from "@/api/module_generator/gencode";
 import type { DictTable } from "@/api/module_system/dict";
-import FaDrawer from "@/components/modal/fa-drawer/index.vue";
 import type { TreeNode } from "../types";
 import GenBasicStep from "./FaGenBasicStep.vue";
 import GenColumnsStep from "./FaGenColumnsStep.vue";
@@ -135,7 +134,7 @@ const previewScope = defineModel<"all" | "frontend" | "backend">("previewScope",
 const previewTypes = defineModel<string[]>("previewTypes", { required: true });
 const code = defineModel<string>("code", { required: true });
 
-const emit = defineEmits<{
+interface Emits {
   close: [];
   "prev-step": [];
   "next-step": [];
@@ -146,7 +145,9 @@ const emit = defineEmits<{
   "master-sub-blur": [];
   "file-click": [data: TreeNode];
   "copy-code": [];
-}>();
+}
+
+const emit = defineEmits<Emits>();
 </script>
 
 <style scoped lang="scss">

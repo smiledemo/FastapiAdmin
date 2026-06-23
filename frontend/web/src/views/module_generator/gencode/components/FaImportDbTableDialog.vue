@@ -93,8 +93,6 @@
 import { ref, computed } from "vue";
 import type { FormInstance, TableInstance } from "element-plus";
 import type { DBTableSchema, GenTablePageQuery } from "@/api/module_generator/gencode";
-import FaDialog from "@/components/modal/fa-dialog/index.vue";
-import FaPagination from "@/components/others/fa-pagination/index.vue";
 
 defineOptions({ name: "ImportDbTableDialog" });
 
@@ -107,13 +105,15 @@ defineProps<{
 const open = defineModel<boolean>({ required: true });
 const query = defineModel<GenTablePageQuery>("query", { required: true });
 
-const emit = defineEmits<{
+interface Emits {
   query: [];
   reset: [];
   confirm: [];
   fetch: [];
   "selection-change": [rows: { table_name: string; table_comment: string }[]];
-}>();
+}
+
+const emit = defineEmits<Emits>();
 
 const importQueryRef = ref<FormInstance>();
 const tableRef = ref<TableInstance>();

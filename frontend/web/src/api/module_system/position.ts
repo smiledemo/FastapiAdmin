@@ -44,7 +44,7 @@ const PositionAPI = {
 
   batchPosition(body: BatchType) {
     return request<ApiResponse>({
-      url: `${API_PATH}/available/setting`,
+      url: `${API_PATH}/status/batch`,
       method: "patch",
       data: body,
     });
@@ -62,23 +62,23 @@ const PositionAPI = {
 
 export default PositionAPI;
 
-export interface PositionPageQuery extends PageQuery {
+export interface PositionPageQuery extends PageQuery, UserByQueryParams {
   name?: string;
-  status?: string;
-  created_id?: number;
-  created_time?: string[];
-  updated_time?: string[];
+  status?: number;
 }
 
 export interface PositionTable extends BaseType {
   name?: string;
+  code?: string;
   order?: number;
-  created_by?: CommonType;
-  updated_by?: CommonType;
-  deleted_by?: CommonType;
+  status?: number;
+  description?: string;
 }
 
 export interface PositionForm extends BaseFormType {
   name?: string;
+  code?: string;
   order?: number;
+  status?: number;
+  description?: string;
 }

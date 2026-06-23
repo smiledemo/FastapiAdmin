@@ -1,10 +1,9 @@
 import json
 import time
+import uuid
+from dataclasses import replace
 
-from starlette.middleware.base import (
-    BaseHTTPMiddleware,
-    RequestResponseEndpoint,
-)
+from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.requests import Request
@@ -15,13 +14,24 @@ from app.api.v1.module_system.params.service import ParamsService
 from app.common.response import ErrorResponse
 from app.config.setting import settings
 from app.core.exceptions import CustomException
-from app.core.logger import log
+from app.core.logger import logger
+from app.core.request_context import RequestContext, clear_current_tenant, reset_correlation_id, set_correlation_id, set_current_tenant
 from app.core.security import decode_access_token
 
 
-class CustomCORSMiddleware(CORSMiddleware):
-    """CORS跨域中间件"""
+def _strip_bearer(authorization: str) -> str | None:
+    """从 Authorization header 提取 token，非 Bearer 返回 None。"""
+    v = authorization.strip()
+    if v.lower().startswith("bearer "):
+        v = v[7:].strip()
+    elif v.lower().startswith("bearer"):
+        v = v[6:].strip()
+    else:
+        return None
+    return v or None
 
+
+class CustomCORSMiddleware(CORSMiddleware):
     def __init__(self, app: ASGIApp) -> None:
         super().__init__(
             app,
@@ -34,181 +44,187 @@ class CustomCORSMiddleware(CORSMiddleware):
 
 
 class RequestLogMiddleware(BaseHTTPMiddleware):
-    """
-    记录请求日志中间件: 提供一个基础的中间件类，允许你自定义请求和响应处理逻辑。
-    """
+    """请求日志 & 演示模式拦截"""
 
     def __init__(self, app: ASGIApp) -> None:
         super().__init__(app)
 
     @staticmethod
-    def _extract_session_id_from_request(request: Request) -> str | None:
+    def _hydrate_session_id(request: Request) -> None:
+        """从 request.state.ctx 或 JWT 中提取 session_id 并写入 ctx（纯 side-effect）。
+
+        JWT sub 现为纯 session_id 字符串，无需 JSON 解析。
         """
-        从请求中提取session_id（支持从Token或已设置的scope中获取）
+        ctx = getattr(request.state, "ctx", None)
+        if ctx:
+            if ctx.session_id:
+                return
+            if ctx.jwt_user_info:
+                sid = ctx.jwt_user_info.get("session_id")
+                if sid:
+                    request.state.ctx = replace(ctx, session_id=sid)
+                    return
 
-        参数:
-        - request (Request): 请求对象
-
-        返回:
-        - str | None: 会话ID，如果无法提取则返回None
-        """
-        # 1. 先检查 scope 中是否已经有 session_id（登录接口会设置）
-        session_id = request.scope.get("session_id")
-        if session_id:
-            return session_id
-
-        # 2. 尝试从 Authorization Header 中提取
+        token = _strip_bearer(request.headers.get("Authorization", ""))
+        if not token:
+            return
         try:
-            authorization = request.headers.get("Authorization")
-            if not authorization:
-                return None
-
-            # 处理Bearer token
-            token = authorization.replace("Bearer ", "").strip()
-
-            # 解码token
             payload = decode_access_token(token)
             if not payload or not hasattr(payload, "sub"):
-                return None
-
-            # 从payload中提取session_id
-            user_info = json.loads(payload.sub)
-            session_id = user_info.get("session_id")
-
-            # 同时设置到request.scope中，避免后续重复解析
-            if session_id:
-                request.scope["session_id"] = session_id
-
-            return session_id
+                return
+            sid = payload.sub
+            if sid:
+                base = ctx or RequestContext()
+                request.state.ctx = replace(base, session_id=sid)
         except Exception:
-            # 解析失败静默处理，返回None（可能是未认证请求）
-            return None
+            pass
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        """
-        记录请求日志并透传响应。
-
-        参数:
-        - request (Request): 当前请求。
-        - call_next (RequestResponseEndpoint): 下一层 ASGI 可调用对象。
-
-        返回:
-        - Response: 下游中间件/路由产生的响应。
-        """
         start_time = time.time()
+        self._hydrate_session_id(request)
 
-        # 尝试提取session_id
-        session_id = self._extract_session_id_from_request(request)
-
-        # 组装请求日志字段
-        log_fields = (
-            f"请求来源: {request.client.host if request.client else '未知'},"
-            f"请求方法: {request.method},"
-            f"请求路径: {request.url.path}"
-        )
-        log.info(log_fields)
+        logger.info("请求: {} {} | client={}", request.method, request.url.path,
+                     request.client.host if request.client else "unknown")
 
         try:
-            # 初始化响应变量
-            response = None
-
-            # 获取请求路径
             path = request.scope.get("path")
-
-            # 尝试获取客户端真实IP
-            request_ip = None
             request_ip = (
-                x_forwarded_for.split(",")[0].strip()
+                (x_forwarded_for.split(",")[0].strip())
                 if (x_forwarded_for := request.headers.get("X-Forwarded-For"))
-                else request.client.host
-                if request.client
-                else None
+                else request.client.host if request.client else None
             )
-            # 检查是否启用演示模式
-            demo_enable = False
-            ip_white_list = []
-            white_api_list_path = []
-            ip_black_list = []
 
             try:
-                # 从应用实例获取Redis连接
                 redis = request.app.state.redis
-                if not redis:
-                    raise CustomException(msg="无法获取Redis连接")
+                config = await ParamsService.get_system_config_for_middleware(redis)
+                demo_enable = config["demo_enable"]
+                ip_white_list = config["ip_white_list"]
+                white_api_list_path = config["white_api_list_path"]
+                ip_black_list = config["ip_black_list"]
+            except Exception:
+                demo_enable = False
+                ip_white_list, white_api_list_path, ip_black_list = [], [], []
 
-                # 使用ParamsService获取系统配置
-                system_config = await ParamsService.get_system_config_for_middleware(redis)
-                # 提取配置值
-                demo_enable = system_config["demo_enable"]
-                ip_white_list = system_config["ip_white_list"]
-                white_api_list_path = system_config["white_api_list_path"]
-                ip_black_list = system_config["ip_black_list"]
-
-            except Exception as e:
-                log.error(f"获取系统配置失败: {e}")
-
-            # 检查是否需要拦截请求
-            should_block = False
-            block_reason = ""
-
-            # 1. 首先检查IP是否在黑名单中
-            if request_ip and request_ip in ip_black_list:
-                should_block = True
-                block_reason = f"IP地址 {request_ip} 在黑名单中"
-
-            # 2. 如果不在黑名单中，检查是否在演示模式下需要拦截
-            elif demo_enable in ["true", "True"] and request.method != "GET":
-                # 在演示模式下，非GET请求需要检查白名单
-                is_ip_whitelisted = request_ip in ip_white_list
-                is_path_whitelisted = path in white_api_list_path
-
-                if not is_ip_whitelisted and not is_path_whitelisted:
-                    should_block = True
-                    block_reason = f"演示模式下拦截非GET请求，IP: {request_ip}, 路径: {path}"
+            should_block = (request_ip and request_ip in ip_black_list) or (
+                demo_enable and request.method != "GET"
+                and request_ip not in ip_white_list
+                and path not in white_api_list_path
+            )
 
             if should_block:
-                # 增强安全审计：记录详细的拦截日志
-                log.warning(
-                    " | ".join(
-                        [
-                            f"会话ID: {session_id or '未认证'}",
-                            f"请求被拦截: {block_reason}",
-                            f"请求来源: {request_ip}",
-                            f"请求方法: {request.method}",
-                            f"请求路径: {path}",
-                            f"用户代理: {request.headers.get('user-agent', '未知')}",
-                            f"演示模式: {demo_enable}",
-                        ]
-                    )
-                )
-                # 拦截请求
+                logger.warning("演示模式拦截: {} {} | ip={}", request.method, path, request_ip)
                 return ErrorResponse(msg="演示环境，禁止操作")
-            # 正常处理请求
-            response = await call_next(request)
 
-            # 计算处理时间并添加到响应头
+            response = await call_next(request)
             process_time = round(time.time() - start_time, 5)
             response.headers["X-Process-Time"] = str(process_time)
-
-            # 构建响应日志信息
-
-            content_length = response.headers.get("content-length", "0")
-            response_info = f"响应状态: {response.status_code}, 响应内容长度: {content_length}, 处理时间: {round(process_time * 1000, 3)}ms"
-            log.info(response_info)
-
+            logger.info("响应: {} | {:.1f}ms", response.status_code, process_time * 1000)
             return response
-
         except CustomException as e:
-            log.exception(f"中间件处理异常: {e!s}")
+            logger.exception(f"中间件异常: {e!s}")
             return ErrorResponse(msg="系统异常，请联系管理员", data=str(e))
 
 
 class CustomGZipMiddleware(GZipMiddleware):
-    """GZip压缩中间件"""
-
     def __init__(self, app: ASGIApp) -> None:
-        super().__init__(
-            app,
-            minimum_size=settings.GZIP_MIN_SIZE,
-            compresslevel=settings.GZIP_COMPRESS_LEVEL,
+        super().__init__(app, minimum_size=settings.GZIP_MIN_SIZE, compresslevel=settings.GZIP_COMPRESS_LEVEL)
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    def __init__(self, app: ASGIApp) -> None:
+        super().__init__(app)
+        self._hsts = settings.HSTS_ENABLE
+
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        response = await call_next(request)
+        if self._hsts:
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=()"
+        return response
+
+
+class CorrelationIdMiddleware(BaseHTTPMiddleware):
+    def __init__(self, app: ASGIApp) -> None:
+        self._header = "X-Correlation-ID"
+        super().__init__(app)
+
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        cid = request.headers.get(self._header) or str(uuid.uuid4())
+        token = set_correlation_id(cid)
+        try:
+            response = await call_next(request)
+            response.headers[self._header] = cid
+            return response
+        finally:
+            reset_correlation_id(token)
+
+
+_TENANT_WHITELIST_PREFIXES = ("/docs", "/redoc", "/ljdoc", "/openapi.json", "/metrics", "/static")
+_TENANT_WHITELIST_PATHS = (
+    "/api/v1/system/auth/login", "/api/v1/system/auth/captcha",
+    "/api/v1/system/auth/refresh", "/api/v1/health", "/api/v1/common/health",
+)
+
+_WHITELIST_ALL = _TENANT_WHITELIST_PATHS + tuple(settings.TENANT_WHITELIST_PATHS)
+
+
+def _tenant_is_whitelisted(path: str) -> bool:
+    return any(path.startswith(p) for p in _WHITELIST_ALL) or \
+        any(path.startswith(p) for p in _TENANT_WHITELIST_PREFIXES)
+
+
+async def _extract_tenant_from_token(request: Request) -> int | None:
+    token = _strip_bearer(request.headers.get("Authorization", ""))
+    if not token:
+        return None
+    try:
+        payload = decode_access_token(token)
+        if not payload or not hasattr(payload, "sub"):
+            return None
+        session_id = payload.sub
+        user_info = None
+
+        # 从 Redis 读取完整会话信息（含 tenant_id）
+        redis = request.app.state.redis
+        raw = await await_redis_get(redis, session_id) if redis else None
+        if raw:
+            user_info = json.loads(raw)
+
+        base = getattr(request.state, "ctx", None) or RequestContext()
+        request.state.ctx = replace(base, jwt_payload=payload, jwt_user_info=user_info)
+        return user_info.get("tenant_id") if user_info else None
+    except Exception:
+        return None
+
+
+async def await_redis_get(redis, key: str) -> str | None:
+    """异步获取 Redis 键值（封装为可复用工具函数）。"""
+    from app.common.enums import RedisInitKeyConfig
+    from app.core.redis_crud import RedisCURD
+    try:
+        return await RedisCURD(redis).get(
+            f"{RedisInitKeyConfig.USER_SESSION.key}:{key}"
         )
+    except Exception:
+        return None
+
+
+class TenantMiddleware(BaseHTTPMiddleware):
+    def __init__(self, app: ASGIApp) -> None:
+        super().__init__(app)
+
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        path = request.url.path
+        if request.method == "OPTIONS" or _tenant_is_whitelisted(path):
+            return await call_next(request)
+        try:
+            tenant_id = await _extract_tenant_from_token(request)
+            set_current_tenant(tenant_id)
+        except Exception:
+            logger.exception("租户中间件异常: path={}", path)
+        try:
+            return await call_next(request)
+        finally:
+            clear_current_tenant()

@@ -13,6 +13,7 @@
       :show-search="true"
       :disabled-search="false"
       :default-expanded="false"
+      include-audit
       @search="handleSearchBarSearch"
       @reset="onResetSearch"
     />
@@ -34,7 +35,8 @@
             :perm-create="['module_ai:chat:create']"
             :perm-delete="['module_ai:chat:delete']"
             :delete-loading="batchDeleting"
-            @add="handleOpenDialog('create')"
+            :create-loading="createLoading"
+            @add="handleAdd"
             @delete="handleBatchDelete"
           />
         </template>
@@ -153,9 +155,9 @@ import { useCrudDialog } from "@/hooks/core/useCrudDialog";
 import { useTableSelection } from "@/hooks/core/useTableSelection";
 import { confirmDelete, confirmBatchDelete } from "@/hooks/core/useConfirm";
 import type { SearchFormItem } from "@/components/forms/fa-search-bar/index.vue";
-import FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
+import type FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
 import type { FormItem } from "@/components/forms/fa-form/index.vue";
-import FaForm from "@/components/forms/fa-form/index.vue";
+import type FaForm from "@/components/forms/fa-form/index.vue";
 import type { ColumnOption } from "@/types/component";
 import { useAuth } from "@/hooks/core/useAuth";
 import { formatToDateTime, renderTableOperationCell, type TableOperationAction } from "@utils";
@@ -195,36 +197,6 @@ const memorySearchItems = computed<SearchFormItem[]>(() => [
     clearable: true,
     span: 6,
   },
-  {
-    label: "创建时间",
-    key: "created_at",
-    type: "datetimerange",
-    span: 6,
-    props: {
-      type: "datetimerange",
-      rangeSeparator: "至",
-      startPlaceholder: "开始日期",
-      endPlaceholder: "结束日期",
-      format: "YYYY-MM-DD HH:mm:ss",
-      valueFormat: "YYYY-MM-DD HH:mm:ss",
-      style: { width: "100%" },
-    },
-  },
-  {
-    label: "更新时间",
-    key: "updated_at",
-    type: "datetimerange",
-    span: 6,
-    props: {
-      type: "datetimerange",
-      rangeSeparator: "至",
-      startPlaceholder: "开始日期",
-      endPlaceholder: "结束日期",
-      format: "YYYY-MM-DD HH:mm:ss",
-      valueFormat: "YYYY-MM-DD HH:mm:ss",
-      style: { width: "100%" },
-    },
-  },
 ]);
 
 const dataFormRef = ref<InstanceType<typeof FaForm> | null>(null);
@@ -247,11 +219,12 @@ const editingTitle = ref("");
 const faTableRef = ref<{ elTableRef?: { clearSelection: () => void } } | null>(null);
 const { selectedIds, batchDeleting, onTableSelectionChange } = useTableSelection<ChatSession>();
 
+const createLoading = ref(false);
+
 async function deleteSessionRow(id: string) {
   try {
     await confirmDelete();
     await AiChatAPI.deleteSession([id]);
-    ElMessage.success("删除成功");
     faTableRef.value?.elTableRef?.clearSelection();
     await refreshRemove();
   } catch {
@@ -266,7 +239,6 @@ async function handleBatchDelete() {
     await confirmBatchDelete(ids.length);
     batchDeleting.value = true;
     await AiChatAPI.deleteSession(ids as unknown as string[]);
-    ElMessage.success("删除成功");
     faTableRef.value?.elTableRef?.clearSelection();
     await refreshRemove();
   } catch {
@@ -439,6 +411,15 @@ async function handleCloseDialog() {
   await resetForm();
 }
 
+async function handleAdd() {
+  createLoading.value = true;
+  try {
+    await handleOpenDialog("create");
+  } finally {
+    createLoading.value = false;
+  }
+}
+
 async function handleOpenDialog(type: "create" | "detail", id?: string) {
   await resetForm();
   dialogVisible.type = type;
@@ -511,7 +492,6 @@ async function handleSaveTitle(row: ChatSession) {
 
   try {
     await AiChatAPI.updateSession(row.id, { title: newTitle });
-    ElMessage.success("更新成功");
     row.title = newTitle;
     editingRowId.value = null;
   } catch (error: unknown) {

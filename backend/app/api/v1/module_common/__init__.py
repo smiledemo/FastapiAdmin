@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from .file.controller import FileRouter
-from .health.controller import HealthRouter
+from .monitoring import HealthRouter
 
 common_router = APIRouter(prefix="/common")
 

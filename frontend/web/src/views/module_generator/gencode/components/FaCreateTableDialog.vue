@@ -178,8 +178,6 @@ import type { CmComponentRef } from "codemirror-editor-vue3";
 import { ElMessage } from "element-plus";
 import { ArrowDown, CopyDocument } from "@element-plus/icons-vue";
 import { useClipboard } from "@vueuse/core";
-import FaDialog from "@/components/modal/fa-dialog/index.vue";
-import FaDescriptions from "@/components/others/fa-descriptions/index.vue";
 import { useSettingsStore } from "@stores";
 import { ThemeMode } from "@/enums/settings/theme.enum";
 import { buildSqlFromVisual } from "../utils/buildCreateTableSql";
@@ -214,9 +212,11 @@ const props = withDefaults(
   { loading: false, linkFromGen: null }
 );
 
-const emit = defineEmits<{
+interface Emits {
   submit: [sql: string, meta?: CreateTableSubmitMeta];
-}>();
+}
+
+const emit = defineEmits<Emits>();
 
 const { copy } = useClipboard();
 const settingsStore = useSettingsStore();

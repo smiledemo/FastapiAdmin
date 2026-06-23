@@ -5,7 +5,7 @@ const API_PATH = "/system/param";
 const ParamsAPI = {
   uploadFile(body: any) {
     return request<ApiResponse<UploadFilePath>>({
-      url: `${API_PATH}/upload`,
+      url: `/common/file/upload?upload_type=param`,
       method: "post",
       data: body,
       headers: { "Content-Type": "multipart/form-data" },
@@ -62,6 +62,14 @@ const ParamsAPI = {
     });
   },
 
+  batchParams(body: BatchType) {
+    return request<ApiResponse>({
+      url: `${API_PATH}/status/batch`,
+      method: "patch",
+      data: body,
+    });
+  },
+
   exportParams(body: ConfigPageQuery) {
     return request<Blob>({
       url: `${API_PATH}/export`,
@@ -74,12 +82,11 @@ const ParamsAPI = {
 
 export default ParamsAPI;
 
-export interface ConfigPageQuery extends PageQuery {
+export interface ConfigPageQuery extends PageQuery, UserByQueryParams {
   config_name?: string;
   config_key?: string;
   config_type?: boolean;
-  created_time?: string[];
-  updated_time?: string[];
+  status?: number;
 }
 
 export interface ConfigTable extends BaseType {
@@ -87,6 +94,8 @@ export interface ConfigTable extends BaseType {
   config_key?: string;
   config_value?: string;
   config_type?: boolean;
+  status?: number;
+  description?: string;
 }
 
 export interface ConfigForm extends BaseFormType {
@@ -94,4 +103,6 @@ export interface ConfigForm extends BaseFormType {
   config_key?: string;
   config_value?: string;
   config_type?: boolean;
+  status?: number;
+  description?: string;
 }

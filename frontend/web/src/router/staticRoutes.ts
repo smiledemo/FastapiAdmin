@@ -165,6 +165,17 @@ export const dashboardLayoutChildren: AppRouteRecordRaw[] = [
       keepAlive: false,
     },
   },
+  {
+    path: "screen",
+    name: "DashboardScreen",
+    component: () => import("@views/dashboard/screen/index.vue"),
+    meta: {
+      title: "数据大屏",
+      icon: "ri:tv-line",
+      keepAlive: false,
+      hidden: false,
+    },
+  },
 ];
 
 // -----------------------------------------------------------------------------
@@ -437,6 +448,28 @@ export const staticRoutes: AppRouteRecordRaw[] = [
             component: () => import("@views/fastlink/fachat/index.vue"),
           },
         ],
+      },
+      /** 支付页面（订单模块子组件） */
+      {
+        path: "payment/:orderId",
+        name: "Payment",
+        component: () => import("@views/module_platform/order/components/PaymentPage.vue"),
+        meta: {
+          title: "订单支付",
+          hidden: true,
+          keepAlive: false,
+        },
+      },
+      /** 租户工作台概览 — 复用自助服务页面 */
+      {
+        path: "workspace",
+        name: "TenantWorkspace",
+        component: () => import("@views/module_platform/self_service/index.vue"),
+        meta: {
+          title: "工作台",
+          hidden: true,
+          keepAlive: false,
+        },
       },
     ],
   },

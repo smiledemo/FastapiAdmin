@@ -7,42 +7,59 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from redis.asyncio.client import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.common.response import ErrorResponse, SuccessResponse
+from app.common.response import ErrorResponse, ResponseSchema, SuccessResponse
 from app.config.setting import settings
-from app.core.dependencies import db_getter, get_current_user, redis_getter
-from app.core.exceptions import CustomException
-from app.core.redis_crud import RedisCURD
-from app.core.logger import log
-from app.core.router_class import OperationLogRoute
-from app.core.security import CustomOAuth2PasswordRequestForm
-
-from .schema import (
-    AutoLoginTokenSchema,
-    AutoLoginUserSchema,
-    CaptchaOutSchema,
+from app.core import cache_util
+from app.core.base_schema import (
+    AuthSchema,
     JWTOutSchema,
     LogoutPayloadSchema,
     RefreshTokenPayloadSchema,
 )
+from app.core.cache_util import cache
+from app.core.dependencies import db_getter, get_current_user, redis_getter
+from app.core.exceptions import CustomException
+from app.core.logger import logger
+from app.core.redis_crud import RedisCURD
+from app.core.router_class import OperationLogRoute
+from app.core.security import CustomOAuth2PasswordRequestForm
+
 from .oauth_service import (
     STATE_PREFIX,
+    _callback_url,
     build_authorize_url,
     complete_oauth_login,
     oauth_service_error_redirect,
     oauth_service_frontend_redirect_from_token,
     save_oauth_state,
-    _callback_url,
 )
-from .service import AutoLoginService, CaptchaService, LoginService
+from .schema import (
+    AutoLoginTokenSchema,
+    AutoLoginUserSchema,
+    CaptchaOutSchema,
+    LoginWithTenantsSchema,
+    SelectTenantOutSchema,
+    SelectTenantSchema,
+    TenantOptionSchema,
+    TenantRegisterOutSchema,
+    TenantRegisterSchema,
+)
+from .service import (
+    AutoLoginService,
+    CaptchaService,
+    LoginService,
+    TenantRegisterService,
+)
 
-AuthRouter = APIRouter(route_class=OperationLogRoute, prefix="/auth", tags=["认证授权"])
+AuthRouter = APIRouter(route_class=OperationLogRoute, prefix="/auth", tags=["系统管理", "认证授权"])
+
+_AUTH_TENANTS_NS = "auth_tenants"
 
 
 @AuthRouter.post(
     "/login",
     summary="登录",
-    description="登录",
-    response_model=JWTOutSchema,
+    response_model=LoginWithTenantsSchema,
 )
 async def login_for_access_token_controller(
     request: Request,
@@ -50,122 +67,53 @@ async def login_for_access_token_controller(
     login_form: Annotated[CustomOAuth2PasswordRequestForm, Depends()],
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> JSONResponse | dict:
-    """
-    用户登录
+    login_result = await LoginService.authenticate_user(request=request, redis=redis, login_form=login_form, db=db)
 
-    参数:
-    - request (Request): FastAPI请求对象
-    - redis (Redis): Redis 客户端对象
-    - login_form (CustomOAuth2PasswordRequestForm): 登录表单数据
-    - db (AsyncSession): 数据库会话对象
+    logger.info(f"用户{login_form.username}登录成功")
 
-    返回:
-    - JWTOutSchema: 包含访问令牌和刷新令牌的响应模型
-
-    异常:
-    - CustomException: 认证失败时抛出异常。
-    """
-    login_token = await LoginService.authenticate_user_service(
-        request=request, redis=redis, login_form=login_form, db=db
-    )
-
-    log.info(f"用户{login_form.username}登录成功")
-
-    # 如果是文档请求，则不记录日志:http://localhost:8000/api/v1/docs
     if settings.DOCS_URL in request.headers.get("referer", ""):
-        return login_token.model_dump()
-    return SuccessResponse(data=login_token.model_dump(), msg="登录成功")
+        return login_result
+    return SuccessResponse(data=login_result, msg="登录成功")
 
 
 @AuthRouter.post(
     "/token/refresh",
     summary="刷新token",
-    description="刷新token",
-    response_model=JWTOutSchema,
-    dependencies=[Depends(get_current_user)],
+    response_model=ResponseSchema[JWTOutSchema],
 )
 async def get_new_token_controller(
-    request: Request,
     payload: RefreshTokenPayloadSchema,
     db: Annotated[AsyncSession, Depends(db_getter)],
     redis: Annotated[Redis, Depends(redis_getter)],
 ) -> JSONResponse:
-    """
-    刷新token
-
-    参数:
-    - request (Request): FastAPI请求对象
-    - payload (RefreshTokenPayloadSchema): 刷新令牌负载模型
-    - db (AsyncSession): 数据库会话对象
-    - redis (Redis): Redis 客户端对象
-
-    返回:
-    - JWTOutSchema: 包含新的访问令牌和刷新令牌的响应模型
-
-    异常:
-    - CustomException: 刷新令牌失败时抛出异常。
-    """
-    # 解析当前的访问Token以获取用户名
-    new_token = await LoginService.refresh_token_service(
-        db=db, request=request, redis=redis, refresh_token=payload
-    )
-    token_dict = new_token.model_dump()
-    log.info(f"刷新token成功: {token_dict}")
-    return SuccessResponse(data=token_dict, msg="刷新成功")
+    new_token = await LoginService.refresh_token(db=db, redis=redis, refresh_token=payload)
+    return SuccessResponse(data=new_token, msg="刷新成功")
 
 
 @AuthRouter.get(
     "/captcha/get",
     summary="获取验证码",
-    description="获取登录验证码",
-    response_model=CaptchaOutSchema,
+    response_model=ResponseSchema[CaptchaOutSchema],
 )
 async def get_captcha_for_login_controller(
     redis: Annotated[Redis, Depends(redis_getter)],
 ) -> JSONResponse:
-    """
-    获取登录验证码
-
-    参数:
-    - redis (Redis): Redis客户端对象
-
-    返回:
-    - CaptchaOutSchema: 包含验证码图片和key的响应模型
-
-    异常:
-    - CustomException: 获取验证码失败时抛出异常。
-    """
-    # 获取验证码
-    captcha = await CaptchaService.get_captcha_service(redis=redis)
-    log.info("获取验证码成功")
+    captcha = await CaptchaService.get_captcha(redis=redis)
     return SuccessResponse(data=captcha, msg="获取验证码成功")
 
 
 @AuthRouter.post(
     "/logout",
     summary="退出登录",
-    description="退出登录",
     dependencies=[Depends(get_current_user)],
+    response_model=ResponseSchema[None],
 )
 async def logout_controller(
     payload: LogoutPayloadSchema,
     redis: Annotated[Redis, Depends(redis_getter)],
 ) -> JSONResponse:
-    """
-    退出登录
-
-    参数:
-    - payload (LogoutPayloadSchema): 退出登录负载模型
-    - redis (Redis): Redis客户端对象
-
-    返回:
-    - JSONResponse: 包含退出登录结果的响应模型
-
-    异常:
-    - CustomException: 退出登录失败时抛出异常。
-    """
-    if await LoginService.logout_service(redis=redis, token=payload):
-        log.info("退出成功")
+    if await LoginService.logout(redis=redis, token=payload):
+        logger.info("退出成功")
         return SuccessResponse(msg="退出成功")
     return ErrorResponse(msg="退出失败")
 
@@ -173,58 +121,37 @@ async def logout_controller(
 @AuthRouter.get(
     "/auto-login/users",
     summary="获取免登录用户列表",
-    description="获取可用于免登录快速登录的用户列表",
-    response_model=list[AutoLoginUserSchema],
+    response_model=ResponseSchema[list[AutoLoginUserSchema]],
 )
 async def get_auto_login_users_controller(
+    auth: Annotated[AuthSchema, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(db_getter)],
 ) -> JSONResponse:
-    """
-    获取免登录用户列表
-
-    参数:
-    - db (AsyncSession): 数据库会话对象
-
-    返回:
-    - list[AutoLoginUserSchema]: 免登录用户列表
-    """
-    users = await AutoLoginService.get_auto_login_users_service(db=db)
+    tenant_id = None if auth.user.is_superuser else auth.user.tenant_id
+    users = await AutoLoginService.get_auto_login_users(db=db, tenant_id=tenant_id)
     return SuccessResponse(data=users, msg="获取成功")
 
 
 @AuthRouter.post(
     "/auto-login/token",
     summary="获取免登录Token",
-    description="根据用户ID生成免登录Token",
-    response_model=AutoLoginTokenSchema,
+    response_model=ResponseSchema[AutoLoginTokenSchema],
 )
 async def get_auto_login_token_controller(
+    auth: Annotated[AuthSchema, Depends(get_current_user)],
     redis: Annotated[Redis, Depends(redis_getter)],
     db: Annotated[AsyncSession, Depends(db_getter)],
     user_id: int,
 ) -> JSONResponse:
-    """
-    获取免登录Token
-
-    参数:
-    - redis (Redis): Redis客户端对象
-    - db (AsyncSession): 数据库会话对象
-    - user_id (int): 用户ID
-
-    返回:
-    - AutoLoginTokenSchema: 免登录Token和用户信息
-    """
-    result = await AutoLoginService.create_auto_login_token_service(
-        redis=redis, db=db, user_id=user_id
-    )
+    tenant_id = None if auth.user.is_superuser else auth.user.tenant_id
+    result = await AutoLoginService.create_auto_login_token(redis=redis, db=db, user_id=user_id, tenant_id=tenant_id)
     return SuccessResponse(data=result, msg="获取成功")
 
 
 @AuthRouter.post(
     "/auto-login",
     summary="免登录",
-    description="使用免登录Token快速登录",
-    response_model=JWTOutSchema,
+    response_model=ResponseSchema[JWTOutSchema],
 )
 async def auto_login_controller(
     request: Request,
@@ -232,29 +159,47 @@ async def auto_login_controller(
     db: Annotated[AsyncSession, Depends(db_getter)],
     token: str,
 ) -> JSONResponse:
-    """
-    免登录
+    login_token = await AutoLoginService.auto_login(request=request, redis=redis, db=db, token=token)
+    logger.info("用户免登录成功")
+    return SuccessResponse(data=login_token, msg="登录成功")
 
-    参数:
-    - request (Request): FastAPI请求对象
-    - redis (Redis): Redis客户端对象
-    - db (AsyncSession): 数据库会话对象
-    - token (str): 免登录Token
 
-    返回:
-    - JWTOutSchema: JWT令牌信息
-    """
-    login_token = await AutoLoginService.auto_login_service(
-        request=request, redis=redis, db=db, token=token
-    )
-    log.info("用户免登录成功")
-    return SuccessResponse(data=login_token.model_dump(), msg="登录成功")
+@AuthRouter.post(
+    "/select-tenant",
+    summary="选择租户",
+    response_model=ResponseSchema[SelectTenantOutSchema],
+    dependencies=[Depends(get_current_user)],
+)
+async def select_tenant_controller(
+    request: Request,
+    data: SelectTenantSchema,
+    auth: Annotated[AuthSchema, Depends(get_current_user)],
+    redis: Annotated[Redis, Depends(redis_getter)],
+) -> JSONResponse:
+    result = await LoginService(auth).select_tenant(request=request, redis=redis, tenant_id=data.tenant_id)
+    await cache_util.clear(namespace=_AUTH_TENANTS_NS)
+    return SuccessResponse(data=result, msg="租户切换成功")
+
+
+@AuthRouter.get(
+    "/tenants",
+    summary="获取可选租户列表",
+    response_model=ResponseSchema[list[TenantOptionSchema]],
+    dependencies=[Depends(get_current_user)],
+)
+@cache(expire=120, namespace=_AUTH_TENANTS_NS)
+async def get_user_tenants_controller(
+    auth: Annotated[AuthSchema, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(db_getter)],
+) -> JSONResponse:
+    service = LoginService(auth)
+    tenants = await service.get_user_tenants()
+    return SuccessResponse(data=tenants, msg="获取租户列表成功")
 
 
 @AuthRouter.get(
     "/oauth/{provider}/login",
     summary="第三方OAuth跳转",
-    description="浏览器重定向到微信/GitHub/Gitee/QQ 授权页；redirect_uri 为授权完成后回到前端的登录页地址（如 http://localhost:5173/login）。",
 )
 async def oauth_login_redirect_controller(
     request: Request,
@@ -328,9 +273,7 @@ async def oauth_callback_controller(
         url = oauth_service_error_redirect(await resolve_frontend(), "不支持的 OAuth 渠道")
         return RedirectResponse(url=url, status_code=302)
     if not code or not state:
-        url = oauth_service_error_redirect(
-            await resolve_frontend(), "授权被取消或参数不完整"
-        )
+        url = oauth_service_error_redirect(await resolve_frontend(), "授权被取消或参数不完整")
         return RedirectResponse(url=url, status_code=302)
     try:
         token, fe = await complete_oauth_login(
@@ -346,3 +289,26 @@ async def oauth_callback_controller(
     except CustomException as e:
         fe = await resolve_frontend()
         return RedirectResponse(url=oauth_service_error_redirect(fe, e.msg), status_code=302)
+
+
+@AuthRouter.post(
+    "/tenant/register",
+    summary="租户自助注册",
+    response_model=ResponseSchema[TenantRegisterOutSchema],
+)
+async def tenant_register_controller(
+    data: TenantRegisterSchema,
+    db: Annotated[AsyncSession, Depends(db_getter)],
+) -> JSONResponse:
+    result = await TenantRegisterService.register(
+        db=db,
+        username=data.username,
+        password=data.password,
+        email=data.email,
+        tenant_name=data.tenant_name,
+    )
+    logger.info(f"新租户注册: username={data.username} tenant={result.tenant_name}")
+    return SuccessResponse(data=result, msg=result.message)
+
+
+

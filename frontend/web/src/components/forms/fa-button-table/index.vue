@@ -2,7 +2,7 @@
 <template>
   <div
     :class="[
-      'inline-flex items-center justify-center min-w-8 h-8 px-2.5 mr-2.5 text-sm c-p rounded-md align-middle transition-all duration-200 hover-btn',
+      'inline-flex items-center justify-center min-w-8 h-8 px-2.5 mr-2.5 text-sm cursor-pointer rounded-md align-middle transition-all duration-200 hover-btn',
       buttonClass,
     ]"
     :style="{ backgroundColor: buttonBgColor, color: iconColor }"
@@ -30,9 +30,11 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {});
 
-const emit = defineEmits<{
-  (e: "click"): void;
-}>();
+interface Emits {
+  click: [];
+}
+
+const emit = defineEmits<Emits>();
 
 // 默认按钮配置
 const defaultButtons = {

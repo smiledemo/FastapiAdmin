@@ -103,9 +103,32 @@ declare global {
   }
 
   /**
-   * 分页查询参数
+   * 基础查询参数（基础层：状态 + 时间范围）
    */
-  interface PageQuery {
+  interface BaseQueryParams {
+    created_time?: string[];
+    updated_time?: string[];
+  }
+
+  /**
+   * 审计人查询参数（继承基础查询 + 创建人/更新人）
+   */
+  interface UserByQueryParams extends BaseQueryParams {
+    created_id?: number;
+    updated_id?: number;
+  }
+
+  /**
+   * 租户查询参数（继承基础查询 + 租户ID）
+   */
+  interface TenantByQueryParams extends BaseQueryParams {
+    tenant_id?: number;
+  }
+
+  /**
+   * 分页查询参数（继承基础查询 + 分页字段）
+   */
+  interface PageQuery extends BaseQueryParams {
     page_no: number;
     page_size: number;
   }
@@ -139,29 +162,26 @@ declare global {
   }
 
   /**
-   * 基础类型
-   */
-  interface BaseType {
-    index?: number;
-    id?: number;
-    uuid?: string;
-    status?: string;
-    description?: string;
-    created_time?: string;
-    updated_time?: string;
-    deleted_time?: string;
-    deleted_id?: number;
-  }
-
-  /**
-   * 基础表单类型
+   * 基础表单类型（基础层：仅包含 id）
    */
   interface BaseFormType {
     id?: number;
-    status?: string;
-    description?: string;
-    remark?: string;
-    order?: number;
+  }
+
+  /**
+   * 基础类型（基础层：包含通用字段）
+   */
+  interface BaseType extends BaseFormType {
+    index?: number;
+    uuid?: string;
+    is_deleted?: boolean;
+    created_time?: string;
+    updated_time?: string;
+    deleted_time?: string;
+    created_by?: CommonType;
+    updated_by?: CommonType;
+    deleted_by?: CommonType;
+    tenant_by?: TenantType;
   }
 
   /**
@@ -169,7 +189,7 @@ declare global {
    */
   interface BatchType {
     ids: number[];
-    status: string;
+    status: number;
   }
 
   /**
@@ -242,15 +262,6 @@ declare global {
   }
 
   /**
-   * 验证码信息
-   */
-  interface CaptchaInfo {
-    enable: boolean;
-    key: string;
-    img_base: string;
-  }
-
-  /**
    * 用户列表
    */
   type UserList = PageResult<UserListItem>;
@@ -261,7 +272,7 @@ declare global {
   interface UserListItem {
     id: number;
     avatar: string;
-    status: string;
+    status: number;
     userName: string;
     userGender: string;
     nickName: string;

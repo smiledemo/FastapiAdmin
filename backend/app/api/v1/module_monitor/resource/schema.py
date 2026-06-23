@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import datetime
 from urllib.parse import urlparse
 
@@ -120,7 +121,7 @@ class ResourceRenameSchema(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     old_path: str = Field(..., description="原路径")
-    new_name: str = Field(..., description="新名称")
+    new_name: str = Field(..., max_length=255, description="新名称")
 
     @field_validator("old_path", "new_name")
     @classmethod
@@ -187,6 +188,7 @@ class ResourceCreateDirSchema(BaseModel):
         return value.strip()
 
 
+@dataclass
 class ResourceSearchQueryParam:
     """资源搜索查询参数"""
 
@@ -195,9 +197,6 @@ class ResourceSearchQueryParam:
         name: str | None = Query(None, description="搜索关键词"),
         path: str | None = Query(None, description="目录路径"),
     ) -> None:
-
-        # 模糊查询字段
         self.name = (QueueEnum.like.value, name) if name else None
 
-        # 精确查询字段
         self.path = path

@@ -23,6 +23,13 @@ module.exports = {
     "no-empty-source": null,
     "property-no-vendor-prefix": null,
     "at-rule-empty-line-before": null,
+    // 允许 placeholder mixin 中必要的浏览器前缀（:-ms-input-placeholder、::-webkit-input-placeholder）
+    "selector-no-vendor-prefix": [
+      true,
+      {
+        ignoreSelectors: ["::-webkit-input-placeholder", ":-ms-input-placeholder"],
+      },
+    ],
     // 允许 Vue SFC :deep() / ::deep / :global() / :slotted() 伪选择器
     "selector-pseudo-class-no-unknown": [
       true,
@@ -38,6 +45,8 @@ module.exports = {
     ],
     // 允许 SCSS + Tailwind CSS v4 专属 at-rules
     "at-rule-no-unknown": null,
+    // 允许注释前无空行（section 分隔注释紧凑排版更清晰）
+    "comment-empty-line-before": null,
     "scss/at-rule-no-unknown": [
       true,
       {
@@ -56,6 +65,7 @@ module.exports = {
           "tailwind",
           "theme",
           "utility",
+          "source",
           "custom-variant",
           "layer",
           "config",

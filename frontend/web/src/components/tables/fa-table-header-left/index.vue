@@ -19,8 +19,9 @@
           <ElButton
             v-if="permCreate"
             v-hasPerm="permCreate"
-            type="success"
+            type="primary"
             :icon="Plus"
+            :loading="createLoading"
             @click="$emit('add')"
             plain
           >
@@ -30,7 +31,7 @@
             v-if="permImport"
             v-hasPerm="permImport"
             v-ripple
-            type="warning"
+            type="success"
             :loading="importLoading"
             :icon="Upload"
             @click="$emit('import')"
@@ -42,7 +43,7 @@
             v-if="permExport"
             v-hasPerm="permExport"
             v-ripple
-            type="primary"
+            type="warning"
             :loading="exportLoading"
             :icon="Download"
             @click="$emit('export')"
@@ -63,7 +64,11 @@
             批量删除
           </ElButton>
           <ElDropdown v-if="permPatch" v-hasPerm="permPatch" trigger="click">
-            <ElButton type="default" :disabled="removeIds.length === 0 || moreDisabled">
+            <ElButton
+              type="default"
+              :disabled="removeIds.length === 0 || moreDisabled"
+              :loading="moreLoading"
+            >
               <template #icon>
                 <ArrowDown />
               </template>
@@ -71,8 +76,8 @@
             </ElButton>
             <template #dropdown>
               <ElDropdownMenu>
-                <ElDropdownItem icon="Check" @click="$emit('more', '0')">批量启用</ElDropdownItem>
-                <ElDropdownItem icon="CircleClose" @click="$emit('more', '1')">
+                <ElDropdownItem icon="Check" @click="$emit('more', 0)">批量启用</ElDropdownItem>
+                <ElDropdownItem icon="CircleClose" @click="$emit('more', 1)">
                   批量停用
                 </ElDropdownItem>
               </ElDropdownMenu>
@@ -89,46 +94,57 @@ import { ArrowDown, Delete, Download, Plus, Upload } from "@element-plus/icons-v
 import { computed } from "vue";
 import type { FaTableHeaderLeftConfigButton } from "@/components/modal/types";
 
-const props = withDefaults(
-  defineProps<{
-    /** 与 CrudContent `toolbarLeftBtn` 一致时走配置驱动（与 handleToolbar 对齐） */
-    configButtons?: FaTableHeaderLeftConfigButton[];
-    /** 勾选行主键，用于禁用批删 / 更多（插槽完全自定义时可不传） */
-    removeIds?: Array<string | number>;
-    /** 新增按钮权限，不传则不显示（configButtons 未传时） */
-    permCreate?: string | string[];
-    /** 导入按钮权限，不传则不显示；顺序在新增之后、批量删除之前 */
-    permImport?: string | string[];
-    /** 导出按钮权限，不传则不显示 */
-    permExport?: string | string[];
-    /** 导入按钮 loading */
-    importLoading?: boolean;
-    /** 导出按钮 loading */
-    exportLoading?: boolean;
-    /** 批量删除权限，不传则不显示 */
-    permDelete?: string | string[];
-    /** 「更多」下拉权限，不传则不显示 */
-    permPatch?: string | string[];
-    /** 批量删除中（按钮 loading，并禁用「更多」） */
-    deleteLoading?: boolean;
-  }>(),
-  {
-    removeIds: () => [],
-    deleteLoading: false,
-    importLoading: false,
-    exportLoading: false,
-  }
-);
+defineOptions({ name: "FaTableHeaderLeft" });
 
-defineEmits<{
+interface Props {
+  /** 与 CrudContent `toolbarLeftBtn` 一致时走配置驱动（与 handleToolbar 对齐） */
+  configButtons?: FaTableHeaderLeftConfigButton[];
+  /** 勾选行主键，用于禁用批删 / 更多（插槽完全自定义时可不传） */
+  removeIds?: Array<string | number>;
+  /** 新增按钮权限，不传则不显示（configButtons 未传时） */
+  permCreate?: string | string[];
+  /** 导入按钮权限，不传则不显示；顺序在新增之后、批量删除之前 */
+  permImport?: string | string[];
+  /** 导出按钮权限，不传则不显示 */
+  permExport?: string | string[];
+  /** 导入按钮 loading */
+  importLoading?: boolean;
+  /** 导出按钮 loading */
+  exportLoading?: boolean;
+  /** 批量删除权限，不传则不显示 */
+  permDelete?: string | string[];
+  /** 「更多」下拉权限，不传则不显示 */
+  permPatch?: string | string[];
+  /** 批量删除中（按钮 loading，并禁用「更多」） */
+  deleteLoading?: boolean;
+  /** 新增按钮 loading（防止重复点击触发多次创建） */
+  createLoading?: boolean;
+  /** 「更多」下拉项（启用/停用）loading */
+  moreLoading?: boolean;
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  removeIds: () => [],
+  deleteLoading: false,
+  importLoading: false,
+  exportLoading: false,
+  createLoading: false,
+  moreLoading: false,
+});
+
+interface Emits {
   /** 配置模式：与 CrudContent handleToolbar 一致 */
   toolbar: [name: string];
   add: [];
   import: [];
   export: [];
   delete: [];
-  more: [value: string];
-}>();
+  more: [value: number];
+}
 
-const moreDisabled = computed(() => props.removeIds.length === 0 || props.deleteLoading);
+defineEmits<Emits>();
+
+const moreDisabled = computed(
+  () => props.removeIds.length === 0 || props.deleteLoading || props.moreLoading
+);
 </script>

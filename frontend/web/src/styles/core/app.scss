@@ -1,19 +1,70 @@
-// 全局样式
-// 顶部进度条颜色
+// ================================================================
+// NProgress 样式（从 nprogress/nprogress.css 完整迁移至 SCSS 管线）
+// ================================================================
+#nprogress {
+  pointer-events: none;
+}
+
 #nprogress .bar {
+  position: fixed;
+  top: 0;
+  left: 0;
   z-index: 2400;
-  background-color: color-mix(in srgb, var(--theme-color) 70%, white);
+  width: 100%;
+  height: 2px;
+  background: color-mix(in srgb, var(--theme-color) 70%, white);
 }
 
 #nprogress .peg {
+  position: absolute;
+  right: 0;
+  display: block;
+  width: 100px;
+  height: 100%;
   box-shadow:
     0 0 10px var(--theme-color),
-    0 0 5px var(--theme-color) !important;
+    0 0 5px var(--theme-color);
+  opacity: 1;
+  transform: rotate(3deg) translate(0, -4px);
+}
+
+#nprogress .spinner {
+  position: fixed;
+  top: 15px;
+  right: 15px;
+  z-index: 2400;
+  display: block;
 }
 
 #nprogress .spinner-icon {
-  border-top-color: var(--theme-color) !important;
-  border-left-color: var(--theme-color) !important;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: solid 2px transparent;
+  border-top-color: var(--theme-color);
+  border-left-color: var(--theme-color);
+  border-radius: 50%;
+  animation: nprogress-spinner 400ms linear infinite;
+}
+
+.nprogress-custom-parent {
+  position: relative;
+  overflow: hidden;
+}
+
+.nprogress-custom-parent #nprogress .spinner,
+.nprogress-custom-parent #nprogress .bar {
+  position: absolute;
+}
+
+@keyframes nprogress-spinner {
+  0% {
+    transform: rotate(0deg);
+  }
+
+  100% {
+    transform: rotate(360deg);
+  }
 }
 
 // 处理移动端组件兼容性
@@ -38,14 +89,10 @@
   --tw-backdrop-sepia: ;
 }
 
-// 色弱模式
+// 色弱模式（用户偏好开关，通过 useSettingsHandlers.ts 动态加到 <html> 上）
 .color-weak {
   -webkit-filter: invert(80%);
   filter: invert(80%);
-}
-
-#noop {
-  display: none;
 }
 
 // 语言切换选中样式
@@ -166,14 +213,17 @@
 // 元素全屏
 .el-full-screen {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  left: 0;
   z-index: 2300;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  width: 100vw;
+  width: 100vw !important;
+  height: 100% !important;
   padding: 15px;
-  margin: 0;
+  margin-top: 0;
   background-color: var(--default-box-color);
 }
 
@@ -297,6 +347,15 @@
   top: auto !important;
   left: auto !important;
   transform: none !important;
+}
+
+// 表格按钮悬浮效果
+.hover-btn {
+  &:hover {
+    box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
+    filter: brightness(1.1);
+    transform: translateY(-2px) scale(1.05);
+  }
 }
 
 // 去除移动端点击背景色

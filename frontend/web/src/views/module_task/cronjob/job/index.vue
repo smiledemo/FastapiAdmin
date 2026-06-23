@@ -13,12 +13,13 @@
       :show-search="true"
       :disabled-search="false"
       :default-expanded="false"
-      @search="handleJobSearchBarSearch"
-      @reset="onJobResetSearch"
+      include-audit
+      @search="handleSearchBarSearch"
+      @reset="onResetSearch"
     />
 
     <ElCard
-      class="flex flex-1 min-h-0 flex-col fa-table-card"
+      class="flex flex-1 min-h-0 flex-col fa-table-card job-page-card"
       :style="{ 'margin-top': showSearchBar ? '12px' : '0' }"
     >
       <FaTableHeader
@@ -29,30 +30,43 @@
         @refresh="refreshJobList"
       >
         <template #left>
-          <div class="status-content">
-            <span>调度器监控</span>
-            <div class="status-item">
-              <span class="label">状态：</span>
-              <ElTag :type="getSchedulerStatusType(schedulerStatus.status)" size="large">
-                {{ schedulerStatus.status }}
-              </ElTag>
+          <div class="scheduler-inline">
+            <div class="scheduler-metrics">
+              <div class="scheduler-metric">
+                <span class="scheduler-metric__label">调度器</span>
+                <ElTag
+                  :type="getSchedulerStatusType(schedulerStatus.status)"
+                  size="small"
+                  effect="dark"
+                >
+                  {{ schedulerStatus.status }}
+                </ElTag>
+              </div>
+              <ElDivider direction="vertical" />
+              <div class="scheduler-metric">
+                <span class="scheduler-metric__label">运行中</span>
+                <ElTag
+                  :type="schedulerStatus.is_running ? 'success' : 'info'"
+                  size="small"
+                  effect="dark"
+                >
+                  {{ schedulerStatus.is_running ? "是" : "否" }}
+                </ElTag>
+              </div>
+              <ElDivider direction="vertical" />
+              <div class="scheduler-metric">
+                <span class="scheduler-metric__label">任务</span>
+                <span class="scheduler-metric__count">{{ schedulerStatus.job_count }}</span>
+              </div>
             </div>
-            <div class="status-item">
-              <span class="label">运行中：</span>
-              <ElTag :type="schedulerStatus.is_running ? 'success' : 'danger'" size="large">
-                {{ schedulerStatus.is_running ? "是" : "否" }}
-              </ElTag>
-            </div>
-            <div class="status-item">
-              <span class="label">任务数量：</span>
-              <ElTag type="warning" size="large">{{ schedulerStatus.job_count }}</ElTag>
-            </div>
-            <div class="status-actions">
+            <ElDivider direction="vertical" />
+            <div class="scheduler-actions">
               <ElButton
                 v-hasPerm="['module_task:cronjob:job:scheduler']"
                 type="success"
                 icon="VideoPlay"
-                :disabled="schedulerStatus.status !== '停止'"
+                :disabled="schedulerStatus.status !== 0"
+                size="small"
                 @click="handleStartScheduler"
               >
                 启动
@@ -61,7 +75,8 @@
                 v-hasPerm="['module_task:cronjob:job:scheduler']"
                 type="warning"
                 icon="VideoPause"
-                :disabled="schedulerStatus.status !== '运行中'"
+                :disabled="schedulerStatus.status !== 1"
+                size="small"
                 @click="handlePauseScheduler"
               >
                 暂停
@@ -70,7 +85,8 @@
                 v-hasPerm="['module_task:cronjob:job:scheduler']"
                 type="primary"
                 icon="RefreshRight"
-                :disabled="schedulerStatus.status !== '暂停'"
+                :disabled="schedulerStatus.status !== 2"
+                size="small"
                 @click="handleResumeScheduler"
               >
                 恢复
@@ -79,16 +95,20 @@
                 v-hasPerm="['module_task:cronjob:job:scheduler']"
                 type="danger"
                 icon="SwitchButton"
-                :disabled="schedulerStatus.status === '停止'"
+                :disabled="schedulerStatus.status === 0"
+                size="small"
                 @click="handleShutdownScheduler"
               >
                 关闭
               </ElButton>
+              <ElDivider direction="vertical" />
               <ElButton
                 v-hasPerm="['module_task:cronjob:job:task']"
                 type="danger"
                 icon="Delete"
                 :disabled="schedulerStatus.job_count === 0"
+                size="small"
+                plain
                 @click="handleClearAllJobs"
               >
                 清空任务
@@ -97,6 +117,7 @@
                 v-hasPerm="['module_task:cronjob:job:query']"
                 type="info"
                 icon="Monitor"
+                size="small"
                 @click="handleOpenConsole"
               >
                 控制台
@@ -105,24 +126,18 @@
                 v-hasPerm="['module_task:cronjob:job:scheduler']"
                 type="primary"
                 icon="Refresh"
+                size="small"
+                plain
                 @click="handleSyncJobs"
               >
                 同步
-              </ElButton>
-              <ElButton
-                v-hasPerm="['module_task:cronjob:job:update']"
-                type="warning"
-                icon="Refresh"
-                @click="refreshJobList"
-              >
-                刷新
               </ElButton>
             </div>
           </div>
         </template>
       </FaTableHeader>
 
-      <div v-loading="jobLoading" class="job-cards-container min-h-0 flex-1 overflow-auto">
+      <ElScrollbar v-loading="jobLoading" class="job-cards-container mt-3 min-h-0 flex-1">
         <ElEmpty
           v-if="!jobLoading && (!jobList || jobList.length === 0)"
           :image-size="80"
@@ -130,128 +145,102 @@
         />
         <ElRow v-else :gutter="16">
           <ElCol
-            v-for="(job, index) in jobList"
+            v-for="job in jobList"
             :key="job.id"
             :xs="24"
             :sm="12"
-            :md="8"
-            :lg="6"
+            :md="6"
+            :lg="4"
             class="job-card-col"
           >
-            <ElCard class="job-card" shadow="hover">
+            <ElCard shadow="hover" :class="`job-card job-card--${getJobStatusClass(job.status)}`">
               <template #header>
-                <div class="job-card-header">
-                  <div class="job-card-title">
-                    <span class="job-index">{{ index + 1 }}</span>
-                    <span class="job-name" :title="job.name">{{ job.name }}</span>
-                  </div>
-                  <ElTag :type="getJobStatusType(job.status)" size="small">
+                <div class="job-card-title">
+                  <span
+                    class="job-card-dot"
+                    :class="`job-card-dot--${getJobStatusClass(job.status)}`"
+                  />
+                  <span class="job-card-name" :title="job.name">{{ job.name }}</span>
+                  <ElTag :type="getJobStatusType(job.status)" size="small" effect="dark">
                     {{ getJobStatusLabel(job.status) }}
                   </ElTag>
                 </div>
               </template>
 
               <div class="job-card-body">
-                <div class="job-info-item">
-                  <span class="job-info-label">任务ID:</span>
-                  <span class="job-info-value">{{ job.id }}</span>
+                <div class="job-card-body-row">
+                  <FaSvgIcon :icon="getTriggerIcon(job.trigger)" class="job-card-meta-icon" />
+                  <span class="job-card-meta-text">{{ formatTrigger(job.trigger) }}</span>
                 </div>
-                <div class="job-info-item">
-                  <span class="job-info-label">触发器:</span>
-                  <ElTag
-                    v-if="String(job.trigger ?? '').includes('cron')"
-                    type="primary"
-                    size="small"
-                    class="job-trigger-tag"
-                  >
-                    <ElIcon><Clock /></ElIcon>
-                    {{ formatTrigger(job.trigger) }}
-                  </ElTag>
-                  <ElTag
-                    v-else-if="String(job.trigger ?? '').includes('interval')"
-                    type="success"
-                    size="small"
-                    class="job-trigger-tag"
-                  >
-                    <ElIcon><Timer /></ElIcon>
-                    {{ formatTrigger(job.trigger) }}
-                  </ElTag>
-                  <ElTag
-                    v-else-if="String(job.trigger ?? '').includes('date')"
-                    type="warning"
-                    size="small"
-                    class="job-trigger-tag"
-                  >
-                    <ElIcon><Calendar /></ElIcon>
-                    {{ formatTrigger(job.trigger) }}
-                  </ElTag>
-                  <ElTag v-else type="info" size="small" class="job-trigger-tag">
-                    {{ formatTrigger(job.trigger) }}
-                  </ElTag>
-                </div>
-                <div class="job-info-item">
-                  <span class="job-info-label">下次执行:</span>
-                  <span class="job-info-value">{{ job.next_run_time || "无" }}</span>
+                <div class="job-card-body-row">
+                  <FaSvgIcon icon="ri:time-line" class="job-card-meta-icon" />
+                  <span class="job-card-meta-text">{{ job.next_run_time || "暂无" }}</span>
                 </div>
               </div>
 
               <template #footer>
-                <div class="job-card-footer">
-                  <ElButton
-                    v-if="job.status === '暂停中'"
-                    v-hasPerm="['module_task:cronjob:job:task']"
-                    type="primary"
-                    size="small"
-                    icon="VideoPlay"
-                    @click="handleResumeJob(job.id)"
-                  >
-                    恢复
-                  </ElButton>
-                  <ElButton
-                    v-if="job.status === '运行中'"
-                    v-hasPerm="['module_task:cronjob:job:task']"
-                    type="warning"
-                    size="small"
-                    icon="VideoPause"
-                    @click="handlePauseJob(job.id)"
-                  >
-                    暂停
-                  </ElButton>
-                  <ElButton
-                    v-if="job.status !== '已停止' && job.status !== '未知'"
-                    v-hasPerm="['module_task:cronjob:job:task']"
-                    type="success"
-                    size="small"
-                    icon="CaretRight"
-                    @click="handleRunJobNow(job.id)"
-                  >
-                    调试
-                  </ElButton>
-                  <ElButton
-                    v-if="job.status !== '未知'"
-                    v-hasPerm="['module_task:cronjob:job:task']"
-                    type="danger"
-                    size="small"
-                    icon="Close"
-                    @click="handleRemoveJob(job.id)"
-                  >
-                    移除
-                  </ElButton>
-                  <ElButton
-                    v-hasPerm="['module_task:cronjob:job:query']"
-                    type="info"
-                    size="small"
-                    icon="List"
-                    @click="handleOpenExecutionLogDrawer(job)"
-                  >
-                    记录
-                  </ElButton>
-                </div>
+                <ElRow :gutter="8">
+                  <ElCol :span="6">
+                    <ElButton
+                      v-hasPerm="['module_task:cronjob:job:task']"
+                      :type="job.status === 1 ? 'primary' : 'warning'"
+                      size="small"
+                      plain
+                      class="w-full"
+                      :icon="job.status === 1 ? 'VideoPlay' : 'VideoPause'"
+                      :disabled="job.status !== 1 && job.status !== 0"
+                      @click="job.status === 1 ? handleResumeJob(job.id) : handlePauseJob(job.id)"
+                    >
+                      {{ job.status === 1 ? "恢复" : "暂停" }}
+                    </ElButton>
+                  </ElCol>
+                  <ElCol :span="6">
+                    <ElButton
+                      v-hasPerm="['module_task:cronjob:job:task']"
+                      type="success"
+                      size="small"
+                      plain
+                      class="w-full"
+                      icon="CaretRight"
+                      :disabled="job.status === 2 || job.status === 3"
+                      @click="handleRunJobNow(job.id)"
+                    >
+                      调试
+                    </ElButton>
+                  </ElCol>
+                  <ElCol :span="6">
+                    <ElButton
+                      v-hasPerm="['module_task:cronjob:job:query']"
+                      type="info"
+                      size="small"
+                      plain
+                      class="w-full"
+                      icon="List"
+                      @click="handleOpenExecutionLogDrawer(job)"
+                    >
+                      记录
+                    </ElButton>
+                  </ElCol>
+                  <ElCol :span="6">
+                    <ElButton
+                      v-hasPerm="['module_task:cronjob:job:task']"
+                      type="danger"
+                      size="small"
+                      plain
+                      class="w-full"
+                      icon="Close"
+                      :disabled="job.status === 3"
+                      @click="handleRemoveJob(job.id)"
+                    >
+                      移除
+                    </ElButton>
+                  </ElCol>
+                </ElRow>
               </template>
             </ElCard>
           </ElCol>
         </ElRow>
-      </div>
+      </ElScrollbar>
     </ElCard>
 
     <FaDialog v-model="consoleVisible" title="调度器控制台" width="900px">
@@ -352,30 +341,23 @@ defineOptions({
 });
 
 import JobAPI, { SchedulerStatus, SchedulerJob, JobLogTable } from "@/api/module_task/cronjob/job";
-import FaDialog from "@/components/modal/fa-dialog/index.vue";
-import FaDrawer from "@/components/modal/fa-drawer/index.vue";
-import FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
 import type { SearchFormItem } from "@/components/forms/fa-search-bar/index.vue";
-import FaTable from "@/components/tables/fa-table/index.vue";
-import FaTableHeader from "@/components/tables/fa-table-header/index.vue";
-import FaTableHeaderLeft from "@/components/tables/fa-table-header-left/index.vue";
-import FaJsonPretty from "@/components/others/fa-json-pretty/index.vue";
+import type FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
 import { useTable } from "@/hooks/core/useTable";
 import type { ColumnOption } from "@/types/component";
-import { Calendar, Clock, Timer } from "@element-plus/icons-vue";
-import { ElMessage, ElMessageBox, ElTag } from "element-plus";
-import { computed, h, nextTick, onMounted, ref } from "vue";
+import { ElDivider, ElMessageBox } from "element-plus";
+import { computed, nextTick, onMounted, ref } from "vue";
 import { Terminal, TerminalApi } from "vue-web-terminal";
 
 const schedulerStatus = ref<SchedulerStatus>({
-  status: "未知",
+  status: 0,
   is_running: false,
   job_count: 0,
 });
 
 type JobSearchForm = {
   name?: string;
-  status?: string;
+  status?: number;
 };
 
 const searchForm = ref<JobSearchForm>({
@@ -404,9 +386,9 @@ const jobSearchItems = computed<SearchFormItem[]>(() => [
       placeholder: "请选择状态",
       clearable: true,
       options: [
-        { label: "运行中", value: "运行中" },
-        { label: "暂停", value: "暂停" },
-        { label: "停止", value: "停止" },
+        { label: "运行中", value: 0 },
+        { label: "暂停", value: 1 },
+        { label: "停止", value: 2 },
       ],
     },
     span: 6,
@@ -428,17 +410,16 @@ const jobLoading = ref(false);
 /** 主区域为卡片列表无表格列配置，仅占位满足 FaTableHeader v-model */
 const jobColumnChecks = ref<ColumnOption<SchedulerJob>[]>([]);
 
-function matchesJobStatusFilter(jobStatus: string | undefined, filter?: string): boolean {
-  if (!filter) return true;
-  const map: Record<string, string[]> = {
-    运行中: ["运行中"],
-    暂停: ["暂停", "暂停中"],
-    停止: ["停止", "已停止"],
+function matchesJobStatusFilter(jobStatus: number | undefined, filter?: number): boolean {
+  if (filter === undefined) return true;
+  const map: Record<number, number[]> = {
+    0: [0],  // 运行中
+    1: [1],  // 暂停
+    2: [2],  // 停止
   };
-  const aliases = map[filter];
-  if (!aliases) return true;
-  const s = jobStatus ?? "";
-  return aliases.some((a) => s === a || s.includes(a));
+  const allowed = map[filter];
+  if (!allowed) return true;
+  return allowed.includes(jobStatus ?? -1);
 }
 
 async function fetchSchedulerJobs() {
@@ -465,12 +446,12 @@ async function fetchSchedulerJobs() {
 
 const refreshJobList = fetchSchedulerJobs;
 
-async function handleJobSearchBarSearch() {
+async function handleSearchBarSearch() {
   await searchBarRef.value?.validate?.();
   await fetchSchedulerJobs();
 }
 
-async function onJobResetSearch() {
+async function onResetSearch() {
   searchForm.value = {
     name: undefined,
     status: undefined,
@@ -483,7 +464,7 @@ onMounted(() => {
 });
 
 type LogSearchForm = {
-  status?: string;
+  status?: number;
   trigger_type?: string;
 };
 
@@ -594,17 +575,25 @@ const {
         prop: "trigger_type",
         label: "触发方式",
         minWidth: 120,
-        formatter: (row) =>
-          h(ElTag, { size: "small" }, () => getTriggerTypeLabel(row.trigger_type)),
+        status: {
+          cron: { type: "info", text: "Cron表达式" },
+          interval: { type: "info", text: "时间间隔" },
+          date: { type: "info", text: "固定日期" },
+          manual: { type: "info", text: "一次性任务" },
+        },
       },
       {
         prop: "status",
         label: "状态",
         minWidth: 80,
-        formatter: (row) =>
-          h(ElTag, { type: getLogStatusType(row.status), size: "small" }, () =>
-            getLogStatusLabel(row.status)
-          ),
+        status: {
+          pending: { type: "info", text: "待执行" },
+          running: { type: "primary", text: "执行中" },
+          success: { type: "success", text: "成功" },
+          failed: { type: "danger", text: "失败" },
+          timeout: { type: "warning", text: "超时" },
+          cancelled: { type: "info", text: "已取消" },
+        },
       },
       {
         prop: "next_run_time",
@@ -665,7 +654,6 @@ async function deleteLogRow(id: number | undefined) {
       type: "warning",
     });
     await JobAPI.deleteJobLog([id]);
-    ElMessage.success("删除成功");
     logfaTableRef.value?.elTableRef?.clearSelection();
     await refreshLogRemove();
   } catch {
@@ -684,7 +672,6 @@ async function handleLogBatchDelete() {
     });
     logBatchDeleting.value = true;
     await JobAPI.deleteJobLog(ids);
-    ElMessage.success("删除成功");
     logSelectedRows.value = [];
     await refreshLogRemove();
   } catch {
@@ -737,43 +724,43 @@ const executionLogDrawerVisible = ref(false);
 const jobStateVisible = ref(false);
 const jobStateData = ref<any>(null);
 
-function getSchedulerStatusType(status: string) {
+function getSchedulerStatusType(status: number) {
   switch (status) {
-    case "运行中":
+    case 1:
       return "success";
-    case "暂停":
+    case 2:
       return "warning";
-    case "停止":
+    case 0:
       return "danger";
     default:
       return "info";
   }
 }
 
-function getJobStatusType(status: string) {
+function getJobStatusType(status: number) {
   switch (status) {
-    case "运行中":
+    case 0:
       return "success";
-    case "暂停中":
+    case 1:
       return "warning";
-    case "已停止":
+    case 2:
       return "danger";
-    case "未知":
+    case 3:
       return "info";
     default:
       return "info";
   }
 }
 
-function getJobStatusLabel(status: string) {
+function getJobStatusLabel(status: number) {
   switch (status) {
-    case "运行中":
+    case 0:
       return "运行中";
-    case "暂停中":
+    case 1:
       return "暂停中";
-    case "已停止":
+    case 2:
       return "已停止";
-    case "未知":
+    case 3:
       return "未知";
     default:
       return status;
@@ -788,7 +775,7 @@ function formatTrigger(trigger: string) {
   if (trigger.includes("cron")) {
     const match = trigger.match(/cron\[([^\]]+)\]/);
     if (match) {
-      const params = match[1];
+      const params = match[1]!;
       // 提取关键参数
       const month = params.match(/month='([^']+)'/);
       const day = params.match(/day='([^']+)'/);
@@ -986,38 +973,25 @@ async function handleOpenExecutionLogDrawer(job: SchedulerJob) {
   getLogData();
 }
 
-function getTriggerTypeLabel(type: string | undefined) {
-  const map: Record<string, string> = {
-    cron: "Cron表达式",
-    interval: "时间间隔",
-    date: "固定日期",
-    manual: "一次性任务",
-  };
-  return map[type || ""] || type || "-";
+function getJobStatusClass(status: number) {
+  switch (status) {
+    case 0:
+      return "running";
+    case 1:
+      return "paused";
+    case 2:
+      return "stopped";
+    default:
+      return "unknown";
+  }
 }
 
-function getLogStatusType(status: string): "primary" | "success" | "warning" | "info" | "danger" {
-  const map: Record<string, "primary" | "success" | "warning" | "info" | "danger"> = {
-    pending: "info",
-    running: "primary",
-    success: "success",
-    failed: "danger",
-    timeout: "warning",
-    cancelled: "info",
-  };
-  return map[status] || "info";
-}
-
-function getLogStatusLabel(status: string) {
-  const map: Record<string, string> = {
-    pending: "待执行",
-    running: "执行中",
-    success: "成功",
-    failed: "失败",
-    timeout: "超时",
-    cancelled: "已取消",
-  };
-  return map[status] || status;
+function getTriggerIcon(trigger: string | undefined) {
+  const t = (trigger ?? "").toLowerCase();
+  if (t.includes("cron")) return "ri:timer-line";
+  if (t.includes("interval")) return "ri:repeat-line";
+  if (t.includes("date")) return "ri:calendar-event-line";
+  return "ri:flashlight-line";
 }
 
 function handleViewJobState(row: JobLogTable) {
@@ -1033,108 +1007,163 @@ function handleViewJobState(row: JobLogTable) {
 }
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .job-page :deep(.data-table) {
   height: 100%;
-}
-
-.status-content {
-  display: flex;
-  gap: 24px;
-  align-items: center;
-}
-
-.status-item {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.status-item .label {
-  font-weight: 500;
-}
-
-.status-actions {
-  display: flex;
-  gap: 8px;
-  margin-left: auto;
 }
 
 .terminal-wrapper {
   height: 500px;
 }
 
-.job-card-header {
+.scheduler-inline {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px;
   align-items: center;
-  justify-content: space-between;
+
+  .el-divider--vertical {
+    height: 18px;
+    margin: 0 2px;
+  }
+}
+
+.scheduler-metrics {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.scheduler-metric {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  white-space: nowrap;
+
+  &__label {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+
+  &__count {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--el-color-warning);
+  }
+}
+
+.scheduler-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+
+  .el-divider--vertical {
+    height: 18px;
+    margin: 0 2px;
+  }
+}
+
+.job-page-card {
+  :deep(.el-card__body) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+}
+
+.job-card-col {
+  margin-bottom: 16px;
+}
+
+.job-card {
+  transition: box-shadow 0.25s;
+
+  &:hover {
+    box-shadow: 0 4px 12px rgb(0 0 0 / 6%);
+  }
+
+  :deep(.el-card__header) {
+    padding: 8px 14px;
+  }
+
+  :deep(.el-card__body) {
+    padding: 8px 14px;
+  }
+
+  :deep(.el-card__footer) {
+    padding: 8px 14px;
+  }
 }
 
 .job-card-title {
   display: flex;
-  flex: 1;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
   min-width: 0;
 }
 
-.job-index {
-  display: inline-flex;
+.job-card-dot {
   flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #fff;
-  background: linear-gradient(
-    135deg,
-    var(--el-color-primary) 0%,
-    var(--el-color-primary-dark-2) 100%
-  );
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
+
+  &--running {
+    background: var(--el-color-success);
+  }
+
+  &--paused {
+    background: var(--el-color-warning);
+  }
+
+  &--stopped {
+    background: var(--el-color-danger);
+  }
+
+  &--unknown {
+    background: var(--el-color-info);
+  }
 }
 
-.job-name {
+.job-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+
+  &-row {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    min-width: 0;
+    overflow: hidden;
+  }
+}
+
+.job-card-name {
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
   white-space: nowrap;
 }
 
-.job-info-item {
-  display: flex;
-  align-items: center;
-  margin-bottom: 8px;
-  font-size: 13px;
-}
-
-.job-info-item:last-child {
-  margin-bottom: 0;
-}
-
-.job-info-label {
+.job-card-meta-icon {
   flex-shrink: 0;
-  width: 70px;
+  font-size: 13px;
+  color: var(--el-color-primary-light-3);
 }
 
-.job-info-value {
-  flex: 1;
+.job-card-meta-text {
   overflow: hidden;
   text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
   white-space: nowrap;
-}
-
-.job-card-footer {
-  display: flex;
-  justify-content: space-between;
-}
-
-.job-card-footer .el-button {
-  flex: 1;
 }
 
 .execution-log-drawer {

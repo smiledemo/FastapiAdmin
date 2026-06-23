@@ -13,6 +13,8 @@
       :show-search="true"
       :disabled-search="false"
       :default-expanded="false"
+      include-audit
+      :audit-item-options="{ showTenantId: true }"
       @search="handleSearchBarSearch"
       @reset="onResetSearch"
     />
@@ -36,7 +38,9 @@
             :perm-delete="['module_system:dict_type:delete']"
             :perm-patch="['module_system:dict_type:patch']"
             :delete-loading="batchDeleting"
-            @add="handleOpenDialog('create')"
+            :create-loading="createLoading"
+            :more-loading="moreLoading"
+            @add="handleAdd"
             @export="openExport"
             @delete="handleBatchDelete"
             @more="handleMoreClick"
@@ -75,7 +79,7 @@
           max-height="70vh"
         >
           <template #dict_type="{ row }">
-            <ElTag type="primary">{{ row?.dict_type }}</ElTag>
+            <FaStatusTag type="primary" :label="(row as unknown as DictTable)?.dict_type" />
           </template>
         </FaDescriptions>
       </template>
@@ -99,8 +103,8 @@
         >
           <template #status>
             <ElRadioGroup v-model="formData.status">
-              <ElRadio value="0">启用</ElRadio>
-              <ElRadio value="1">停用</ElRadio>
+              <ElRadio :value="0">启用</ElRadio>
+              <ElRadio :value="1">停用</ElRadio>
             </ElRadioGroup>
           </template>
         </FaForm>
@@ -126,6 +130,7 @@
 </template>
 
 <script setup lang="ts">
+import { h } from "vue";
 import { useTable } from "@/hooks/core/useTable";
 import { useImportExport } from "@/hooks/core/useImportExport";
 import { useCrudDialog } from "@/hooks/core/useCrudDialog";
@@ -141,14 +146,15 @@ import DictAPI, {
 } from "@/api/module_system/dict";
 import { useDictStore } from "@stores";
 import { useAuth } from "@/hooks/core/useAuth";
-import { renderTableOperationCell, type TableOperationAction } from "@utils";
+import { renderTableOperationCell, type TableOperationAction, resolveStatusColumns } from "@utils";
 import type { IObject } from "@/components/modal/types";
 import type { SearchFormItem } from "@/components/forms/fa-search-bar/index.vue";
+import type FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
 import type { FormItem } from "@/components/forms/fa-form/index.vue";
-import FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
-import FaForm from "@/components/forms/fa-form/index.vue";
+import type FaForm from "@/components/forms/fa-form/index.vue";
+import FaStatusTag from "@/components/others/fa-status-tag/index.vue";
 import DataDrawer from "./components/DataDrawer.vue";
-import { ElTag, ElMessage } from "element-plus";
+import { ElMessage } from "element-plus";
 
 defineOptions({
   name: "Dict",
@@ -158,8 +164,9 @@ defineOptions({
 type DictTypeSearchForm = {
   dict_name?: string;
   dict_type?: string;
-  status?: string;
+  status?: number;
   created_time?: string[];
+  updated_time?: string[];
 };
 
 const dictStore = useDictStore();
@@ -170,6 +177,7 @@ const searchForm = ref<DictTypeSearchForm>({
   dict_type: undefined,
   status: undefined,
   created_time: undefined,
+  updated_time: undefined,
 });
 
 const showSearchBar = ref(true);
@@ -177,8 +185,8 @@ const searchBarRef = ref<InstanceType<typeof FaSearchBar> | null>(null);
 const searchBarRules: Record<string, unknown> = {};
 
 const statusOptions = ref([
-  { label: "启用", value: "0" },
-  { label: "停用", value: "1" },
+  { label: "启用", value: 0 },
+  { label: "停用", value: 1 },
 ]);
 
 const dictTypeSearchItems = computed<SearchFormItem[]>(() => [
@@ -209,21 +217,6 @@ const dictTypeSearchItems = computed<SearchFormItem[]>(() => [
     },
     span: 6,
   },
-  {
-    label: "创建时间",
-    key: "created_time",
-    type: "datetimerange",
-    span: 6,
-    props: {
-      type: "datetimerange",
-      rangeSeparator: "至",
-      startPlaceholder: "开始日期",
-      endPlaceholder: "结束日期",
-      format: "YYYY-MM-DD HH:mm:ss",
-      valueFormat: "YYYY-MM-DD HH:mm:ss",
-      style: { width: "100%" },
-    },
-  },
 ]);
 
 const faTableRef = ref<{ elTableRef?: { clearSelection: () => void } } | null>(null);
@@ -231,6 +224,9 @@ const faTableRef = ref<{ elTableRef?: { clearSelection: () => void } } | null>(n
 // ─── 表格多选 ───
 const { selectedRows, selectedIds, batchDeleting, onTableSelectionChange } =
   useTableSelection<DictTable>();
+
+const createLoading = ref(false);
+const moreLoading = ref(false);
 
 // ─── 对话框状态 ───
 const { dialogVisible } = useCrudDialog();
@@ -257,7 +253,7 @@ const formData = ref<DictForm>({
   id: undefined,
   dict_name: "",
   dict_type: "",
-  status: "0",
+  status: 0,
   description: undefined,
 });
 
@@ -274,7 +270,7 @@ const initialFormData: DictForm = {
   id: undefined,
   dict_name: "",
   dict_type: "",
-  status: "0",
+  status: 0,
   description: undefined,
 };
 
@@ -303,6 +299,15 @@ const { submitLoading, handleCloseDialog, handleOpenDialog, handleSubmit } = use
     }
   },
 });
+
+async function handleAdd() {
+  createLoading.value = true;
+  try {
+    await handleOpenDialog("create");
+  } finally {
+    createLoading.value = false;
+  }
+}
 
 const dictDialogFormItems = computed<FormItem[]>(() => [
   {
@@ -364,7 +369,7 @@ const {
       page_no: 1,
       page_size: 10,
     },
-    columnsFactory: (): ColumnOption<DictTable>[] => [
+    columnsFactory: resolveStatusColumns<DictTable>(() => [
       { type: "selection", width: 48, fixed: "left" },
       { type: "globalIndex", width: 56, label: "序号" },
       { prop: "dict_name", label: "字典名称", minWidth: 140, showOverflowTooltip: true },
@@ -372,18 +377,16 @@ const {
         prop: "dict_type",
         label: "字典类型",
         minWidth: 180,
-        formatter: (row: DictTable) => h(ElTag, { type: "primary" }, () => row.dict_type ?? ""),
+        formatter: (row: DictTable) =>
+          h(FaStatusTag, { type: "primary", label: row.dict_type ?? "" }),
       },
       {
         prop: "status",
         label: "状态",
         width: 88,
-        formatter: (row: DictTable) => {
-          const ok = row.status === "0";
-          const cfg = ok
-            ? { type: "success" as const, text: "启用" }
-            : { type: "danger" as const, text: "停用" };
-          return h(ElTag, { type: cfg.type }, () => cfg.text);
+        status: {
+          0: { type: "success", text: "启用" },
+          1: { type: "danger", text: "停用" },
         },
       },
       { prop: "description", label: "描述", minWidth: 140, showOverflowTooltip: true },
@@ -397,7 +400,7 @@ const {
         align: "right",
         formatter: (row: DictTable) => formatDictOperationCell(row),
       },
-    ],
+    ]),
   },
 });
 
@@ -522,7 +525,6 @@ async function deleteDictTypeRow(id: number) {
     dictStore.clearDictData();
     const dictTypes = Object.keys(dictStore.dictData);
     if (dictTypes.length > 0) await dictStore.getDict(dictTypes);
-    ElMessage.success("删除成功");
     faTableRef.value?.elTableRef?.clearSelection();
     await refreshRemove();
   } catch {
@@ -540,7 +542,6 @@ async function handleBatchDelete() {
     dictStore.clearDictData();
     const dictTypes = Object.keys(dictStore.dictData);
     if (dictTypes.length > 0) await dictStore.getDict(dictTypes);
-    ElMessage.success("删除成功");
     faTableRef.value?.elTableRef?.clearSelection();
     await refreshRemove();
   } catch {
@@ -550,7 +551,7 @@ async function handleBatchDelete() {
   }
 }
 
-async function handleMoreClick(status: string) {
+async function handleMoreClick(status: number) {
   const ids = selectedIds.value;
   if (!ids.length) {
     ElMessage.warning("请先选择要操作的数据");
@@ -558,6 +559,7 @@ async function handleMoreClick(status: string) {
   }
   try {
     await confirmToggleStatus(status);
+    moreLoading.value = true;
     await DictAPI.batchDictType({ ids, status });
     await refreshData();
     dictStore.clearDictData();
@@ -565,6 +567,8 @@ async function handleMoreClick(status: string) {
     if (dictTypes.length > 0) await dictStore.getDict(dictTypes);
   } catch {
     // 用户取消
+  } finally {
+    moreLoading.value = false;
   }
 }
 </script>

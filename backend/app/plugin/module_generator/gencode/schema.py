@@ -5,7 +5,8 @@ from fastapi import Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.common.enums import QueueEnum
-from app.core.base_schema import BaseSchema
+from app.core.base_params import BaseQueryParam, TenantByQueryParam, UserByQueryParam
+from app.core.base_schema import BaseSchema, TenantBySchema, UserBySchema
 
 
 class GenDBTableSchema(BaseModel):
@@ -94,7 +95,7 @@ class GenTableSchema(BaseModel):
         default=None,
         description=(
             "功能子目录/路由段；导入时默认表名；同 module_name 下多表须不同。"
-            "可含斜杠表示嵌套，参考 module_example：demo、demo/demo01、gen_demo02。"
+            "可含斜杠表示嵌套，参考 module_example：demo、demo/subdir、gen_demo。"
         ),
     )
     function_name: str | None = Field(default=None, description="生成功能名")
@@ -223,7 +224,7 @@ class GenTableSchema(BaseModel):
     @classmethod
     def normalize_business_name(cls, v: str | None) -> str | None:
         """
-        业务名允许多段（如 demo/demo01）；统一按 slug 规范。
+        业务名允许多段（如 demo/subdir）；统一按 slug 规范。
 
         参数:
         - v (str | None): 原始业务名。
@@ -254,7 +255,7 @@ class GenTableSchema(BaseModel):
         return s if s else None
 
 
-class GenTableOutSchema(GenTableSchema, BaseSchema):
+class GenTableOutSchema(GenTableSchema, BaseSchema, UserBySchema, TenantBySchema):
     """业务表输出模型（面向控制器/前端）。"""
 
     model_config = ConfigDict(from_attributes=True)
@@ -288,38 +289,30 @@ class GenSyncPreviewSchema(BaseModel):
     table_name: str = Field(..., description="表名")
     added: list[str] = Field(default_factory=list, description="新增列（DB有、gen无）")
     removed: list[str] = Field(default_factory=list, description="删除列（gen有、DB无）")
-    changed: list[GenSyncColumnChange] = Field(default_factory=list, description="变更列（同名但属性变化）")
+    changed: list[GenSyncColumnChange] = Field(
+        default_factory=list, description="变更列（同名但属性变化）"
+    )
     unchanged: int = Field(default=0, description="未变化列数（同名且关键属性一致）")
 
     sub_table_name: str | None = Field(default=None, description="子表表名")
-    sub: "GenSyncPreviewSchema | None" = Field(default=None, description="子表差异（若配置了主子表）")
+    sub: "GenSyncPreviewSchema | None" = Field(
+        default=None, description="子表差异（若配置了主子表）"
+    )
 
 
 @dataclass
-class GenTableQueryParam:
+class GenTableQueryParam(BaseQueryParam, UserByQueryParam, TenantByQueryParam):
     """代码生成业务表查询参数
     - 支持按`table_name`、`table_comment`进行模糊检索（由CRUD层实现like）。
     - 空值将被忽略，不参与过滤。
     """
 
-    def __init__(
-        self,
-        table_name: str | None = Query(None, description="表名称"),
-        table_comment: str | None = Query(None, description="表注释"),
-    ) -> None:
-        # 模糊查询字段
-        self.table_name = (QueueEnum.like.value, table_name)
-        self.table_comment = (QueueEnum.like.value, table_comment)
+    table_name: str | None = Query(None, description="表名称")
+    table_comment: str | None = Query(None, description="表注释")
+    status: int | None = Query(None, ge=0, le=1, description="状态(0:启动 1:停用)")
 
-
-class GenTableColumnQueryParam:
-    """代码生成业务表字段查询参数
-    - `column_name`按like规则模糊查询（透传到CRUD层）
-    """
-
-    def __init__(
-        self,
-        column_name: str | None = Query(None, description="列名称"),
-    ) -> None:
-        # 模糊查询字段：约定("like", 值)格式，便于CRUD解析
-        self.column_name = (QueueEnum.like.value, column_name)
+    def __post_init__(self) -> None:
+        self.table_name = (QueueEnum.like.value, self.table_name) if self.table_name else None
+        self.table_comment = (QueueEnum.like.value, self.table_comment) if self.table_comment else None
+        if isinstance(self.status, int):
+            self.status = (QueueEnum.eq.value, self.status)

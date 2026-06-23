@@ -11,11 +11,11 @@ defineOptions({ name: "FaVideoPlayer" });
 
 interface Props {
   /** 播放器容器 ID */
-  playerId: string;
+  playerId?: string;
   /** 视频源URL */
-  videoUrl: string;
+  videoUrl?: string;
   /** 视频封面图URL */
-  posterUrl: string;
+  posterUrl?: string;
   /** 是否自动播放 */
   autoplay?: boolean;
   /** 音量大小(0-1) */
@@ -28,6 +28,11 @@ interface Props {
   muted?: boolean;
   commonStyle?: VideoPlayerStyle;
 }
+
+const emit = defineEmits<{
+  play: [];
+  pause: [];
+}>();
 
 const props = withDefaults(defineProps<Props>(), {
   playerId: "",
@@ -88,12 +93,12 @@ onMounted(() => {
 
   // 播放事件监听器
   playerInstance.value.on("play", () => {
-    console.log("Video is playing");
+    emit("play");
   });
 
   // 暂停事件监听器
   playerInstance.value.on("pause", () => {
-    console.log("Video is paused");
+    emit("pause");
   });
 
   // 错误事件监听器

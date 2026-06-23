@@ -13,6 +13,8 @@
       :show-search="true"
       :disabled-search="false"
       :default-expanded="false"
+      include-audit
+      :audit-item-options="{ showTenantId: true }"
       @search="handleSearchBarSearch"
       @reset="onResetSearch"
     />
@@ -36,11 +38,13 @@
               :perm-delete="['module_system:dept:delete']"
               :perm-patch="['module_system:dept:patch']"
               :delete-loading="batchDeleting"
-              @add="handleOpenDialog('create')"
+              :create-loading="createLoading"
+              :more-loading="moreLoading"
+              @add="handleAdd"
               @delete="handleBatchDelete"
               @more="handleMoreClick"
             />
-            <ElButton @click="toggleExpand">{{ isExpanded ? "收起" : "展开" }}</ElButton>
+            <ElButton @click="toggleExpand" v-ripple>{{ isExpanded ? "收起" : "展开" }}</ElButton>
           </div>
         </template>
       </FaTableHeader>
@@ -96,8 +100,8 @@
         >
           <template #status>
             <ElRadioGroup v-model="formData.status">
-              <ElRadio value="0">启用</ElRadio>
-              <ElRadio value="1">停用</ElRadio>
+              <ElRadio :value="0">启用</ElRadio>
+              <ElRadio :value="1">停用</ElRadio>
             </ElRadioGroup>
           </template>
         </FaForm>
@@ -119,12 +123,17 @@ import DeptAPI, {
 } from "@/api/module_system/dept";
 import { useAuth } from "@/hooks/core/useAuth";
 import { useUserStore } from "@stores";
-import { formatTree, renderTableOperationCell, type TableOperationAction } from "@utils";
+import {
+  formatTree,
+  renderTableOperationCell,
+  type TableOperationAction,
+  resolveStatusColumns,
+} from "@utils";
 import type { SearchFormItem } from "@/components/forms/fa-search-bar/index.vue";
+import type FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
 import type { FormItem } from "@/components/forms/fa-form/index.vue";
-import FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
-import FaForm from "@/components/forms/fa-form/index.vue";
-import { ElTag, ElMessage } from "element-plus";
+import type FaForm from "@/components/forms/fa-form/index.vue";
+import { ElMessage } from "element-plus";
 
 defineOptions({
   name: "Dept",
@@ -136,7 +145,7 @@ const userStore = useUserStore();
 
 type DeptSearchForm = {
   name?: string;
-  status?: string;
+  status?: number;
   created_time?: string[];
 };
 
@@ -209,8 +218,8 @@ const searchBarRef = ref<InstanceType<typeof FaSearchBar> | null>(null);
 const searchBarRules: Record<string, unknown> = {};
 
 const statusOptions = ref([
-  { label: "启用", value: "0" },
-  { label: "停用", value: "1" },
+  { label: "启用", value: 0 },
+  { label: "停用", value: 1 },
 ]);
 
 const deptSearchItems = computed<SearchFormItem[]>(() => [
@@ -233,21 +242,6 @@ const deptSearchItems = computed<SearchFormItem[]>(() => [
     },
     span: 6,
   },
-  {
-    label: "创建时间",
-    key: "created_time",
-    type: "datetimerange",
-    span: 6,
-    props: {
-      type: "datetimerange",
-      rangeSeparator: "至",
-      startPlaceholder: "开始日期",
-      endPlaceholder: "结束日期",
-      format: "YYYY-MM-DD HH:mm:ss",
-      valueFormat: "YYYY-MM-DD HH:mm:ss",
-      style: { width: "100%" },
-    },
-  },
 ]);
 
 const tableRef = ref<{
@@ -261,6 +255,9 @@ const deptOptions = ref<OptionType[]>([]);
 // ─── 表格多选 ───
 const { selectedRows, selectedIds, batchDeleting, onTableSelectionChange } =
   useTableSelection<DeptTable>();
+
+const createLoading = ref(false);
+const moreLoading = ref(false);
 
 async function loadDeptData() {
   loading.value = true;
@@ -281,7 +278,6 @@ async function deleteDeptRow(id: number) {
     await confirmDelete();
     await DeptAPI.deleteDept([id]);
     await userStore.getUserInfo();
-    ElMessage.success("删除成功");
     selectedRows.value = [];
     await loadDeptData();
   } catch {
@@ -318,7 +314,7 @@ const formData = ref<DeptForm>({
   code: "",
   order: 1,
   parent_id: undefined,
-  status: "0",
+  status: 0,
   description: undefined,
 });
 
@@ -344,7 +340,7 @@ const initialFormData: DeptForm = {
   code: "",
   order: 1,
   parent_id: undefined,
-  status: "0",
+  status: 0,
   description: undefined,
 };
 
@@ -374,6 +370,15 @@ const { submitLoading, handleCloseDialog, handleOpenDialog, handleSubmit } = use
   },
 });
 
+async function handleAdd() {
+  createLoading.value = true;
+  try {
+    await handleOpenDialog("create");
+  } finally {
+    createLoading.value = false;
+  }
+}
+
 const opCtx = {
   onAddChild: (parentId: number) =>
     void handleOpenDialog("create", undefined, { parent_id: parentId }),
@@ -382,33 +387,35 @@ const opCtx = {
   onDelete: deleteDeptRow,
 };
 
-const { columnChecks, columns } = useTableColumns<DeptTable>(() => [
-  { type: "selection", width: 48, fixed: "left" },
-  { type: "globalIndex", width: 56, label: "序号" },
-  { prop: "name", label: "部门名称", minWidth: 120, showOverflowTooltip: true },
-  { prop: "code", label: "部门编码", minWidth: 120, showOverflowTooltip: true },
-  {
-    prop: "status",
-    label: "状态",
-    width: 88,
-    formatter: (row: DeptTable) =>
-      h(ElTag, { type: row.status === "0" ? "success" : "danger" }, () =>
-        row.status === "0" ? "启用" : "停用"
-      ),
-  },
-  { prop: "order", label: "排序", width: 88, showOverflowTooltip: true },
-  { prop: "description", label: "描述", minWidth: 100, showOverflowTooltip: true },
-  { prop: "created_time", label: "创建时间", width: 168, showOverflowTooltip: true },
-  { prop: "updated_time", label: "更新时间", width: 168, showOverflowTooltip: true },
-  {
-    prop: "operation",
-    label: "操作",
-    width: 220,
-    fixed: "right",
-    align: "right",
-    formatter: (row: DeptTable) => formatDeptOperationCell(row, opCtx),
-  },
-]);
+const { columnChecks, columns } = useTableColumns<DeptTable>(
+  resolveStatusColumns(() => [
+    { type: "selection", width: 48, fixed: "left" },
+    { type: "globalIndex", width: 56, label: "序号" },
+    { prop: "name", label: "部门名称", minWidth: 120, showOverflowTooltip: true },
+    { prop: "code", label: "部门编码", minWidth: 120, showOverflowTooltip: true },
+    {
+      prop: "status",
+      label: "状态",
+      width: 88,
+      status: {
+        0: { type: "success", text: "启用" },
+        1: { type: "danger", text: "停用" },
+      },
+    },
+    { prop: "order", label: "排序", width: 88, showOverflowTooltip: true },
+    { prop: "description", label: "描述", minWidth: 100, showOverflowTooltip: true },
+    { prop: "created_time", label: "创建时间", width: 168, showOverflowTooltip: true },
+    { prop: "updated_time", label: "更新时间", width: 168, showOverflowTooltip: true },
+    {
+      prop: "operation",
+      label: "操作",
+      width: 220,
+      fixed: "right",
+      align: "right",
+      formatter: (row: DeptTable) => formatDeptOperationCell(row, opCtx),
+    },
+  ])
+);
 
 const deptDialogFormItems = computed<FormItem[]>(() => [
   {
@@ -498,7 +505,6 @@ async function handleBatchDelete() {
     batchDeleting.value = true;
     await DeptAPI.deleteDept(ids);
     await userStore.getUserInfo();
-    ElMessage.success("删除成功");
     selectedRows.value = [];
     await loadDeptData();
   } catch {
@@ -508,7 +514,7 @@ async function handleBatchDelete() {
   }
 }
 
-async function handleMoreClick(status: string) {
+async function handleMoreClick(status: number) {
   const ids = selectedIds.value;
   if (!ids.length) {
     ElMessage.warning("请先选择要操作的数据");
@@ -516,11 +522,14 @@ async function handleMoreClick(status: string) {
   }
   try {
     await confirmToggleStatus(status);
+    moreLoading.value = true;
     await DeptAPI.batchDept({ ids, status });
     await loadDeptData();
     await userStore.getUserInfo();
   } catch {
     // 用户取消或操作失败
+  } finally {
+    moreLoading.value = false;
   }
 }
 

@@ -11,6 +11,13 @@ const WorkflowNodeTypeAPI = {
     });
   },
 
+  getWorkflowNodeTypeSelect() {
+    return request<ApiResponse<WorkflowNodeTypeOption[]>>({
+      url: `${API_PATH}/select`,
+      method: "get",
+    });
+  },
+
   getWorkflowNodeTypeList(query: WorkflowNodeTypePageQuery) {
     return request<ApiResponse<PageResult<WorkflowNodeTypeTable>>>({
       url: `${API_PATH}/list`,
@@ -54,7 +61,7 @@ const WorkflowNodeTypeAPI = {
 export default WorkflowNodeTypeAPI;
 export { WorkflowNodeTypeAPI };
 
-/** 编排节点类型选项（对应后端 task_workflow_node_type） */
+/** 节点类型选项（对应后端 task_workflow_node_type） */
 export interface WorkflowNodeTypeOption {
   id: number;
   code: string;
@@ -64,15 +71,12 @@ export interface WorkflowNodeTypeOption {
   kwargs?: string;
 }
 
-export interface WorkflowNodeTypePageQuery extends PageQuery {
+export interface WorkflowNodeTypePageQuery extends PageQuery, UserByQueryParams {
   name?: string;
   code?: string;
   category?: string;
   is_active?: boolean;
-  created_time?: string[];
-  updated_time?: string[];
-  created_id?: number;
-  updated_id?: number;
+  status?: number;
 }
 
 export interface WorkflowNodeTypeTable extends BaseType {
@@ -87,9 +91,11 @@ export interface WorkflowNodeTypeTable extends BaseType {
   created_by?: CommonType;
   updated_by?: CommonType;
   deleted_by?: CommonType;
+  status?: number;
+  description?: string;
 }
 
-export interface WorkflowNodeTypeForm {
+export interface WorkflowNodeTypeForm extends BaseFormType {
   name: string;
   code: string;
   category?: string;
@@ -98,4 +104,6 @@ export interface WorkflowNodeTypeForm {
   kwargs?: string;
   sort_order?: number;
   is_active?: boolean;
+  status?: number;
+  description?: string;
 }

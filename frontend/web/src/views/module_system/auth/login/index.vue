@@ -2,7 +2,7 @@
 <template>
   <div class="login-page-root flex h-screen w-full flex-col overflow-hidden">
     <FaLoginCenterBackdrop v-if="panelAlign === 'center'" viewport-fixed />
-    <AuthTopBar v-model:panel-align="panelAlign" />
+    <FaAuthTopBar v-model:panel-align="panelAlign" />
 
     <div
       class="login-auth-split relative z-1 flex min-h-0 flex-1 overflow-hidden"
@@ -22,109 +22,116 @@
         <div
           class="login-page-panel__main relative z-1 flex min-h-0 flex-1 flex-col overflow-hidden px-5 pb-2 pt-14 md:px-10 md:pt-18"
         >
-          <div
-            class="login-page-panel__scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-6 [-webkit-overflow-scrolling:touch]"
-            :class="panelAlign === 'center' && 'login-page-panel__scroll--centered'"
-          >
+          <ElScrollbar>
             <div
-              class="login-panel-align-row flex w-full items-center justify-center max-sm:min-h-0"
-              :class="
-                panelAlign === 'center'
-                  ? 'min-h-0 flex-1 py-4'
-                  : 'min-h-[min(720px,calc(100vh-13rem))]'
-              "
+              class="login-page-panel__scroll pb-6"
+              :class="panelAlign === 'center' && 'login-page-panel__scroll--centered'"
             >
-              <div class="auth-right-wrap">
-                <div class="form">
-                  <div class="form-intro">
-                    <h3 class="title">{{ panelTitle }}</h3>
-                    <p class="sub-title">{{ panelSubTitle }}</p>
-                  </div>
+              <div
+                class="login-panel-align-row flex w-full items-center justify-center max-sm:min-h-0"
+                :class="
+                  panelAlign === 'center'
+                    ? 'min-h-0 flex-1 py-4'
+                    : 'min-h-[min(720px,calc(100vh-13rem))]'
+                "
+              >
+                <div class="auth-right-wrap">
+                  <div class="form">
+                    <div class="form-intro">
+                      <h3 class="title">{{ panelTitle }}</h3>
+                      <p class="sub-title">{{ panelSubTitle }}</p>
+                    </div>
 
-                  <template v-if="authPanel === 'login'">
-                    <template v-if="loginFlowMode === 'account'">
-                      <FaLoginAccountForm
-                        ref="accountFormRef"
-                        v-model:is-passing="isPassing"
-                        v-model:is-click-pass="isClickPass"
-                        v-model:login-form="loginForm"
-                        :rules="rules"
-                        :captcha-state="captchaState"
-                        :code-loading="codeLoading"
-                        :demo-account-key="demoAccountKey"
-                        :accounts="accounts"
-                        :form-key="formKey"
-                        :is-dark="isDark"
-                        :drag-verify-text-color="dragVerifyTextColor"
-                        :loading="loading"
-                        @submit="handleSubmit"
-                        @setup-account="setupAccount"
-                        @get-captcha="getCaptcha"
-                        @open-mobile="openMobileLogin"
-                        @open-qr="openQrLogin"
-                        @forget="setAuthPanel('forget')"
+                    <template v-if="authPanel === 'login'">
+                      <template v-if="loginFlowMode === 'account'">
+                        <FaLoginAccountForm
+                          ref="accountFormRef"
+                          v-model:is-passing="isPassing"
+                          v-model:is-click-pass="isClickPass"
+                          v-model:login-form="loginForm"
+                          :rules="rules"
+                          :captcha-state="captchaState"
+                          :code-loading="codeLoading"
+                          :demo-account-key="demoAccountKey"
+                          :accounts="accounts"
+                          :form-key="formKey"
+                          :is-dark="isDark"
+                          :drag-verify-text-color="dragVerifyTextColor"
+                          :loading="loading"
+                          @submit="handleSubmit"
+                          @setup-account="setupAccount"
+                          @get-captcha="getCaptcha"
+                          @open-mobile="openMobileLogin"
+                          @open-qr="openQrLogin"
+                          @forget="setAuthPanel('forget')"
+                          @register="setAuthPanel('register')"
+                          @oauth="handleOAuthLogin"
+                        />
+                      </template>
+
+                      <FaLoginMobilePanel
+                        v-else-if="loginFlowMode === 'mobile'"
+                        @back="backToAccountLogin"
                         @register="setAuthPanel('register')"
-                        @oauth="handleOAuthLogin"
+                      />
+
+                      <FaLoginQrPanel
+                        v-else-if="loginFlowMode === 'qr'"
+                        @back="backToAccountLogin"
+                        @register="setAuthPanel('register')"
                       />
                     </template>
 
-                    <FaLoginMobilePanel
-                      v-else-if="loginFlowMode === 'mobile'"
-                      @back="backToAccountLogin"
-                      @register="setAuthPanel('register')"
+                    <FaLoginRegisterPanel
+                      v-else-if="authPanel === 'register'"
+                      ref="registerPanelRef"
+                      v-model:register-agreement-read="registerAgreementRead"
+                      v-model:register-form="registerForm"
+                      :register-rules="registerRules"
+                      :form-key="formKey"
+                      :register-loading="registerLoading"
+                      :show-email="true"
+                      :user-agreement-href="userAgreementHref"
+                      @submit="submitRegister"
+                      @to-login="setAuthPanel('login')"
                     />
 
-                    <FaLoginQrPanel
-                      v-else-if="loginFlowMode === 'qr'"
-                      @back="backToAccountLogin"
-                      @register="setAuthPanel('register')"
+                    <FaLoginForgetPanel
+                      v-else
+                      ref="forgetPanelRef"
+                      v-model:forget-form="forgetForm"
+                      :forget-rules="forgetRules"
+                      :form-key="formKey"
+                      :forget-loading="forgetLoading"
+                      @submit="submitForget"
+                      @to-login="setAuthPanel('login')"
                     />
-                  </template>
-
-                  <FaLoginRegisterPanel
-                    v-else-if="authPanel === 'register'"
-                    ref="registerPanelRef"
-                    v-model:register-agreement-read="registerAgreementRead"
-                    v-model:register-form="registerForm"
-                    :register-rules="registerRules"
-                    :form-key="formKey"
-                    :register-loading="registerLoading"
-                    :user-agreement-href="userAgreementHref"
-                    @submit="submitRegister"
-                    @to-login="setAuthPanel('login')"
-                  />
-
-                  <FaLoginForgetPanel
-                    v-else
-                    ref="forgetPanelRef"
-                    v-model:forget-form="forgetForm"
-                    :forget-rules="forgetRules"
-                    :form-key="formKey"
-                    :forget-loading="forgetLoading"
-                    @submit="submitForget"
-                    @to-login="setAuthPanel('login')"
-                  />
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
+          </ElScrollbar>
+        </div>
 
-          <footer
-            class="login-page-footer login-page-footer--pinned shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3"
-            :class="panelAlign === 'center' && 'login-page-footer--floating-layout'"
-          >
-            <div class="login-footer-text text-sm">
+        <footer
+          class="login-page-footer login-page-footer--pinned shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3"
+          :class="panelAlign === 'center' && 'login-page-footer--floating-layout'"
+        >
+          <div class="login-footer-text text-sm">
+            <div class="login-footer-row">
               <a
-                :href="configStore.configData?.sys_git_code?.config_value || '#'"
+                :href="configStore.configData?.git_code?.config_value || '#'"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="login-page-footer__link"
               >
-                {{ configStore.configData?.sys_web_copyright?.config_value || "" }}
+                {{ configStore.configData?.copyright?.config_value || "" }}
               </a>
-              <span class="login-page-footer__sep">|</span>
+            </div>
+            <span class="login-page-footer__sep login-footer-sep-center">|</span>
+            <div class="login-footer-row">
               <a
-                :href="configStore.configData?.sys_help_doc?.config_value || '#'"
+                :href="configStore.configData?.help_doc?.config_value || '#'"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="login-page-footer__link"
@@ -133,7 +140,7 @@
               </a>
               <span class="login-page-footer__sep">|</span>
               <a
-                :href="configStore.configData?.sys_web_privacy?.config_value || '#'"
+                :href="configStore.configData?.privacy?.config_value || '#'"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="login-page-footer__link"
@@ -142,7 +149,7 @@
               </a>
               <span class="login-page-footer__sep">|</span>
               <a
-                :href="configStore.configData?.sys_web_clause?.config_value || '#'"
+                :href="configStore.configData?.clause?.config_value || '#'"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="login-page-footer__link"
@@ -150,14 +157,19 @@
                 条款
               </a>
               <span
-                v-if="configStore.configData?.sys_keep_record?.config_value"
+                v-if="configStore.configData?.keep_record?.config_value"
+                class="login-page-footer__sep"
+                >|</span
+              >
+              <span
+                v-if="configStore.configData?.keep_record?.config_value"
                 class="login-page-footer__record"
               >
-                {{ configStore.configData.sys_keep_record.config_value }}
+                {{ configStore.configData.keep_record.config_value }}
               </span>
             </div>
-          </footer>
-        </div>
+          </div>
+        </footer>
       </div>
     </div>
   </div>
@@ -170,17 +182,19 @@ import AuthAPI, {
   type LoginFormData,
   type OAuthProvider,
 } from "@/api/module_system/auth";
+import type { TenantRegisterForm } from "@/api/module_system/auth";
 import UserAPI, { type ForgetPasswordForm, type RegisterForm } from "@/api/module_system/user";
 import { useConfigStore, useAppStore, useSettingsStore, useUserStore } from "@stores";
 import { Auth, HttpError, startOAuthLogin } from "@utils";
 import { ElMessage, ElNotification, type FormRules } from "element-plus";
 import type { Account, AccountKey } from "./types";
-import FaLoginAccountForm from "@/components/views/fa-login/FaLoginAccountForm.vue";
-import FaLoginForgetPanel from "@/components/views/fa-login/FaLoginForgetPanel.vue";
-import FaLoginMobilePanel from "@/components/views/fa-login/FaLoginMobilePanel.vue";
-import FaLoginQrPanel from "@/components/views/fa-login/FaLoginQrPanel.vue";
-import FaLoginRegisterPanel from "@/components/views/fa-login/FaLoginRegisterPanel.vue";
-import { useLoginPanelAlign } from "@/components/views/fa-login/useLoginPanelAlign";
+import FaLoginAccountForm from "@/components/views/fa-login/forms/FaLoginAccountForm.vue";
+import FaLoginForgetPanel from "@/components/views/fa-login/panels/FaLoginForgetPanel.vue";
+import FaLoginMobilePanel from "@/components/views/fa-login/panels/FaLoginMobilePanel.vue";
+import FaLoginQrPanel from "@/components/views/fa-login/panels/FaLoginQrPanel.vue";
+import FaLoginRegisterPanel from "@/components/views/fa-login/panels/FaLoginRegisterPanel.vue";
+import FaAuthTopBar from "@/components/views/fa-login/widgets/FaAuthTopBar.vue";
+import { useLoginPanelAlign } from "@/components/views/fa-login/composables/useLoginPanelAlign";
 
 defineOptions({ name: "Login" });
 
@@ -224,9 +238,7 @@ const panelSubTitle = computed(() => {
   return t("login.subTitle");
 });
 
-const userAgreementHref = computed(
-  () => configStore.configData?.sys_web_clause?.config_value || "#"
-);
+const userAgreementHref = computed(() => configStore.configData?.clause?.config_value || "#");
 
 function setAuthPanel(panel: AuthPanel) {
   authPanel.value = panel;
@@ -366,10 +378,11 @@ const codeLoading = ref(false);
 
 const registerAgreementRead = ref(false);
 
-const registerForm = reactive<RegisterForm>({
+const registerForm = reactive<RegisterForm & { email: string }>({
   username: "",
   password: "",
   confirmPassword: "",
+  email: "",
 });
 
 const forgetForm = reactive<ForgetPasswordForm>({
@@ -401,7 +414,7 @@ const validateRegisterConfirm = (_rule: unknown, value: string, callback: (e?: E
   callback();
 };
 
-const registerRules = computed<FormRules<RegisterForm>>(() => ({
+const registerRules = computed<FormRules<RegisterForm & { email: string }>>(() => ({
   username: [{ required: true, message: t("login.message.username.required"), trigger: "blur" }],
   password: [
     { required: true, validator: validateRegisterPassword, trigger: "blur" },
@@ -411,6 +424,14 @@ const registerRules = computed<FormRules<RegisterForm>>(() => ({
     { required: true, message: t("login.message.password.required"), trigger: "blur" },
     { min: 6, message: t("login.message.password.min"), trigger: "blur" },
     { validator: validateRegisterConfirm, trigger: "blur" },
+  ],
+  email: [
+    { required: true, message: t("login.email.required"), trigger: "blur" },
+    {
+      type: "email",
+      message: t("login.email.invalid"),
+      trigger: "blur",
+    },
   ],
 }));
 
@@ -532,10 +553,13 @@ const showVoteNotification = () => {
   notificationInstance = ElNotification({
     title: "⭐ FastapiAdmin 完全开源 · 期待您的 Star 支持 🙏",
     message: `项目持续迭代中，若对您有所帮助，欢迎点亮 Star 支持！
-    <br/><a href="https://github.com/fastapiadmin/FastapiAdmin" target="_blank" :style="'color: var(--el-color-primary); text-decoration: none; font-weight: 500;'">Github仓库 →</a>
-    <br/><a href="https://gitee.com/fastapiadmin/FastapiAdmin" target="_blank" :style="'color: var(--el-color-warning); text-decoration: none; font-weight: 500;'">Gitee仓库 →</a>`,
+    <br/><a href="https://github.com/fastapiadmin/FastapiAdmin" target="_blank" style="color: var(--el-color-primary); text-decoration: none; font-weight: 500;">Github仓库 →</a>
+    <br/><a href="https://gitee.com/fastapiadmin/FastapiAdmin" target="_blank" style="color: var(--el-color-warning); text-decoration: none; font-weight: 500;">Gitee仓库 →</a>`,
     type: "success",
-    position: "bottom-left",
+    position:
+      panelAlign.value === "right" || panelAlign.value === "center"
+        ? "bottom-left"
+        : "bottom-right",
     duration: 0,
     dangerouslyUseHTMLString: true,
   });
@@ -545,7 +569,7 @@ let voteTimer: ReturnType<typeof setTimeout> | null = null;
 
 onMounted(async () => {
   setupAccount("super");
-  await configStore.getConfig();
+  await configStore.getConfig(true);
   await tryConsumeOAuthCallback();
   if (userStore.isLogin) {
     await router.replace(resolveRedirectTarget(route.query));
@@ -591,7 +615,6 @@ const handleSubmit = async () => {
     loading.value = true;
 
     await userStore.login(loginForm);
-
     await router.replace(resolveRedirectTarget(route.query));
 
     if (settingStore.showGuide) {
@@ -622,12 +645,19 @@ async function submitRegister() {
   try {
     await registerPanelRef.value.validate?.();
     registerLoading.value = true;
-    await UserAPI.registerUser(registerForm);
+    // 租户自助注册（PRD §4.5）
+    const regData: TenantRegisterForm = {
+      username: registerForm.username,
+      password: registerForm.password,
+      email: registerForm.email || `${registerForm.username}@temp.com`,
+    };
+    await AuthAPI.tenantRegister(regData);
     loginForm.username = registerForm.username;
     loginForm.password = registerForm.password;
     registerForm.username = "";
     registerForm.password = "";
     registerForm.confirmPassword = "";
+    registerForm.email = "";
     registerAgreementRead.value = false;
     setAuthPanel("login");
   } catch (error) {
@@ -657,144 +687,6 @@ async function submitForget() {
 }
 </script>
 
-<style scoped>
-@import "@styles/fa-login.css";
-</style>
-
-<style lang="scss" scoped>
-.login-page-panel {
-  :deep(.btn) {
-    border-radius: 8px;
-  }
-}
-
-html.dark .login-page-panel {
-  :deep(.text-g-800) {
-    color: rgb(255 255 255 / 78%) !important;
-  }
-}
-
-/* 副标题与表单块间距（login-page-form 在子组件内，须 :deep） */
-:deep(.login-page-form) {
-  margin-top: 1rem;
-}
-
-:deep(.login-page-form .el-form-item) {
-  margin-bottom: 1.1rem;
-}
-
-:deep(.el-select__wrapper) {
-  min-height: 42px !important;
-}
-
-/* 仅账号登录底部「手机号 / 扫码」双列按钮需要 42px；手机号登录页的返回钮与主按钮同为 h-11，勿全局压高度 */
-:deep(.login-secondary-actions .login-secondary-btn) {
-  height: 42px;
-  border-radius: 8px;
-}
-
-html.dark {
-  :deep(.login-page-form .el-input__wrapper) {
-    background-color: rgb(255 255 255 / 6%) !important;
-    box-shadow: 0 0 0 1px rgb(255 255 255 / 10%) inset !important;
-  }
-
-  :deep(.login-page-form .el-input__inner) {
-    color: rgb(255 255 255 / 92%);
-  }
-
-  :deep(.login-page-form .el-input__inner::placeholder) {
-    color: rgb(255 255 255 / 35%);
-  }
-
-  :deep(.login-page-form .el-select .el-select__wrapper) {
-    background-color: rgb(255 255 255 / 6%) !important;
-    box-shadow: 0 0 0 1px rgb(255 255 255 / 10%) inset !important;
-  }
-
-  :deep(.login-page-form .el-select__placeholder) {
-    color: rgb(255 255 255 / 40%);
-  }
-
-  :deep(.login-page-form .el-select__selected-item) {
-    color: rgb(255 255 255 / 92%);
-  }
-
-  :deep(.login-remember .el-checkbox__label) {
-    color: rgb(255 255 255 / 65%);
-  }
-
-  :deep(.login-secondary-btn) {
-    color: rgb(255 255 255 / 85%) !important;
-    background: transparent !important;
-    border-color: rgb(255 255 255 / 22%) !important;
-    border-radius: 8px;
-
-    &:hover {
-      color: var(--el-color-primary) !important;
-      background: var(--el-color-primary-light-9) !important;
-      border-color: var(--el-color-primary) !important;
-    }
-  }
-
-  :deep(.login-secondary-actions .login-secondary-btn) {
-    height: 42px;
-  }
-}
-
-.login-page-footer {
-  margin-top: 0;
-  text-align: center;
-  border-top: 1px solid var(--el-border-color-lighter);
-
-  .login-footer-text {
-    line-height: 1.65;
-    color: var(--el-text-color-secondary) !important;
-  }
-
-  .login-page-footer__link {
-    color: var(--el-text-color-regular);
-    text-decoration: none;
-    transition: color 0.2s ease;
-
-    &:hover {
-      color: var(--el-color-primary);
-    }
-  }
-
-  .login-page-footer__sep {
-    margin: 0 0.35rem;
-    color: var(--el-border-color);
-  }
-
-  .login-page-footer__record {
-    display: inline-block;
-    margin-left: 0.35rem;
-    color: var(--el-text-color-placeholder);
-  }
-}
-
-html.dark .login-page-footer {
-  border-top-color: rgb(255 255 255 / 8%);
-
-  .login-footer-text {
-    color: rgb(255 255 255 / 42%) !important;
-  }
-
-  .login-page-footer__link {
-    color: rgb(255 255 255 / 48%);
-
-    &:hover {
-      color: var(--el-color-primary);
-    }
-  }
-
-  .login-page-footer__sep {
-    color: rgb(255 255 255 / 25%);
-  }
-
-  .login-page-footer__record {
-    color: rgb(255 255 255 / 35%);
-  }
-}
+<style scoped lang="scss">
+@use "../../../../components/views/fa-login/fa-login";
 </style>

@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String
 from sqlalchemy.ext.asyncio import AsyncAttrs
 from sqlalchemy.orm import (
     DeclarativeBase,
@@ -12,6 +12,7 @@ from sqlalchemy.orm import (
 )
 
 if TYPE_CHECKING:
+    from app.api.v1.module_platform.tenant.model import TenantModel
     from app.api.v1.module_system.user.model import UserModel
 
 from app.common.enums import PermissionFilterStrategy
@@ -83,15 +84,12 @@ class ModelMixin(MappedBase):
         comment="UUID全局唯一标识",
         index=True,
     )
-    status: Mapped[str] = mapped_column(
-        String(10),
-        default="0",
+    is_deleted: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
         nullable=False,
-        comment="状态(0:正常 1:禁用)",
+        comment="是否已删除(0:未删除 1:已删除)",
         index=True,
-    )
-    description: Mapped[str | None] = mapped_column(
-        Text, default=None, nullable=True, comment="备注/描述"
     )
     created_time: Mapped[datetime] = mapped_column(
         DateTime,
@@ -108,14 +106,6 @@ class ModelMixin(MappedBase):
         comment="更新时间",
         index=True,
     )
-
-    is_deleted: Mapped[bool] = mapped_column(
-        Boolean,
-        default=False,
-        nullable=False,
-        comment="是否已删除(0:未删除 1:已删除)",
-        index=True,
-    )
     deleted_time: Mapped[datetime | None] = mapped_column(
         DateTime,
         default=None,
@@ -129,7 +119,7 @@ class TenantMixin(MappedBase):
     """
     租户隔离字段 Mixin
 
-    业务表通过 tenant_id 关联 sys_tenant，实现行级数据隔离。
+    业务表通过 tenant_id 关联 platform_tenant，实现行级数据隔离。
     平台超级管理员（is_superuser 且 tenant_id=1）在数据层不按租户过滤。
     """
 
@@ -137,30 +127,28 @@ class TenantMixin(MappedBase):
 
     tenant_id: Mapped[int] = mapped_column(
         Integer,
-        ForeignKey("sys_tenant.id", ondelete="RESTRICT", onupdate="CASCADE"),
+        ForeignKey("platform_tenant.id", ondelete="RESTRICT", onupdate="CASCADE"),
         nullable=False,
         default=1,
         index=True,
         comment="租户ID",
     )
 
-class DeptMixin(MappedBase):
-    """
-    部门隔离字段 Mixin
+    @declared_attr
+    def tenant_by(self) -> Mapped[Optional["TenantModel"]]:
+        """
+        租户关联关系（延迟加载，避免循环依赖）。
 
-    业务表通过 dept_id 关联 sys_dept，实现行级数据隔离。
-    """
+        返回:
+        - Mapped[Optional[TenantModel]]: 租户 ORM 关系。
+        """
+        return relationship(
+            "TenantModel",
+            lazy="selectin",
+            foreign_keys=lambda: self.tenant_id,  # pyright: ignore[reportArgumentType]
+            uselist=False,
+        )
 
-    __abstract__ = True
-
-    dept_id: Mapped[int] = mapped_column(
-        Integer,
-        ForeignKey("sys_dept.id", ondelete="RESTRICT", onupdate="CASCADE"),
-        nullable=False,
-        default=1,
-        index=True,
-        comment="部门ID",
-    )
 
 class UserMixin(MappedBase):
     """

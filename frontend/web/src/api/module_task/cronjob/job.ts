@@ -121,7 +121,7 @@ const JobAPI = {
 export default JobAPI;
 
 export interface SchedulerStatus {
-  status: string;
+  status: number;
   is_running: boolean;
   job_count: number;
 }
@@ -131,25 +131,24 @@ export interface SchedulerJob {
   name: string;
   trigger: string;
   next_run_time?: string;
-  status: string;
+  status: number;
 }
 
-export interface JobLogPageQuery extends PageQuery {
+export interface JobLogPageQuery extends PageQuery, UserByQueryParams {
   job_id?: string;
   job_name?: string;
-  status?: string;
   trigger_type?: string;
+  status?: number;
 }
 
 export interface JobLogTable extends BaseType {
   job_id: string;
   job_name?: string;
   trigger_type?: string;
-  status: string;
   next_run_time?: string;
   job_state?: string;
   result?: string;
   error?: string;
-  created_time?: string;
-  updated_time?: string;
+  status?: number;
+  description?: string;
 }

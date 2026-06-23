@@ -44,7 +44,7 @@ const RoleAPI = {
 
   batchRole(body: BatchType) {
     return request<ApiResponse>({
-      url: `${API_PATH}/available/setting`,
+      url: `${API_PATH}/status/batch`,
       method: "patch",
       data: body,
     });
@@ -52,8 +52,8 @@ const RoleAPI = {
 
   setPermission(body: permissionDataType) {
     return request<ApiResponse>({
-      url: `${API_PATH}/permission/setting`,
-      method: "patch",
+      url: `${API_PATH}/permission`,
+      method: "put",
       data: body,
     });
   },
@@ -70,27 +70,28 @@ const RoleAPI = {
 
 export default RoleAPI;
 
-export interface TablePageQuery extends PageQuery {
+export interface TablePageQuery extends PageQuery, UserByQueryParams {
   name?: string;
-  status?: string;
-  created_time?: string[];
-  updated_time?: string[];
 }
 
 export interface RoleTable extends BaseType {
-  id: number;
   name: string;
   order?: number;
   code: string;
   data_scope?: number;
   menus?: permissionMenuType[];
   depts?: permissionDeptType[];
+  status?: number;
+  description?: string;
 }
 
 export interface RoleForm extends BaseFormType {
   name?: string;
   order?: number;
   code: string;
+  data_scope?: number;
+  status?: number;
+  description?: string;
 }
 
 export interface permissionDataType {
@@ -113,7 +114,7 @@ export interface permissionMenuType {
   type: number;
   permission: string;
   parent_id?: number;
-  status: string;
+  status: number;
   description?: string;
   children?: permissionMenuType[];
 }

@@ -198,21 +198,22 @@ export interface ISelectConfig<T = any> {
     [key: string]: any;
   }>;
 }
-const props = withDefaults(
-  defineProps<{
-    selectConfig: ISelectConfig;
-    text?: string;
-  }>(),
-  {
-    text: "",
-  }
-);
+interface Props {
+  selectConfig: ISelectConfig;
+  text?: string;
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  text: "",
+});
 
 // 自定义事件
-const emit = defineEmits<{
+interface Emits {
   confirmClick: [selection: any[]];
   clearClick: [];
-}>();
+}
+
+const emit = defineEmits<Emits>();
 
 // 主键
 const pk = props.selectConfig.pk ?? "id";
@@ -246,7 +247,7 @@ const queryParams = reactive<{
 const tableSelectRef = ref();
 const popoverWidth = ref(width);
 useResizeObserver(tableSelectRef, (entries) => {
-  popoverWidth.value = `${entries[0].contentRect.width}px`;
+  popoverWidth.value = `${entries[0]!.contentRect.width}px`;
 });
 
 // 表单操作
@@ -352,8 +353,6 @@ const popoverContentRef = ref();
 </script>
 
 <style scoped lang="scss">
-@use "@styles/fa-table";
-
 .reference :deep(.el-input__wrapper),
 .reference :deep(.el-input__inner) {
   cursor: pointer;
@@ -364,7 +363,7 @@ const popoverContentRef = ref();
   justify-content: flex-end;
   margin-top: 6px;
 }
-// 隐藏全选按钮
+
 .radio :deep(.el-table__header th.el-table__cell:nth-child(1) .el-checkbox) {
   visibility: hidden;
 }

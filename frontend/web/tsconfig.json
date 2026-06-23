@@ -4,6 +4,9 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
     "jsx": "preserve",
     "sourceMap": true,
     "resolveJsonModule": true,
@@ -22,8 +25,12 @@
       "@utils": ["./src/utils"],
       "@utils/*": ["./src/utils/*"],
       "@stores": ["./src/store"],
+      "@stores/*": ["./src/store/*"],
       "@plugins": ["./src/plugins"],
-      "@styles": ["./src/styles"]
+      "@styles": ["./src/styles"],
+      "@api/*": ["./src/api/*"],
+      "@fa_imgs/*": ["./src/assets/fa_imgs/*"],
+      "@fa_imgs": ["./src/assets/fa_imgs"]
     }
   },
   "include": [

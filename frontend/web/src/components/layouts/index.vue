@@ -64,5 +64,5 @@ function onGuideFinished(): void {
 </script>
 
 <style lang="scss" scoped>
-@use "@styles/layouts";
+@use "./fa-layouts";
 </style>

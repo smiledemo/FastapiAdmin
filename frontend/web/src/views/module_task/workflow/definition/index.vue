@@ -13,6 +13,7 @@
       :show-search="true"
       :disabled-search="false"
       :default-expanded="false"
+      include-audit
       @search="handleSearchBarSearch"
       @reset="onResetSearch"
     />
@@ -34,7 +35,8 @@
             :perm-create="['module_task:workflow:definition:create']"
             :perm-delete="['module_task:workflow:definition:delete']"
             :delete-loading="batchDeleting"
-            @add="handleCreate"
+            :create-loading="createLoading"
+            @add="handleAdd"
             @delete="handleBatchDelete"
           />
         </template>
@@ -54,7 +56,7 @@
         <template #workflow-operation="{ row }">
           <ElSpace class="flex">
             <ElButton
-              v-if="row.status === 'draft'"
+              v-if="row.status === 0"
               v-hasPerm="['module_task:workflow:definition:update']"
               type="success"
               size="small"
@@ -65,7 +67,7 @@
               发布
             </ElButton>
             <ElDropdown
-              v-if="row.status === 'published'"
+              v-if="row.status === 1"
               v-hasPerm="['module_task:workflow:definition:execute']"
               @command="(e: string) => handleExecute(e, row)"
             >
@@ -114,29 +116,26 @@
 
 <script lang="ts" setup>
 defineOptions({
-  name: "WorkflowDefinition",
+  name: "Workflow",
   inheritAttrs: false,
 });
 
 import WorkflowDefinitionAPI, { type WorkflowTable } from "@/api/module_task/workflow/definition";
-import FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
 import type { SearchFormItem } from "@/components/forms/fa-search-bar/index.vue";
-import FaTable from "@/components/tables/fa-table/index.vue";
-import FaTableHeader from "@/components/tables/fa-table-header/index.vue";
-import FaTableHeaderLeft from "@/components/tables/fa-table-header-left/index.vue";
-import FaWorkflowDesignDrawer from "../components/FaWorkflowDesignDrawer.vue";
+import type FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
+import FaWorkflowDesignDrawer from "./components/FaWorkflowDesignDrawer.vue";
 import { useTable } from "@/hooks/core/useTable";
 import type { ColumnOption } from "@/types/component";
 import { ArrowDown } from "@element-plus/icons-vue";
-import { ElMessage, ElMessageBox, ElTag } from "element-plus";
-import { computed, h, ref } from "vue";
+import { ElMessage, ElMessageBox } from "element-plus";
+import { computed, ref } from "vue";
 
 const BATCH_DELETE_MSG = "确认删除选中的工作流吗？";
 
 type WorkflowSearchForm = {
   name?: string;
   code?: string;
-  status?: string;
+  status?: number;
 };
 
 function buildWorkflowReplaceParams(u: WorkflowSearchForm): Record<string, unknown> {
@@ -182,9 +181,9 @@ const workflowSearchItems = computed<SearchFormItem[]>(() => [
       placeholder: "请选择状态",
       clearable: true,
       options: [
-        { label: "草稿", value: "draft" },
-        { label: "已发布", value: "published" },
-        { label: "已归档", value: "archived" },
+        { label: "草稿", value: 0 },
+        { label: "已发布", value: 1 },
+        { label: "已归档", value: 2 },
       ],
     },
     span: 6,
@@ -197,6 +196,7 @@ const selectedIds = computed(() =>
   selectedRows.value.map((r) => r.id).filter((id): id is number => typeof id === "number")
 );
 const batchDeleting = ref(false);
+const createLoading = ref(false);
 
 function onTableSelectionChange(rows: WorkflowTable[]) {
   selectedRows.value = rows;
@@ -211,7 +211,6 @@ async function deleteWorkflowRow(id: number | undefined) {
       type: "warning",
     });
     await WorkflowDefinitionAPI.deleteWorkflow([id]);
-    ElMessage.success("删除成功");
     faTableRef.value?.elTableRef?.clearSelection();
     await refreshRemove();
   } catch {
@@ -230,7 +229,6 @@ async function handleBatchDelete() {
     });
     batchDeleting.value = true;
     await WorkflowDefinitionAPI.deleteWorkflow(ids);
-    ElMessage.success("删除成功");
     selectedRows.value = [];
     await refreshRemove();
   } catch {
@@ -238,24 +236,6 @@ async function handleBatchDelete() {
   } finally {
     batchDeleting.value = false;
   }
-}
-
-function getStatusType(status: string): "success" | "warning" | "info" | "danger" | "primary" {
-  const typeMap: Record<string, "success" | "warning" | "info" | "danger" | "primary"> = {
-    draft: "info",
-    published: "success",
-    archived: "warning",
-  };
-  return typeMap[status] ?? "info";
-}
-
-function getStatusText(status: string) {
-  const textMap: Record<string, string> = {
-    draft: "草稿",
-    published: "已发布",
-    archived: "已归档",
-  };
-  return textMap[status] || status;
 }
 
 const {
@@ -305,10 +285,11 @@ const {
         label: "状态",
         minWidth: 100,
         align: "center",
-        formatter: (row) =>
-          h(ElTag, { type: getStatusType(row.status ?? "") }, () =>
-            getStatusText(row.status ?? "")
-          ),
+        status: {
+          0: { type: "info", text: "草稿" },
+          1: { type: "success", text: "已发布" },
+          2: { type: "warning", text: "已归档" },
+        },
       },
       {
         prop: "description",
@@ -353,6 +334,15 @@ async function onResetSearch() {
 const selectedWorkflow = ref<WorkflowTable>();
 const createVisible = ref(false);
 
+async function handleAdd() {
+  createLoading.value = true;
+  try {
+    handleCreate();
+  } finally {
+    createLoading.value = false;
+  }
+}
+
 function handleCreate() {
   selectedWorkflow.value = undefined;
   createVisible.value = true;
@@ -379,7 +369,6 @@ async function handlePublish(record: WorkflowTable) {
       return;
     }
     await WorkflowDefinitionAPI.publishWorkflow(record.id, {});
-    ElMessage.success("发布成功");
     await refreshUpdate();
   } catch {
     ElMessage.error("发布失败");
@@ -404,7 +393,7 @@ async function handleExecute(action: string, record: WorkflowTable) {
     });
     if (res.data?.data) {
       const result = res.data.data;
-      ElMessage.success(`工作流执行${result.status === "completed" ? "成功" : "失败"}`);
+      ElMessage.success(`工作流执行${result.status === 0 ? "成功" : "失败"}`);
     }
     await refreshUpdate();
   } catch {

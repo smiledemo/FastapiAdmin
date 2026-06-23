@@ -1,5 +1,5 @@
 import { request } from "@utils";
-import { MenuTable, MenuForm } from "@/api/module_system/menu";
+import { MenuTable, MenuForm } from "@/api/module_platform/menu";
 
 const API_PATH = "/system/user";
 
@@ -13,7 +13,7 @@ export const UserAPI = {
 
   uploadCurrentUserAvatar(body: any) {
     return request<ApiResponse<UploadFilePath>>({
-      url: `${API_PATH}/current/avatar/upload`,
+      url: `/common/file/upload?upload_type=avatar`,
       method: "post",
       data: body,
       headers: { "Content-Type": "multipart/form-data" },
@@ -36,16 +36,16 @@ export const UserAPI = {
     });
   },
 
-  resetUserPassword(body: ResetPasswordForm) {
+  resetUserPassword(id: number, body: ResetPasswordForm) {
     return request<ApiResponse>({
-      url: `${API_PATH}/reset/password`,
+      url: `${API_PATH}/password/reset/${id}`,
       method: "put",
       data: body,
     });
   },
 
   registerUser(body: RegisterForm) {
-    return request<ApiResponse>({
+    return request<ApiResponse<UserInfo>>({
       url: `${API_PATH}/register`,
       method: "post",
       data: body,
@@ -54,7 +54,7 @@ export const UserAPI = {
 
   forgetPassword(body: ForgetPasswordForm) {
     return request<ApiResponse>({
-      url: `${API_PATH}/forget/password`,
+      url: `${API_PATH}/password/forget`,
       method: "post",
       data: body,
     });
@@ -68,9 +68,9 @@ export const UserAPI = {
     });
   },
 
-  detailUser(query: number) {
+  detailUser(id: number) {
     return request<ApiResponse<UserInfo>>({
-      url: `${API_PATH}/detail/${query}`,
+      url: `${API_PATH}/detail/${id}`,
       method: "get",
     });
   },
@@ -101,17 +101,17 @@ export const UserAPI = {
 
   batchUser(body: BatchType) {
     return request<ApiResponse>({
-      url: `${API_PATH}/available/setting`,
+      url: `${API_PATH}/status/batch`,
       method: "patch",
       data: body,
     });
   },
 
-  exportUser(body: UserPageQuery) {
+  exportUser(query: UserPageQuery) {
     return request<Blob>({
       url: `${API_PATH}/export`,
-      method: "post",
-      data: body,
+      method: "get",
+      params: query,
       responseType: "blob",
     });
   },
@@ -119,7 +119,7 @@ export const UserAPI = {
   downloadTemplateUser() {
     return request<ApiResponse>({
       url: `${API_PATH}/import/template`,
-      method: "post",
+      method: "get",
       responseType: "blob",
     });
   },
@@ -149,23 +149,20 @@ export interface RegisterForm {
   username: string;
   password: string;
   confirmPassword: string;
+  email?: string;
 }
 
-export interface UserPageQuery extends PageQuery {
+export interface UserPageQuery extends PageQuery, UserByQueryParams, TenantByQueryParams {
   username?: string;
   name?: string;
   mobile?: string;
   email?: string;
   dept_id?: number;
-  status?: string;
-  created_time?: string[];
-  created_id?: number;
-  updated_id?: number;
 }
 
 export interface searchSelectDataType {
   name?: string;
-  status?: string;
+  status?: number;
 }
 
 export interface UserInfo extends BaseType {
@@ -191,6 +188,14 @@ export interface UserInfo extends BaseType {
   created_by?: CommonType;
   updated_by?: CommonType;
   deleted_by?: CommonType;
+  tenant_id?: number;
+  tenant_name?: string;
+  gitee_login?: string;
+  github_login?: string;
+  wx_login?: string;
+  qq_login?: string;
+  status?: number;
+  description?: string;
 }
 
 export interface deptTreeType {
@@ -204,7 +209,7 @@ export interface roleSelectorType {
   id?: number;
   name?: string;
   code?: string;
-  status?: string;
+  status?: number;
   description?: string;
   menus?: MenuForm[];
 }
@@ -212,7 +217,7 @@ export interface roleSelectorType {
 export interface positionSelectorType {
   id?: number;
   name?: string;
-  status?: string;
+  status?: number;
   description?: string;
 }
 
@@ -239,7 +244,6 @@ export interface PasswordFormState {
 }
 
 export interface ResetPasswordForm {
-  id: number;
   password: string;
 }
 
@@ -257,6 +261,10 @@ export interface UserForm extends BaseFormType {
   email?: string;
   mobile?: string;
   is_superuser?: boolean;
+  avatar?: string;
+  tenant_id?: number;
+  status?: number;
+  description?: string;
 }
 
 export interface CurrentUserFormState {

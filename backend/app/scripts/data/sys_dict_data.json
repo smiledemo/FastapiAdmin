@@ -8,8 +8,9 @@
     "css_class": "blue",
     "list_class": null,
     "is_default": true,
-    "status": "0",
-    "description": "性别男"
+    "status": 0,
+    "description": "性别男",
+    "tenant_id": 1
   },
   {
     "dict_sort": 2,
@@ -20,8 +21,9 @@
     "css_class": "pink",
     "list_class": null,
     "is_default": false,
-    "status": "0",
-    "description": "性别女"
+    "status": 0,
+    "description": "性别女",
+    "tenant_id": 1
   },
   {
     "dict_sort": 3,
@@ -32,8 +34,9 @@
     "css_class": "red",
     "list_class": null,
     "is_default": false,
-    "status": "0",
-    "description": "性别未知"
+    "status": 0,
+    "description": "性别未知",
+    "tenant_id": 1
   },
   {
     "dict_sort": 1,
@@ -44,8 +47,9 @@
     "css_class": "",
     "list_class": "primary",
     "is_default": true,
-    "status": "0",
-    "description": "是"
+    "status": 0,
+    "description": "是",
+    "tenant_id": 1
   },
   {
     "dict_sort": 2,
@@ -56,8 +60,9 @@
     "css_class": "",
     "list_class": "danger",
     "is_default": false,
-    "status": "0",
-    "description": "否"
+    "status": 0,
+    "description": "否",
+    "tenant_id": 1
   },
   {
     "dict_sort": 1,
@@ -68,8 +73,9 @@
     "css_class": "",
     "list_class": "primary",
     "is_default": false,
-    "status": "0",
-    "description": "启用状态"
+    "status": 0,
+    "description": "启用状态",
+    "tenant_id": 1
   },
   {
     "dict_sort": 2,
@@ -80,8 +86,9 @@
     "css_class": "",
     "list_class": "danger",
     "is_default": false,
-    "status": "0",
-    "description": "停用状态"
+    "status": 0,
+    "description": "停用状态",
+    "tenant_id": 1
   },
   {
     "dict_sort": 1,
@@ -92,8 +99,9 @@
     "css_class": "blue",
     "list_class": "warning",
     "is_default": true,
-    "status": "0",
-    "description": "通知"
+    "status": 0,
+    "description": "通知",
+    "tenant_id": 1
   },
   {
     "dict_sort": 2,
@@ -104,8 +112,9 @@
     "css_class": "orange",
     "list_class": "success",
     "is_default": false,
-    "status": "0",
-    "description": "公告"
+    "status": 0,
+    "description": "公告",
+    "tenant_id": 1
   },
   {
     "dict_sort": 99,
@@ -116,8 +125,9 @@
     "css_class": "",
     "list_class": "info",
     "is_default": false,
-    "status": "0",
-    "description": "其他操作"
+    "status": 0,
+    "description": "其他操作",
+    "tenant_id": 1
   },
   {
     "dict_sort": 1,
@@ -128,8 +138,9 @@
     "css_class": "",
     "list_class": "info",
     "is_default": false,
-    "status": "0",
-    "description": "新增操作"
+    "status": 0,
+    "description": "新增操作",
+    "tenant_id": 1
   },
   {
     "dict_sort": 2,
@@ -140,8 +151,9 @@
     "css_class": "",
     "list_class": "info",
     "is_default": false,
-    "status": "0",
-    "description": "修改操作"
+    "status": 0,
+    "description": "修改操作",
+    "tenant_id": 1
   },
   {
     "dict_sort": 3,
@@ -152,8 +164,9 @@
     "css_class": "",
     "list_class": "danger",
     "is_default": false,
-    "status": "0",
-    "description": "删除操作"
+    "status": 0,
+    "description": "删除操作",
+    "tenant_id": 1
   },
   {
     "dict_sort": 4,
@@ -164,8 +177,9 @@
     "css_class": "",
     "list_class": "primary",
     "is_default": false,
-    "status": "0",
-    "description": "授权操作"
+    "status": 0,
+    "description": "授权操作",
+    "tenant_id": 1
   },
   {
     "dict_sort": 5,
@@ -176,8 +190,9 @@
     "css_class": "",
     "list_class": "warning",
     "is_default": false,
-    "status": "0",
-    "description": "导出操作"
+    "status": 0,
+    "description": "导出操作",
+    "tenant_id": 1
   },
   {
     "dict_sort": 6,
@@ -188,8 +203,9 @@
     "css_class": "",
     "list_class": "warning",
     "is_default": false,
-    "status": "0",
-    "description": "导入操作"
+    "status": 0,
+    "description": "导入操作",
+    "tenant_id": 1
   },
   {
     "dict_sort": 7,
@@ -200,8 +216,9 @@
     "css_class": "",
     "list_class": "danger",
     "is_default": false,
-    "status": "0",
-    "description": "强退操作"
+    "status": 0,
+    "description": "强退操作",
+    "tenant_id": 1
   },
   {
     "dict_sort": 8,
@@ -212,8 +229,9 @@
     "css_class": "",
     "list_class": "warning",
     "is_default": false,
-    "status": "0",
-    "description": "生成操作"
+    "status": 0,
+    "description": "生成操作",
+    "tenant_id": 1
   },
   {
     "dict_sort": 9,
@@ -224,8 +242,9 @@
     "css_class": "",
     "list_class": "danger",
     "is_default": false,
-    "status": "0",
-    "description": "清空操作"
+    "status": 0,
+    "description": "清空操作",
+    "tenant_id": 1
   },
   {
     "dict_sort": 1,
@@ -236,8 +255,9 @@
     "css_class": "",
     "list_class": null,
     "is_default": true,
-    "status": "0",
-    "description": "默认分组"
+    "status": 0,
+    "description": "默认分组",
+    "tenant_id": 1
   },
   {
     "dict_sort": 2,
@@ -248,8 +268,9 @@
     "css_class": "",
     "list_class": null,
     "is_default": false,
-    "status": "0",
-    "description": "数据库分组"
+    "status": 0,
+    "description": "数据库分组",
+    "tenant_id": 1
   },
   {
     "dict_sort": 3,
@@ -260,8 +281,9 @@
     "css_class": "",
     "list_class": null,
     "is_default": false,
-    "status": "0",
-    "description": "reids分组"
+    "status": 0,
+    "description": "reids分组",
+    "tenant_id": 1
   },
   {
     "dict_sort": 1,
@@ -272,8 +294,9 @@
     "css_class": "",
     "list_class": null,
     "is_default": false,
-    "status": "0",
-    "description": "线程池"
+    "status": 0,
+    "description": "线程池",
+    "tenant_id": 1
   },
   {
     "dict_sort": 2,
@@ -284,8 +307,9 @@
     "css_class": "",
     "list_class": null,
     "is_default": false,
-    "status": "0",
-    "description": "进程池"
+    "status": 0,
+    "description": "进程池",
+    "tenant_id": 1
   },
   {
     "dict_sort": 1,
@@ -296,8 +320,9 @@
     "css_class": "",
     "list_class": null,
     "is_default": true,
-    "status": "0",
-    "description": "演示函数"
+    "status": 0,
+    "description": "演示函数",
+    "tenant_id": 1
   },
   {
     "dict_sort": 1,
@@ -308,8 +333,9 @@
     "css_class": "",
     "list_class": null,
     "is_default": true,
-    "status": "0",
-    "description": "指定日期任务触发器"
+    "status": 0,
+    "description": "指定日期任务触发器",
+    "tenant_id": 1
   },
   {
     "dict_sort": 2,
@@ -320,8 +346,9 @@
     "css_class": "",
     "list_class": null,
     "is_default": false,
-    "status": "0",
-    "description": "间隔触发器任务触发器"
+    "status": 0,
+    "description": "间隔触发器任务触发器",
+    "tenant_id": 1
   },
   {
     "dict_sort": 3,
@@ -332,8 +359,9 @@
     "css_class": "",
     "list_class": null,
     "is_default": false,
-    "status": "0",
-    "description": "间隔触发器任务触发器"
+    "status": 0,
+    "description": "间隔触发器任务触发器",
+    "tenant_id": 1
   },
   {
     "dict_sort": 1,
@@ -344,8 +372,9 @@
     "css_class": "",
     "list_class": null,
     "is_default": true,
-    "status": "0",
-    "description": "默认表格回显样式"
+    "status": 0,
+    "description": "默认表格回显样式",
+    "tenant_id": 1
   },
   {
     "dict_sort": 2,
@@ -356,8 +385,9 @@
     "css_class": "",
     "list_class": null,
     "is_default": false,
-    "status": "0",
-    "description": "主要表格回显样式"
+    "status": 0,
+    "description": "主要表格回显样式",
+    "tenant_id": 1
   },
   {
     "dict_sort": 3,
@@ -368,8 +398,9 @@
     "css_class": "",
     "list_class": null,
     "is_default": false,
-    "status": "0",
-    "description": "成功表格回显样式"
+    "status": 0,
+    "description": "成功表格回显样式",
+    "tenant_id": 1
   },
   {
     "dict_sort": 4,
@@ -380,8 +411,9 @@
     "css_class": "",
     "list_class": null,
     "is_default": false,
-    "status": "0",
-    "description": "信息表格回显样式"
+    "status": 0,
+    "description": "信息表格回显样式",
+    "tenant_id": 1
   },
   {
     "dict_sort": 5,
@@ -392,8 +424,9 @@
     "css_class": "",
     "list_class": null,
     "is_default": false,
-    "status": "0",
-    "description": "警告表格回显样式"
+    "status": 0,
+    "description": "警告表格回显样式",
+    "tenant_id": 1
   },
   {
     "dict_sort": 6,
@@ -404,7 +437,8 @@
     "css_class": "",
     "list_class": null,
     "is_default": false,
-    "status": "0",
-    "description": "危险表格回显样式"
+    "status": 0,
+    "description": "危险表格回显样式",
+    "tenant_id": 1
   }
 ]

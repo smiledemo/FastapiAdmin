@@ -1,130 +1,146 @@
 [
   {
-    "config_name": "网站名称",
-    "config_key": "sys_web_title",
-    "config_value": "FastApiAdmin",
-    "config_type": true,
-    "status": "0",
-    "description": "初始化数据"
-  },
-  {
-    "config_name": "网站描述",
-    "config_key": "sys_web_description",
-    "config_value": "FastApiAdmin 是完全开源的权限管理系统",
-    "config_type": true,
-    "status": "0",
-    "description": "初始化数据"
-  },
-  {
-    "config_name": "网页图标",
-    "config_key": "sys_web_favicon",
-    "config_value": "https://service.fastapiadmin.com/api/v1/static/image/favicon.png",
-    "config_type": true,
-    "status": "0",
-    "description": "初始化数据"
-  },
-  {
-    "config_name": "网站Logo",
-    "config_key": "sys_web_logo",
-    "config_value": "https://service.fastapiadmin.com/api/v1/static/image/logo.png",
-    "config_type": true,
-    "status": "0",
-    "description": "初始化数据"
-  },
-  {
-    "config_name": "登录背景",
-    "config_key": "sys_login_background",
-    "config_value": "https://service.fastapiadmin.com/api/v1/static/image/background.svg",
-    "config_type": true,
-    "status": "0",
-    "description": "初始化数据"
-  },
-  {
-    "config_name": "版权信息",
-    "config_key": "sys_web_copyright",
-    "config_value": "Copyright © 2025-2026 service.fastapiadmin.com 版权所有",
-    "config_type": true,
-    "status": "0",
-    "description": "初始化数据"
-  },
-  {
-    "config_name": "备案信息",
-    "config_key": "sys_keep_record",
-    "config_value": "陕ICP备2025069493号-1",
-    "config_type": true,
-    "status": "0",
-    "description": "初始化数据"
-  },
-  {
-    "config_name": "帮助文档",
-    "config_key": "sys_help_doc",
-    "config_value": "https://service.fastapiadmin.com",
-    "config_type": true,
-    "status": "0",
-    "description": "初始化数据"
-  },
-  {
-    "config_name": "隐私政策",
-    "config_key": "sys_web_privacy",
-    "config_value": "https://github.com/fastapiadmin/FastapiAdmin/blob/master/LICENSE",
-    "config_type": true,
-    "status": "0",
-    "description": "初始化数据"
-  },
-  {
-    "config_name": "用户协议",
-    "config_key": "sys_web_clause",
-    "config_value": "https://github.com/fastapiadmin/FastapiAdmin/blob/master/LICENSE",
-    "config_type": true,
-    "status": "0",
-    "description": "初始化数据"
-  },
-  {
-    "config_name": "源码代码",
-    "config_key": "sys_git_code",
-    "config_value": "https://github.com/fastapiadmin/FastapiAdmin.git",
-    "config_type": true,
-    "status": "0",
-    "description": "初始化数据"
-  },
-  {
-    "config_name": "项目版本",
-    "config_key": "sys_web_version",
-    "config_value": "3.0.0",
-    "config_type": true,
-    "status": "0",
-    "description": "初始化数据"
-  },
-  {
     "config_name": "演示模式启用",
     "config_key": "demo_enable",
     "config_value": "false",
     "config_type": true,
-    "status": "0",
-    "description": "初始化数据"
+    "status": 0,
+    "description": "是否启用演示模式",
+    "tenant_id": 1
   },
   {
     "config_name": "演示访问IP白名单",
     "config_key": "ip_white_list",
-    "config_value": "[\"127.0.0.1\"]",
+    "config_value": "[\"127.0.0.1\", \"223.104.209.37\"]",
     "config_type": true,
-    "status": "0",
-    "description": "初始化数据"
+    "status": 0,
+    "description": "演示模式下允许访问的IP列表",
+    "tenant_id": 1
   },
   {
     "config_name": "接口白名单",
     "config_key": "white_api_list_path",
-    "config_value": "[\"/api/v1/system/auth/login\", \"/api/v1/system/auth/token/refresh\", \"/api/v1/system/auth/captcha/get\", \"/api/v1/system/auth/logout\", \"/api/v1/system/config/info\", \"/api/v1/system/user/current/info\", \"/api/v1/system/notice/available\", \"/api/v1/system/auth/auto-login/users\", \"/api/v1/system/auth/auto-login/token\", \"/api/v1/system/auth/auto-login\"]",
+    "config_value": "[\"/api/v1/system/auth/login\", \"/api/v1/system/auth/token/refresh\", \"/api/v1/system/auth/captcha/get\", \"/api/v1/system/auth/logout\", \"/api/v1/system/config/info\", \"/api/v1/system/user/current/info\", \"/api/v1/system/notice/available\", \"/api/v1/system/auth/auto-login/users\", \"/api/v1/system/auth/auto-login/token\", \"/api/v1/system/auth/auto-login\", \"/common/health\", \"/common/health/ready\", \"/common/health/live\", \"/metrics\"]",
     "config_type": true,
-    "status": "0",
-    "description": "初始化数据"
+    "status": 0,
+    "description": "无需登录即可访问的接口列表",
+    "tenant_id": 1
   },
   {
     "config_name": "访问IP黑名单",
     "config_key": "ip_black_list",
     "config_value": "[]",
     "config_type": true,
-    "status": "0",
-    "description": "初始化数据"
+    "status": 0,
+    "description": "禁止访问的IP列表",
+    "tenant_id": 1
+  },
+  {
+    "config_name": "登录失败次数限制",
+    "config_key": "login_failed_limit",
+    "config_value": "5",
+    "config_type": true,
+    "status": 0,
+    "description": "登录失败最大次数",
+    "tenant_id": 1
+  },
+  {
+    "config_name": "登录锁定时间(分钟)",
+    "config_key": "login_lock_time",
+    "config_value": "15",
+    "config_type": true,
+    "status": 0,
+    "description": "登录失败后锁定时间",
+    "tenant_id": 1
+  },
+  {
+    "config_name": "Token过期时间(分钟)",
+    "config_key": "token_expire_minutes",
+    "config_value": "120",
+    "config_type": true,
+    "status": 0,
+    "description": "Access Token过期时间",
+    "tenant_id": 1
+  },
+  {
+    "config_name": "Refresh Token过期时间(天)",
+    "config_key": "refresh_token_expire_days",
+    "config_value": "7",
+    "config_type": true,
+    "status": 0,
+    "description": "Refresh Token过期时间",
+    "tenant_id": 1
+  },
+  {
+    "config_name": "密码有效期(天)",
+    "config_key": "password_expire_days",
+    "config_value": "90",
+    "config_type": true,
+    "status": 0,
+    "description": "密码有效期",
+    "tenant_id": 1
+  },
+  {
+    "config_name": "密码最小长度",
+    "config_key": "password_min_length",
+    "config_value": "6",
+    "config_type": true,
+    "status": 0,
+    "description": "密码最小长度",
+    "tenant_id": 1
+  },
+  {
+    "config_name": "是否启用验证码",
+    "config_key": "captcha_enable",
+    "config_value": "true",
+    "config_type": true,
+    "status": 0,
+    "description": "登录时是否启用验证码",
+    "tenant_id": 1
+  },
+  {
+    "config_name": "是否记录操作日志",
+    "config_key": "operation_log_enable",
+    "config_value": "true",
+    "config_type": true,
+    "status": 0,
+    "description": "是否记录用户操作日志",
+    "tenant_id": 1
+  },
+  {
+    "config_name": "操作日志保留天数",
+    "config_key": "operation_log_retention_days",
+    "config_value": "90",
+    "config_type": true,
+    "status": 0,
+    "description": "操作日志保留天数",
+    "tenant_id": 1
+  },
+  {
+    "config_name": "登录日志保留天数",
+    "config_key": "login_log_retention_days",
+    "config_value": "30",
+    "config_type": true,
+    "status": 0,
+    "description": "登录日志保留天数",
+    "tenant_id": 1
+  },
+  {
+    "config_name": "文件上传大小限制(MB)",
+    "config_key": "file_upload_max_size",
+    "config_value": "50",
+    "config_type": true,
+    "status": 0,
+    "description": "单个文件上传最大大小",
+    "tenant_id": 1
+  },
+  {
+    "config_name": "是否启用IP归属地查询",
+    "config_key": "ip_location_enable",
+    "config_value": "false",
+    "config_type": true,
+    "status": 0,
+    "description": "登录时是否查询IP归属地",
+    "tenant_id": 1
   }
 ]

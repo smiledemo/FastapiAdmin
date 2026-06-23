@@ -3,12 +3,13 @@
   <div class="inline-block">
     <ElUpload
       :auto-upload="false"
-      accept=".xlsx, .xls"
+      :accept="accept"
       :show-file-list="false"
+      :disabled="disabled"
       @change="handleFileChange"
     >
-      <ElButton type="primary" v-ripple>
-        <slot>导入 Excel</slot>
+      <ElButton type="primary" v-ripple :loading="loading">
+        <slot>{{ buttonText }}</slot>
       </ElButton>
     </ElUpload>
   </div>
@@ -20,6 +21,24 @@ import type { UploadFile } from "element-plus";
 
 defineOptions({ name: "FaExcelImport" });
 
+interface Props {
+  /** 接受的文件类型 */
+  accept?: string;
+  /** 按钮文本 */
+  buttonText?: string;
+  /** 加载状态 */
+  loading?: boolean;
+  /** 是否禁用 */
+  disabled?: boolean;
+}
+
+withDefaults(defineProps<Props>(), {
+  accept: ".xlsx, .xls",
+  buttonText: "导入 Excel",
+  loading: false,
+  disabled: false,
+});
+
 // Excel 导入工具函数
 async function importExcel(file: File): Promise<Array<Record<string, unknown>>> {
   return new Promise((resolve, reject) => {
@@ -29,8 +48,8 @@ async function importExcel(file: File): Promise<Array<Record<string, unknown>>> 
       try {
         const data = e.target?.result;
         const workbook = XLSX.read(data, { type: "array" });
-        const firstSheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[firstSheetName];
+        const firstSheetName = workbook.SheetNames[0]!;
+        const worksheet = workbook.Sheets[firstSheetName]!;
         const results = XLSX.utils.sheet_to_json(worksheet);
         resolve(results as Array<Record<string, unknown>>);
       } catch (error) {
@@ -44,10 +63,12 @@ async function importExcel(file: File): Promise<Array<Record<string, unknown>>> 
 }
 
 // 定义 emits
-const emit = defineEmits<{
+interface Emits {
   "import-success": [data: Array<Record<string, unknown>>];
   "import-error": [error: Error];
-}>();
+}
+
+const emit = defineEmits<Emits>();
 
 // 处理文件导入
 const handleFileChange = async (uploadFile: UploadFile) => {
@@ -185,7 +206,6 @@ const handleImportError = (error: Error) => {
  * 处理 Excel 导出成功
  */
 const handleExportSuccess = () => {
-  console.log("导出成功");
   ElMessage.success("Excel 导出成功");
 };
 
@@ -202,7 +222,7 @@ const handleExportError = (error: Error) => {
  * @param progress 导出进度百分比
  */
 const handleProgress = (progress: number) => {
-  console.log("导出进度:", progress);
+  // 进度由进度条 UI 实时显示
 };
 
 /**

@@ -1,12 +1,13 @@
+import asyncio
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from sqlalchemy import Inspector, inspect, select, text
 
-from app.api.v1.module_system.auth.schema import AuthSchema
 from app.config.setting import settings
 from app.core.base_crud import CRUDBase
-from app.core.logger import log
+from app.core.base_schema import AuthSchema
+from app.core.logger import logger
 
 from .model import GenTableColumnModel, GenTableModel
 from .schema import (
@@ -33,9 +34,7 @@ class GenTableCRUD(CRUDBase[GenTableModel, GenTableSchema, GenTableSchema]):
         """
         super().__init__(model=GenTableModel, auth=auth)
 
-    async def get_gen_table_by_id(
-        self, table_id: int, preload: list | None = None
-    ) -> GenTableModel | None:
+    async def get_gen_table_by_id(self, table_id: int, preload: list | None = None) -> GenTableModel | None:
         """
         根据业务表ID获取需要生成的业务表信息。
 
@@ -48,9 +47,7 @@ class GenTableCRUD(CRUDBase[GenTableModel, GenTableSchema, GenTableSchema]):
         """
         return await self.get(id=table_id, preload=preload)
 
-    async def get_gen_table_by_name(
-        self, table_name: str, preload: list | None = None
-    ) -> GenTableModel | None:
+    async def get_gen_table_by_name(self, table_name: str, preload: list | None = None) -> GenTableModel | None:
         """
         根据业务表名称获取需要生成的业务表信息。
 
@@ -73,7 +70,7 @@ class GenTableCRUD(CRUDBase[GenTableModel, GenTableSchema, GenTableSchema]):
         返回:
         - Sequence[GenTableModel]: 所有业务表信息列表。
         """
-        return await self.list(preload=preload)
+        return await self.get_list(preload=preload)
 
     async def get_gen_table_list(
         self,
@@ -90,8 +87,8 @@ class GenTableCRUD(CRUDBase[GenTableModel, GenTableSchema, GenTableSchema]):
         返回:
         - Sequence[GenTableModel]: 业务表列表信息。
         """
-        return await self.list(
-            search=search.__dict__,
+        return await self.get_list(
+            search=vars(search) if search else None,
             order_by=[{"created_time": "desc"}],
             preload=preload,
         )
@@ -159,14 +156,10 @@ class GenTableCRUD(CRUDBase[GenTableModel, GenTableSchema, GenTableSchema]):
         for table_name in table_names:
             try:
                 table_comment = inspector.get_table_comment(table_name)
-                comment = (
-                    table_comment.get("text", "")
-                    if isinstance(table_comment, dict)
-                    else table_comment
-                )
+                comment = table_comment.get("text", "") if isinstance(table_comment, dict) else table_comment
                 table_comment = comment or ""
             except Exception as e:
-                log.warning(f"获取表 {table_name} 的注释失败: {e}")
+                logger.warning(f"获取表 {table_name} 的注释失败: {e}")
                 table_comment = ""
 
             # 统一处理 search 为 None 的情况，避免重复判断
@@ -239,12 +232,7 @@ class GenTableCRUD(CRUDBase[GenTableModel, GenTableSchema, GenTableSchema]):
                 params["comment_kw"] = f"%{comment_kw}%"
 
             count_sql = text(f"SELECT COUNT(1) AS cnt FROM information_schema.tables {where_sql}")
-            rows_sql = text(
-                "SELECT table_name, table_comment "
-                f"FROM information_schema.tables {where_sql} "
-                "ORDER BY table_name ASC "
-                "LIMIT :limit OFFSET :offset"
-            )
+            rows_sql = text(f"SELECT table_name, table_comment FROM information_schema.tables {where_sql} ORDER BY table_name ASC LIMIT :limit OFFSET :offset")
             total_res = await self.auth.db.execute(count_sql, params)
             total = int(total_res.scalar() or 0)
             res = await self.auth.db.execute(rows_sql, params)
@@ -275,18 +263,9 @@ class GenTableCRUD(CRUDBase[GenTableModel, GenTableSchema, GenTableSchema]):
                 where_sql += " AND COALESCE(d.description,'') ILIKE :comment_kw"
                 params["comment_kw"] = f"%{comment_kw}%"
 
-            base_from = (
-                "FROM pg_catalog.pg_class c "
-                "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
-                "LEFT JOIN pg_catalog.pg_description d ON d.objoid = c.oid AND d.objsubid = 0 "
-            )
+            base_from = "FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace LEFT JOIN pg_catalog.pg_description d ON d.objoid = c.oid AND d.objsubid = 0 "
             count_sql = text(f"SELECT COUNT(1) AS cnt {base_from} {where_sql}")
-            rows_sql = text(
-                "SELECT c.relname AS table_name, COALESCE(d.description,'') AS table_comment "
-                f"{base_from} {where_sql} "
-                "ORDER BY c.relname ASC "
-                "LIMIT :limit OFFSET :offset"
-            )
+            rows_sql = text(f"SELECT c.relname AS table_name, COALESCE(d.description,'') AS table_comment {base_from} {where_sql} ORDER BY c.relname ASC LIMIT :limit OFFSET :offset")
             total_res = await self.auth.db.execute(count_sql, params)
             total = int(total_res.scalar() or 0)
             res = await self.auth.db.execute(rows_sql, params)
@@ -319,21 +298,38 @@ class GenTableCRUD(CRUDBase[GenTableModel, GenTableSchema, GenTableSchema]):
         返回:
         - list[GenDBTableSchema]: 数据库表信息对象列表。
         """
-        # 处理空列表情况
         if not table_names:
             return []
-        # 调用get_db_table_list获取所有表信息
-        all_tables = await self.get_db_table_list()
 
-        # 过滤出指定名称的表
-        table_names_set = set(table_names)  # 转换为集合以提高查找效率
-        filtered_tables = [
-            GenDBTableSchema(**table)
-            for table in all_tables
-            if table["table_name"] in table_names_set
-        ]
+        database_name = settings.DATABASE_NAME
+        database_type = settings.DATABASE_TYPE
 
-        return filtered_tables
+        from app.core.database import engine
+
+        inspector: Inspector = inspect(engine)
+        all_table_names = set(inspector.get_table_names())
+
+        results = []
+        for table_name in table_names:
+            if table_name not in all_table_names:
+                continue
+            try:
+                table_comment = inspector.get_table_comment(table_name)
+                comment = table_comment.get("text", "") if isinstance(table_comment, dict) else (table_comment or "")
+            except Exception as e:
+                logger.warning(f"获取表 {table_name} 的注释失败: {e}")
+                comment = ""
+
+            results.append(
+                GenDBTableSchema(
+                    database_name=database_name,
+                    table_name=table_name,
+                    table_type=database_type,
+                    table_comment=comment or "",
+                )
+            )
+
+        return results
 
     async def check_table_exists(self, table_name: str) -> bool:
         """
@@ -367,14 +363,10 @@ class GenTableCRUD(CRUDBase[GenTableModel, GenTableSchema, GenTableSchema]):
             return ""
         try:
             table_comment = inspector.get_table_comment(table_name)
-            comment = (
-                table_comment.get("text", "")
-                if isinstance(table_comment, dict)
-                else (table_comment or "")
-            )
+            comment = table_comment.get("text", "") if isinstance(table_comment, dict) else (table_comment or "")
             return comment or ""
         except Exception as e:
-            log.warning(f"获取表 {table_name} 的注释失败: {e}")
+            logger.warning(f"获取表 {table_name} 的注释失败: {e}")
             return ""
 
     async def execute_sql(self, sql: str) -> bool:
@@ -392,7 +384,7 @@ class GenTableCRUD(CRUDBase[GenTableModel, GenTableSchema, GenTableSchema]):
             await self.auth.db.execute(text(sql))
             return True
         except Exception as e:
-            log.error(f"执行SQL时发生错误: {e}")
+            logger.error(f"执行SQL时发生错误: {e}")
             return False
 
 
@@ -431,9 +423,7 @@ class GenTableColumnCRUD(CRUDBase[GenTableColumnModel, GenTableColumnSchema, Gen
         # 获取主键信息
         try:
             pk_constraint = inspector.get_pk_constraint(table_name)
-            primary_keys = (
-                set(pk_constraint.get("constrained_columns", [])) if pk_constraint else set()
-            )
+            primary_keys = set(pk_constraint.get("constrained_columns", [])) if pk_constraint else set()
         except Exception:
             primary_keys = set()
 
@@ -460,11 +450,8 @@ class GenTableColumnCRUD(CRUDBase[GenTableColumnModel, GenTableColumnSchema, Gen
             # 判断是否为自增列（基于数据库类型和列类型）
             is_increment = column.get("autoincrement", False) in (True, "auto")
             # 获取列长度（如果适用）
-            column_length = None
-            # 使用getattr安全地获取length属性，避免访问不存在时抛出AttributeError
-            column_length = getattr(column["type"], "length", None)
-            if column_length is not None:
-                column_length = str(getattr(column["type"], "length", ""))
+            col_len = getattr(column["type"], "length", None)
+            column_length = str(col_len) if col_len is not None else ""
 
             # 构造列信息字典
             column_info = {
@@ -484,9 +471,7 @@ class GenTableColumnCRUD(CRUDBase[GenTableColumnModel, GenTableColumnSchema, Gen
 
         return columns_list
 
-    async def get_gen_table_column_by_id(
-        self, id: int, preload: list | None = None
-    ) -> GenTableColumnModel | None:
+    async def get_gen_table_column_by_id(self, id: int, preload: list | None = None) -> GenTableColumnModel | None:
         """根据业务表字段ID获取业务表字段信息。
 
         参数:
@@ -498,9 +483,7 @@ class GenTableColumnCRUD(CRUDBase[GenTableColumnModel, GenTableColumnSchema, Gen
         """
         return await self.get(id=id, preload=preload)
 
-    async def get_gen_table_column_list_by_table_id(
-        self, table_id: int, preload: list | None = None
-    ) -> GenTableColumnModel | None:
+    async def get_gen_table_column_list_by_table_id(self, table_id: int, preload: list | None = None) -> GenTableColumnModel | None:
         """根据业务表ID获取业务表字段列表信息。
 
         参数:
@@ -528,11 +511,9 @@ class GenTableColumnCRUD(CRUDBase[GenTableColumnModel, GenTableColumnSchema, Gen
         返回:
         - Sequence[GenTableColumnModel]: 业务表字段列表信息对象序列。
         """
-        return await self.list(search={"table_id": table_id}, order_by=order_by, preload=preload)
+        return await self.get_list(search={"table_id": table_id}, order_by=order_by, preload=preload)
 
-    async def get_gen_db_table_columns_by_name(
-        self, table_name: str | None
-    ) -> list[GenTableColumnOutSchema]:
+    async def get_gen_db_table_columns_by_name(self, table_name: str | None) -> list[GenTableColumnOutSchema]:
         """
         根据业务表名称获取业务表字段列表信息。
 
@@ -547,9 +528,11 @@ class GenTableColumnCRUD(CRUDBase[GenTableColumnModel, GenTableColumnSchema, Gen
             raise ValueError("数据表名称不能为空")
 
         try:
-            # 直接调用同步方法获取列信息
-            columns_info = GenTableColumnCRUD._sync_get_table_columns(
-                settings.DATABASE_TYPE, table_name
+            # 在线程池中执行同步 inspect 操作，避免阻塞事件循环
+            columns_info = await asyncio.to_thread(
+                GenTableColumnCRUD._sync_get_table_columns,
+                settings.DATABASE_TYPE,
+                table_name,
             )
 
             # 转换为GenTableColumnOutSchema对象列表
@@ -557,7 +540,7 @@ class GenTableColumnCRUD(CRUDBase[GenTableColumnModel, GenTableColumnSchema, Gen
 
             return columns_list
         except Exception as e:
-            log.error(f"获取表{table_name}的字段列表时出错: {e!s}")
+            logger.error(f"获取表{table_name}的字段列表时出错: {e!s}")
             # 确保即使出错也返回空列表而不是None
             raise
 
@@ -577,11 +560,9 @@ class GenTableColumnCRUD(CRUDBase[GenTableColumnModel, GenTableColumnSchema, Gen
         返回:
         - Sequence[GenTableColumnModel]: 业务表字段列表信息对象序列。
         """
-        return await self.list(search=search, order_by=order_by, preload=preload)
+        return await self.get_list(search=search, order_by=order_by, preload=preload)
 
-    async def create_gen_table_column_crud(
-        self, data: GenTableColumnSchema
-    ) -> GenTableColumnModel | None:
+    async def create_gen_table_column_crud(self, data: GenTableColumnSchema) -> GenTableColumnModel | None:
         """创建业务表字段。
 
         参数:
@@ -592,9 +573,7 @@ class GenTableColumnCRUD(CRUDBase[GenTableColumnModel, GenTableColumnSchema, Gen
         """
         return await self.create(data=data)
 
-    async def update_gen_table_column_crud(
-        self, id: int, data: GenTableColumnSchema
-    ) -> GenTableColumnModel | None:
+    async def update_gen_table_column_crud(self, id: int, data: GenTableColumnSchema) -> GenTableColumnModel | None:
         """更新业务表字段。
 
         参数:
@@ -604,9 +583,7 @@ class GenTableColumnCRUD(CRUDBase[GenTableColumnModel, GenTableColumnSchema, Gen
         返回:
         - GenTableColumnModel | None: 业务表字段列表信息对象。
         """
-        # 将对象转换为字典，避免SQLAlchemy直接操作对象时出现的状态问题
-        data_dict = data.model_dump(exclude_unset=True)
-        return await self.update(id=id, data=data_dict)
+        return await self.update(id=id, data=data)
 
     async def delete_gen_table_column_by_table_id_crud(self, table_ids: list[int]) -> None:
         """根据业务表ID批量删除业务表字段。

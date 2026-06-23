@@ -60,6 +60,7 @@ docker/nginx/web/dist
 docker/nginx/ssl/*
 !docker/nginx/ssl/.gitkeep
 docker/.env
+docker/docker-compose.yaml
 
 frontend/node_modules
 frontend/dist
@@ -74,3 +75,8 @@ frontend/docs/*
 
 frontend/app/*
 !frontend/app/.gitkeep
+
+.plan
+CLAUDE.md
+AGENTS.md
+.codebuddy

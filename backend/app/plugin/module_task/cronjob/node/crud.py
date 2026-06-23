@@ -1,8 +1,8 @@
 from collections.abc import Sequence
 from typing import Any
 
-from app.api.v1.module_system.auth.schema import AuthSchema
 from app.core.base_crud import CRUDBase
+from app.core.base_schema import AuthSchema
 
 from .model import NodeModel
 from .schema import (
@@ -21,12 +21,9 @@ class NodeCRUD(CRUDBase[NodeModel, NodeCreateSchema, NodeUpdateSchema]):
         参数:
         - auth (AuthSchema): 认证信息模型
         """
-        self.auth = auth
         super().__init__(model=NodeModel, auth=auth)
 
-    async def get_obj_by_id_crud(
-        self, id: int, preload: list[str | Any] | None = None
-    ) -> NodeModel | None:
+    async def get_obj_by_id_crud(self, id: int, preload: list[str | Any] | None = None) -> NodeModel | None:
         """
         获取节点详情
 
@@ -56,7 +53,7 @@ class NodeCRUD(CRUDBase[NodeModel, NodeCreateSchema, NodeUpdateSchema]):
         返回:
         - Sequence[NodeModel]: 节点模型序列
         """
-        return await self.list(search=search, order_by=order_by, preload=preload)
+        return await self.get_list(search=search, order_by=order_by, preload=preload)
 
     async def create_obj_crud(self, data: NodeCreateSchema) -> NodeModel | None:
         """

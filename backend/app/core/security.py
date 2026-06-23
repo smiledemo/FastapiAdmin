@@ -1,10 +1,12 @@
+from datetime import datetime
+
 import jwt
 from fastapi import Form, Request
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from fastapi.security.utils import get_authorization_scheme_param
 
-from app.api.v1.module_system.auth.schema import JWTPayloadSchema
 from app.config.setting import settings
+from app.core.base_schema import JWTPayloadSchema
 from app.core.exceptions import CustomException
 
 
@@ -43,7 +45,7 @@ class CustomOAuth2PasswordBearer(OAuth2PasswordBearer):
         authorization = request.headers.get("Authorization")
         scheme, token = get_authorization_scheme_param(authorization)
 
-        if not authorization or scheme.lower() != settings.TOKEN_TYPE:
+        if not authorization or scheme.lower() != settings.TOKEN_TYPE.lower():
             if self.auto_error:
                 raise CustomException(msg="认证失败,请登录后再试", code=10401, status_code=401)
             return None
@@ -105,7 +107,10 @@ def create_access_token(payload: JWTPayloadSchema) -> str:
     返回:
     - str: 生成的JWT访问令牌。
     """
-    payload_dict = payload.model_dump()
+    payload_dict = payload.model_dump(exclude_none=False)
+    # PyJWT 2.x 不支持 datetime 对象，需转为 Unix 时间戳
+    if isinstance(payload_dict.get("exp"), datetime):
+        payload_dict["exp"] = int(payload_dict["exp"].timestamp())
     return jwt.encode(
         payload=payload_dict,
         key=settings.SECRET_KEY,

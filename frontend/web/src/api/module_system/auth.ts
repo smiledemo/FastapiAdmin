@@ -2,7 +2,7 @@ import { request } from "@utils";
 
 const API_PATH = "/system/auth";
 
-/** 第三方 OAuth 登录渠道（与后端 `/system/auth/oauth/{provider}` 一致） */
+/** 方案提供方 */
 export type OAuthProvider = "wechat" | "qq" | "github" | "gitee";
 
 const AuthAPI = {
@@ -23,7 +23,7 @@ const AuthAPI = {
   },
 
   refreshToken(body: RefreshToekenBody) {
-    return request<ApiResponse<LoginResult>>({
+    return request<ApiResponse<JWTOut>>({
       url: `${API_PATH}/token/refresh`,
       method: "post",
       data: body,
@@ -45,54 +45,97 @@ const AuthAPI = {
     });
   },
 
-  /** 获取免登录用户列表 */
-  getAutoLoginUsers() {
-    return request<ApiResponse<AutoLoginUser[]>>({
-      url: `${API_PATH}/auto-login/users`,
+  /** 获取当前用户的可选租户列表 */
+  getTenants() {
+    return request<ApiResponse<TenantOption[]>>({
+      url: `${API_PATH}/tenants`,
       method: "get",
     });
   },
 
-  /** 获取免登录Token */
-  getAutoLoginToken(userId: number) {
-    return request<ApiResponse<AutoLoginToken>>({
-      url: `${API_PATH}/auto-login/token`,
+  /** 选择租户，返回含 tenant_id 的新 JWT */
+  selectTenant(tenantId: number) {
+    return request<ApiResponse<SelectTenantResult>>({
+      url: `${API_PATH}/select-tenant`,
       method: "post",
-      params: { user_id: userId },
+      data: { tenant_id: tenantId },
     });
   },
-
-  /** 免登录 */
-  autoLogin(token: string) {
-    return request<ApiResponse<LoginResult>>({
-      url: `${API_PATH}/auto-login`,
+  /** 租户自助注册（PRD §4.5） */
+  tenantRegister(body: TenantRegisterForm) {
+    return request<ApiResponse<TenantRegisterResult>>({
+      url: `${API_PATH}/tenant/register`,
       method: "post",
-      params: { token },
+      data: body,
     });
   },
 };
 
 export default AuthAPI;
 
-/** 登录表单数据 */
+export interface TenantRegisterForm {
+  username: string;
+  password: string;
+  email: string;
+  tenant_name?: string;
+}
+
+export interface TenantRegisterResult {
+  user_id: number;
+  username: string;
+  tenant_id: number;
+  tenant_name: string;
+  tenant_code: string;
+  package: string | null;
+  trial_end: string;
+  message: string;
+}
+
+// ─── Auth 类型定义 ───
+
+/** 登录表单 */
 export interface LoginFormData {
   username: string;
   password: string;
-  captcha_key: string;
-  captcha: string;
-  remember: boolean;
-  login_type: string;
+  captcha?: string;
+  captcha_key?: string;
+  remember?: boolean;
+  login_type?: string;
 }
 
-// 刷新令牌
+/** JWT 响应 (JWTOutSchema) */
+export interface JWTOut {
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+  expires_in: number;
+}
+
+/** 登录成功返回 */
+export interface LoginResult extends JWTOut {
+  tenants?: TenantOption[];
+}
+
+/** 刷新 Token 请求体 */
 export interface RefreshToekenBody {
   refresh_token: string;
 }
 
-/** 登录响应 */
-export interface LoginResult {
+/** 退出登录请求体 */
+export interface LogoutBody {
+  token: string;
+}
+
+/** 租户选项 */
+export interface TenantOption {
+  id: number;
+  name: string;
+  code: string;
+}
+
+/** 选择租户返回 (SelectTenantOutSchema) */
+export interface SelectTenantResult {
   access_token: string;
-  refresh_token: string;
   token_type: string;
   expires_in: number;
 }
@@ -102,23 +145,4 @@ export interface CaptchaInfo {
   enable: boolean;
   key: string;
   img_base: string;
-}
-
-/** 退出登录操作 */
-export interface LogoutBody {
-  token: string;
-}
-
-/** 免登录用户信息 */
-export interface AutoLoginUser {
-  id: number;
-  username: string;
-  name: string;
-  avatar: string | null;
-}
-
-/** 免登录Token响应 */
-export interface AutoLoginToken {
-  token: string;
-  user: AutoLoginUser;
 }

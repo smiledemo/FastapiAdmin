@@ -13,6 +13,8 @@
       :show-search="true"
       :disabled-search="false"
       :default-expanded="false"
+      include-audit
+      :audit-item-options="{ showTenantId: true }"
       @search="handleSearchBarSearch"
       @reset="onResetSearch"
     >
@@ -45,7 +47,9 @@
             :perm-delete="['module_system:notice:delete']"
             :perm-patch="['module_system:notice:patch']"
             :delete-loading="batchDeleting"
-            @add="handleOpenDialog('create')"
+            :create-loading="createLoading"
+            :more-loading="moreLoading"
+            @add="handleAdd"
             @export="openExport"
             @delete="handleBatchDelete"
             @more="handleMoreClick"
@@ -85,17 +89,18 @@
           max-height="75vh"
         >
           <template #notice_type="{ row }">
-            <ElTag :type="row?.notice_type === '1' ? 'primary' : 'warning'">
-              {{ noticeTypeLabel(row?.notice_type as string) }}
-            </ElTag>
+            <FaStatusTag
+              :type="row?.notice_type === '1' ? 'primary' : 'warning'"
+              :label="noticeTypeLabel(row?.notice_type as string)"
+            />
           </template>
           <template #notice_content>
-            <div class="notice-html-preview">
+            <ElScrollbar class="notice-html-preview" view-class="p-3">
               <template v-if="detailHasRenderableContent">
                 <div v-html="detailContentHtml" />
               </template>
               <p v-else class="notice-html-empty">暂无内容</p>
-            </div>
+            </ElScrollbar>
           </template>
         </FaDescriptions>
       </template>
@@ -119,8 +124,8 @@
         >
           <template #status>
             <ElRadioGroup v-model="formData.status">
-              <ElRadio value="0">启用</ElRadio>
-              <ElRadio value="1">停用</ElRadio>
+              <ElRadio :value="0">启用</ElRadio>
+              <ElRadio :value="1">停用</ElRadio>
             </ElRadioGroup>
           </template>
           <template #notice_content>
@@ -161,15 +166,15 @@ import NoticeAPI, {
   type NoticeTable,
 } from "@/api/module_system/notice";
 import { useAuth } from "@/hooks/core/useAuth";
-import { renderTableOperationCell, type TableOperationAction } from "@utils";
+import { renderTableOperationCell, type TableOperationAction, resolveStatusColumns } from "@utils";
 import { useDictStore, useNoticeStore } from "@stores";
 import type { IObject } from "@/components/modal/types";
 import type { SearchFormItem } from "@/components/forms/fa-search-bar/index.vue";
+import type FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
 import type { FormItem } from "@/components/forms/fa-form/index.vue";
-import FaUserTableSelect from "@/components/forms/fa-search-bar/FaUserTableSelect.vue";
-import FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
-import FaForm from "@/components/forms/fa-form/index.vue";
-import { ElTag, ElMessage } from "element-plus";
+import type FaForm from "@/components/forms/fa-form/index.vue";
+import { ElMessage, ElScrollbar } from "element-plus";
+import DOMPurify from "dompurify";
 
 defineOptions({
   name: "Notice",
@@ -183,7 +188,7 @@ const { hasAuth } = useAuth();
 type NoticeSearchForm = {
   notice_title?: string;
   notice_type?: string;
-  status?: string;
+  status?: number;
   created_time?: string[];
   created_id?: number;
 };
@@ -212,8 +217,8 @@ const searchBarRef = ref<InstanceType<typeof FaSearchBar> | null>(null);
 const searchBarRules: Record<string, unknown> = {};
 
 const statusOptions = ref([
-  { label: "启用", value: "0" },
-  { label: "停用", value: "1" },
+  { label: "启用", value: 0 },
+  { label: "停用", value: 1 },
 ]);
 
 const noticeTypeSearchOptions = computed(() =>
@@ -254,27 +259,6 @@ const noticeSearchItems = computed<SearchFormItem[]>(() => [
     },
     span: 6,
   },
-  {
-    label: "创建时间",
-    key: "created_time",
-    type: "datetimerange",
-    span: 6,
-    props: {
-      type: "datetimerange",
-      rangeSeparator: "至",
-      startPlaceholder: "开始日期",
-      endPlaceholder: "结束日期",
-      format: "YYYY-MM-DD HH:mm:ss",
-      valueFormat: "YYYY-MM-DD HH:mm:ss",
-      style: { width: "100%" },
-    },
-  },
-  {
-    label: "创建人",
-    key: "created_id",
-    type: "input",
-    span: 6,
-  },
 ]);
 
 const faTableRef = ref<{ elTableRef?: { clearSelection: () => void } } | null>(null);
@@ -282,6 +266,9 @@ const faTableRef = ref<{ elTableRef?: { clearSelection: () => void } } | null>(n
 // ─── 表格多选 ───
 const { selectedRows, selectedIds, batchDeleting, onTableSelectionChange } =
   useTableSelection<NoticeTable>();
+
+const createLoading = ref(false);
+const moreLoading = ref(false);
 
 // ─── 对话框状态 ───
 const { dialogVisible } = useCrudDialog();
@@ -307,9 +294,12 @@ const noticeDetailItems: import("@/components/others/fa-descriptions/index.vue")
     { label: "更新时间", prop: "updated_time" },
   ];
 
-/** 详情富文本 HTML（用于预览） */
+/** 详情富文本 HTML（用于预览，已做 XSS 净化） */
 const detailContentHtml = computed({
-  get: () => detailFormData.value.notice_content ?? "",
+  get: () => {
+    const raw = detailFormData.value.notice_content ?? "";
+    return DOMPurify.sanitize(raw);
+  },
   set: (v: string) => {
     detailFormData.value.notice_content = v;
   },
@@ -331,7 +321,7 @@ const formData = ref<NoticeForm>({
   notice_title: "",
   notice_type: "",
   notice_content: "",
-  status: "0",
+  status: 0,
   description: undefined,
 });
 
@@ -350,7 +340,7 @@ const initialFormData: NoticeForm = {
   notice_title: "",
   notice_type: "",
   notice_content: "",
-  status: "0",
+  status: 0,
   description: undefined,
 };
 
@@ -377,6 +367,15 @@ const { submitLoading, handleCloseDialog, handleOpenDialog, handleSubmit } =
       await noticeStore.getNotice();
     },
   });
+
+async function handleAdd() {
+  createLoading.value = true;
+  try {
+    await handleOpenDialog("create");
+  } finally {
+    createLoading.value = false;
+  }
+}
 
 const noticeDialogFormItems = computed<FormItem[]>(() => [
   {
@@ -453,7 +452,7 @@ const {
       page_no: 1,
       page_size: 10,
     },
-    columnsFactory: (): ColumnOption<NoticeTable>[] => [
+    columnsFactory: resolveStatusColumns<NoticeTable>(() => [
       { type: "selection", width: 48, fixed: "left" },
       { type: "globalIndex", width: 56, label: "序号" },
       { prop: "notice_title", label: "通知标题", minWidth: 140, showOverflowTooltip: true },
@@ -461,22 +460,19 @@ const {
         prop: "status",
         label: "状态",
         width: 88,
-        formatter: (row: NoticeTable) => {
-          const ok = row.status === "0";
-          const cfg = ok
-            ? { type: "success" as const, text: "启用" }
-            : { type: "danger" as const, text: "停用" };
-          return h(ElTag, { type: cfg.type }, () => cfg.text);
+        status: {
+          0: { type: "success", text: "启用" },
+          1: { type: "danger", text: "停用" },
         },
       },
       {
         prop: "notice_type",
         label: "类型",
         minWidth: 100,
-        formatter: (row: NoticeTable) =>
-          h(ElTag, { type: row.notice_type === "1" ? "primary" : "warning" }, () =>
-            noticeTypeLabel(row.notice_type)
-          ),
+        status: {
+          "1": { type: "primary", text: "通知" },
+          "2": { type: "warning", text: "公告" },
+        },
       },
       { prop: "notice_content", label: "内容", minWidth: 200, showOverflowTooltip: true },
       { prop: "description", label: "描述", minWidth: 140, showOverflowTooltip: true },
@@ -502,7 +498,7 @@ const {
         align: "right",
         formatter: (row: NoticeTable) => formatNoticeOperationCell(row),
       },
-    ],
+    ]),
   },
 });
 
@@ -582,11 +578,10 @@ async function deleteNoticeRow(id: number) {
     await confirmDelete();
     await NoticeAPI.deleteNotice([id]);
     await noticeStore.getNotice();
-    ElMessage.success("删除成功");
     faTableRef.value?.elTableRef?.clearSelection();
     await refreshRemove();
   } catch {
-    // 用户取消
+    ElMessage.info("删除取消");
   }
 }
 
@@ -639,17 +634,16 @@ async function handleBatchDelete() {
     batchDeleting.value = true;
     await NoticeAPI.deleteNotice(ids);
     await noticeStore.getNotice();
-    ElMessage.success("删除成功");
     faTableRef.value?.elTableRef?.clearSelection();
     await refreshRemove();
   } catch {
-    // 用户取消
+    ElMessage.info("删除取消");
   } finally {
     batchDeleting.value = false;
   }
 }
 
-async function handleMoreClick(status: string) {
+async function handleMoreClick(status: number) {
   const ids = selectedIds.value;
   if (!ids.length) {
     ElMessage.warning("请先选择要操作的数据");
@@ -657,11 +651,14 @@ async function handleMoreClick(status: string) {
   }
   try {
     await confirmToggleStatus(status);
+    moreLoading.value = true;
     await NoticeAPI.batchNotice({ ids, status });
     await refreshData();
     await noticeStore.getNotice();
   } catch {
-    // 用户取消
+    // 用户取消或操作失败
+  } finally {
+    moreLoading.value = false;
   }
 }
 
@@ -676,8 +673,6 @@ onMounted(async () => {
   box-sizing: border-box;
   min-height: 120px;
   max-height: min(360px, 45vh);
-  padding: 12px 16px;
-  overflow-y: auto;
   background-color: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: calc(var(--custom-radius) / 3 + 2px);

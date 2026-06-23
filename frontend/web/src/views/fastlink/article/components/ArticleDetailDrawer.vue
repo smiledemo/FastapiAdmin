@@ -25,18 +25,18 @@
           留言讨论
         </ElButton>
         <ElButton @click="visible = false">关闭</ElButton>
-        <ElButton v-if="articleId != null" v-auth="'edit'" type="primary" @click="onEditClick">
-          编辑
-        </ElButton>
+        <ElButton v-if="articleId != null" type="primary" @click="onEditClick"> 编辑 </ElButton>
       </div>
     </template>
   </ElDrawer>
 </template>
 
 <script setup lang="ts">
-import "@styles/core/md.scss";
-import "@styles/custom/one-dark-pro.scss";
+// 第三方 markdown 渲染样式（仅本组件需要，按需 import）
+import "@/views/fastlink/article/components/_markdown.scss";
+import "@/views/fastlink/article/components/_highlight.scss";
 import axios from "axios";
+import DOMPurify from "dompurify";
 
 defineOptions({ name: "ArticleDetailDrawer" });
 
@@ -45,11 +45,13 @@ const props = defineProps<{
   articleId?: number | null;
 }>();
 
-const emit = defineEmits<{
+interface Emits {
   "update:modelValue": [boolean];
   edit: [id: number];
   "open-comment-wall": [];
-}>();
+}
+
+const emit = defineEmits<Emits>();
 
 const emitOpenCommentWall = () => {
   emit("open-comment-wall");
@@ -91,7 +93,7 @@ const fetchDetail = async () => {
 
     if (data.code === 200) {
       articleTitle.value = data.data.title;
-      articleHtml.value = data.data.html_content;
+      articleHtml.value = DOMPurify.sanitize(data.data.html_content);
     } else {
       error.value = "文章加载失败";
     }

@@ -27,46 +27,74 @@
               <component v-if="typeof item.label !== 'string'" :is="item.label" />
               <span v-else>{{ item.label }}</span>
             </template>
-            <slot :name="item.key" :item="item" :modelValue="modelValue">
-              <component
-                :is="getComponent(item)"
-                :model-value="getFieldValue(item.key)"
-                @update:model-value="setFieldValue(item.key, $event)"
-                v-bind="getProps(item)"
-              >
-                <!-- 下拉选择 -->
-                <template v-if="item.type === 'select' && getProps(item)?.options">
-                  <ElOption
-                    v-for="option in getProps(item).options"
-                    v-bind="option"
-                    :key="option.value"
-                  />
-                </template>
+            <!-- 创建人插槽 -->
+            <template v-if="item.key === 'created_id' && !$slots.created_id">
+              <div class="w-full min-w-0">
+                <FaUserTableSelect
+                  :model-value="modelValue?.created_id == null ? undefined : modelValue.created_id"
+                  @update:model-value="(v: number | undefined) => patchAuditField('created_id', v)"
+                  @confirm-click="emitImmediateSearch"
+                  @clear-click="emitImmediateSearch"
+                />
+              </div>
+            </template>
+            <!-- 更新人插槽 -->
+            <template v-else-if="item.key === 'updated_id' && !$slots.updated_id">
+              <div class="w-full min-w-0">
+                <FaUserTableSelect
+                  :model-value="modelValue?.updated_id == null ? undefined : modelValue.updated_id"
+                  @update:model-value="(v: number | undefined) => patchAuditField('updated_id', v)"
+                  @confirm-click="emitImmediateSearch"
+                  @clear-click="emitImmediateSearch"
+                />
+              </div>
+            </template>
+            <template v-else>
+              <slot :name="item.key" :item="item" :modelValue="modelValue">
+                <component
+                  :is="getComponent(item)"
+                  :model-value="getFieldValue(item.key)"
+                  @update:model-value="setFieldValue(item.key, $event)"
+                  v-bind="getProps(item)"
+                >
+                  <!-- 下拉选择 -->
+                  <template v-if="item.type === 'select' && getProps(item)?.options">
+                    <ElOption
+                      v-for="option in getProps(item).options"
+                      v-bind="option"
+                      :key="option.value"
+                    />
+                  </template>
 
-                <!-- 复选框组 -->
-                <template v-if="item.type === 'checkboxgroup' && getProps(item)?.options">
-                  <ElCheckbox
-                    v-for="option in getProps(item).options"
-                    v-bind="option"
-                    :key="option.value"
-                  />
-                </template>
+                  <!-- 复选框组 -->
+                  <template v-if="item.type === 'checkboxgroup' && getProps(item)?.options">
+                    <ElCheckbox
+                      v-for="option in getProps(item).options"
+                      v-bind="option"
+                      :key="option.value"
+                    />
+                  </template>
 
-                <!-- 单选框组 -->
-                <template v-if="item.type === 'radiogroup' && getProps(item)?.options">
-                  <ElRadio
-                    v-for="option in getProps(item).options"
-                    v-bind="option"
-                    :key="option.value"
-                  />
-                </template>
+                  <!-- 单选框组 -->
+                  <template v-if="item.type === 'radiogroup' && getProps(item)?.options">
+                    <ElRadio
+                      v-for="option in getProps(item).options"
+                      v-bind="option"
+                      :key="option.value"
+                    />
+                  </template>
 
-                <!-- 动态插槽支持 -->
-                <template v-for="(slotFn, slotName) in getSlots(item)" :key="slotName" #[slotName]>
-                  <component :is="slotFn" />
-                </template>
-              </component>
-            </slot>
+                  <!-- 动态插槽支持 -->
+                  <template
+                    v-for="(slotFn, slotName) in getSlots(item)"
+                    :key="slotName"
+                    #[slotName]
+                  >
+                    <component :is="slotFn" />
+                  </template>
+                </component>
+              </slot>
+            </template>
           </ElFormItem>
         </ElCol>
         <ElCol :xs="24" :sm="24" :md="span" :lg="span" :xl="span" class="action-column">
@@ -114,6 +142,11 @@ import { useWindowSize } from "@vueuse/core";
 import { useI18n } from "vue-i18n";
 import { toRaw, type Component } from "vue";
 import FaDatePicker from "@/components/forms/fa-search-bar/FaDatePicker.vue";
+import FaUserTableSelect from "./FaUserTableSelect.vue";
+import {
+  getAuditSearchFormItems,
+  type GetAuditSearchFormItemsOptions,
+} from "./auditSearchFormItems";
 import {
   ElCascader,
   ElCheckbox,
@@ -176,6 +209,8 @@ export interface SearchFormItem {
   render?: (() => VNode) | Component;
   /** 是否隐藏该表单项 */
   hidden?: boolean;
+  /** 是否仅在展开状态下显示（用于审计字段等次要字段） */
+  expandOnly?: boolean;
   /** 表单项占据的列宽，基于24格栅格系统 */
   span?: number;
   /** 选项数据，用于 select、checkbox-group、radio-group 等 */
@@ -190,7 +225,7 @@ export interface SearchFormItem {
 }
 
 // 表单配置
-interface SearchBarProps {
+interface Props {
   /** 表单数据 */
   items: SearchFormItem[];
   /** 每列的宽度（基于 24 格布局） */
@@ -217,6 +252,10 @@ interface SearchBarProps {
   disabledSearch?: boolean;
   /** 搜索时是否清洗空值 */
   sanitizeOutput?: Partial<SanitizeOutputOptions>;
+  /** 是否自动追加审计四字段（创建人/更新人/创建时间/更新时间） */
+  includeAudit?: boolean;
+  /** 传给 getAuditSearchFormItems 的选项 */
+  auditItemOptions?: GetAuditSearchFormItemsOptions;
 }
 
 interface SanitizeOutputOptions {
@@ -234,7 +273,7 @@ interface SanitizeOutputOptions {
   keepFalse: boolean;
 }
 
-const props = withDefaults(defineProps<SearchBarProps>(), {
+const props = withDefaults(defineProps<Props>(), {
   items: () => [],
   span: 6,
   gutter: 12,
@@ -243,22 +282,32 @@ const props = withDefaults(defineProps<SearchBarProps>(), {
   labelWidth: "70px",
   showExpand: true,
   defaultExpanded: false,
-  buttonLeftLimit: 2,
+  buttonLeftLimit: 0,
   showReset: true,
   showSearch: true,
   disabledSearch: false,
   sanitizeOutput: () => ({}),
+  includeAudit: false,
 });
 
-interface SearchBarEmits {
+interface Emits {
   reset: [];
   search: [Record<string, any>];
 }
 
-const emit = defineEmits<SearchBarEmits>();
+const emit = defineEmits<Emits>();
 
 const modelValue = defineModel<Record<string, any>>({ default: {} });
 const initialModelValue = ref<Record<string, any>>({});
+
+// 审计字段配置
+const auditItems = computed(() => getAuditSearchFormItems(props.auditItemOptions));
+
+// 合并业务字段和审计字段
+const mergedItems = computed(() => {
+  if (!props.includeAudit) return props.items;
+  return [...props.items, ...auditItems.value];
+});
 
 // 保存组件初始化时的表单快照，用于 reset 时恢复默认筛选条件。
 const cloneModelValue = (value: Record<string, any> | undefined) => {
@@ -427,25 +476,44 @@ const getComponent = (item: SearchFormItem) => {
 };
 
 /**
+ * 更新审计字段并立即触发搜索
+ */
+const patchAuditField = (key: "created_id" | "updated_id", val: number | undefined) => {
+  modelValue.value = { ...modelValue.value, [key]: val };
+};
+
+const emitImmediateSearch = () => {
+  emit("search", getSanitizedOutput());
+};
+
+/**
  * 可见的表单项
  */
 const visibleFormItems = computed(() => {
-  const filteredItems = props.items.filter((item) => !item.hidden);
+  const filteredItems = mergedItems.value.filter((item) => !item.hidden);
   const shouldShowLess = !props.isExpand && !isExpanded.value;
   if (shouldShowLess) {
     const maxItemsPerRow = Math.floor(24 / props.span) - 1;
-    return filteredItems.slice(0, maxItemsPerRow);
+    // 收起时：只显示非 expandOnly 的字段，且不超过最大数量
+    const nonExpandOnlyItems = filteredItems.filter((item) => !item.expandOnly);
+    return nonExpandOnlyItems.slice(0, maxItemsPerRow);
   }
+  // 展开时：显示所有字段
   return filteredItems;
 });
 
 /**
+ * 非隐藏表单项总数（包含审计字段）
+ */
+const visibleItemCount = computed(() => mergedItems.value.filter((item) => !item.hidden).length);
+
+/**
  * 是否应该显示展开/收起按钮
+ * 当合并后的总字段数超过一行可展示数量时显示展开按钮
  */
 const shouldShowExpandToggle = computed(() => {
-  const filteredItems = props.items.filter((item) => !item.hidden);
   return (
-    !props.isExpand && props.showExpand && filteredItems.length > Math.floor(24 / props.span) - 1
+    !props.isExpand && props.showExpand && visibleItemCount.value > Math.floor(24 / props.span) - 1
   );
 });
 
