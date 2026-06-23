@@ -2,12 +2,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query
 from fastapi.responses import JSONResponse
-from regex import F
 
-from app.core.logger import log
+from app.core.logger import logger
 from app.core.router_class import OperationLogRoute
 from app.common.response import ResponseSchema, SuccessResponse
-from app.api.v1.module_system.auth.schema import AuthSchema
+from app.core.base_schema import AuthSchema
 from app.core.base_params import PaginationQueryParam
 from app.core.dependencies import AuthPermission
 from app.plugin.module_model_provider.model_provider.schema import ModelProViderCreateSchema, ModelProviderOutSchema, ModelProviderQueryParam, ModelProviderUpdateSchema, ModelsManagerCreateSchema, ModelsManagerOutSchema, ModelsManagerQueryParam, ModelsManagerUpdateSchema
@@ -45,7 +44,7 @@ async def get_model_provider_list(
         search=search,
         order_by=page.order_by
     )
-    log.info("查询模型供应商列表成功")
+    logger.info("查询模型供应商列表成功")
     return SuccessResponse(data=result_dict, msg="查询模型供应商列表成功")
 
 @ModelProviderRouter.get(
@@ -69,7 +68,7 @@ async def get_model_provider_detail(
     - 模型供应商详情JSON响应
     """
     result_dict = await ModelProviderService.get_detail_by_id_setvice(auth=auth, id=id)
-    log.info(f"获取模型供应商详情成功 {id}")
+    logger.info(f"获取模型供应商详情成功 {id}")
     return SuccessResponse(data=result_dict, msg="获取模型供应商详情成功")
 
 @ModelProviderRouter.post(
@@ -93,7 +92,7 @@ async def create_model_provider(
     - JSONResponse: 新增模型供应商JSON响应
     """
     result_dict = await ModelProviderService.create_model_provider_service(auth=auth, data=data)
-    log.info(f"新增模型供应商成功: {result_dict}")
+    logger.info(f"新增模型供应商成功: {result_dict}")
     return SuccessResponse(data=result_dict, msg="新增模型供应商成功")
 
 @ModelProviderRouter.put(
@@ -119,7 +118,7 @@ async def update_model_provider(
     - JSONResponse: 修改模型供应商JSON响应
     """
     result_dict = await ModelProviderService.update_model_provider_service(id=id, data=data, auth=auth)
-    log.info(f"模型供应商修改成功 {result_dict}")
+    logger.info(f"模型供应商修改成功 {result_dict}")
     return SuccessResponse(data=result_dict, msg="模型供应商修改成功")
 
 @ModelProviderRouter.delete(
@@ -143,7 +142,7 @@ async def delete_model_provider(
     - JSONResponse: 删除模型供应商json响应
     """
     await ModelProviderService.delete_model_provider_service(id=id, auth=auth)
-    log.info(f"删除模型供应商成功 {id}")
+    logger.info(f"删除模型供应商成功 {id}")
     return SuccessResponse(msg="删除模型供应商成功")
 
 @ModelProviderRouter.get(
@@ -177,7 +176,7 @@ async def get_models_manager_list(
         search=search,
         order_by=page.order_by
     )
-    log.info("模型供应商对应的模型管理列表查询成功")
+    logger.info("模型供应商对应的模型管理列表查询成功")
     return SuccessResponse(data=result_dict, msg="模型供应商对应的模型管理列表查询成功")
 
 @ModelProviderRouter.get(
@@ -202,7 +201,7 @@ async def get_models_manager_detail(
     """
 
     result_dict = await ModelProviderService.get_models_manager_detail_by_id_service(auth=auth, id=id)
-    log.info(f"模型供应商对应的模型管理详情查询成功: {id}")
+    logger.info(f"模型供应商对应的模型管理详情查询成功: {id}")
     return SuccessResponse(data=result_dict, msg="模型供应商对应的模型管理详情查询成功")
 
 @ModelProviderRouter.post(
@@ -226,7 +225,7 @@ async def create_manager_models(
     - JSONResponse: 新增模型信息结果JSON响应
     """
     result_dict = await ModelProviderService.create_models_manager_service(auth=auth, data=data)
-    log.info(f"新增模型供应商对应的模型信息成功：{result_dict}")
+    logger.info(f"新增模型供应商对应的模型信息成功：{result_dict}")
     return SuccessResponse(data=result_dict, msg="新增模型供应商对应的模型信息成功：")
 
 @ModelProviderRouter.put(
@@ -252,7 +251,7 @@ async def update_manager_models(
     - JSONResponse: 更新模型信息结果JSON响应
     """
     result_dict = await ModelProviderService.update_models_manager_service(id=id, data=data, auth=auth)
-    log.info(f"更新模型供应商对应的模型信息成功：{result_dict}")
+    logger.info(f"更新模型供应商对应的模型信息成功：{result_dict}")
     return SuccessResponse(data=result_dict, msg="更新模型供应商对应的模型信息成功：")
 
 @ModelProviderRouter.delete(
@@ -276,7 +275,7 @@ async def delete_manager_models(
     - JSONResponse: 删除模型信息JSON响应
     """
     await ModelProviderService.delete_models_manager_service(id=id, auth=auth)
-    log.info(f"删除模型供应商对应的模型信息成功")
+    logger.info(f"删除模型供应商对应的模型信息成功")
     return SuccessResponse(msg="删除模型供应商对应的模型信息成功")
 
 @ModelProviderRouter.get(
@@ -297,6 +296,6 @@ async def get_v2_models(
     """
 
     result = await ModelProviderService.get_models_group_by_provider_service(model_type=model_type, auth=auth)
-    log.info(f"获取 v2 格式的模型列表成功：{result}")
+    logger.info(f"获取 v2 格式的模型列表成功：{result}")
     return SuccessResponse(data=result, msg="获取 v2 格式的模型列表成功")
     

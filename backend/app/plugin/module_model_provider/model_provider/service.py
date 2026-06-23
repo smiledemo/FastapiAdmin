@@ -2,7 +2,7 @@
 from collections import defaultdict
 from re import A
 
-from app.api.v1.module_system.auth.schema import AuthSchema
+from app.core.base_schema import AuthSchema
 from app.core.exceptions import CustomException
 from app.plugin.module_model_provider import model_provider
 from app.plugin.module_model_provider.model_provider.crud import ModelProviderCRUD, ModelsManagerCRUD

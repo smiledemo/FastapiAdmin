@@ -6,10 +6,10 @@ from git import Tree
 from pydantic import Json
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, Nullable, String
-from app.core.base_model import DeptMixin, ModelMixin, TenantMixin, UserMixin
+from app.core.base_model import ModelMixin, TenantMixin, UserMixin
 
 
-class ModelProviderModel(ModelMixin, TenantMixin, UserMixin, DeptMixin):
+class ModelProviderModel(ModelMixin, TenantMixin, UserMixin):
     """
     模型提供商管理实体类
     """
@@ -75,7 +75,7 @@ class ModelProviderModel(ModelMixin, TenantMixin, UserMixin, DeptMixin):
         Boolean, nullable=False, default=False, comment="是否内置"
     )
 
-class ModelsManagerModel(ModelMixin, TenantMixin, UserMixin, DeptMixin):
+class ModelsManagerModel(ModelMixin, TenantMixin, UserMixin):
     """
     模型供应商对应的模型配置
     """

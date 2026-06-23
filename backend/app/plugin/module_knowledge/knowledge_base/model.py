@@ -4,10 +4,10 @@ from datetime import datetime
 from sqlalchemy import String, Integer, Text, DateTime, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.base_model import ModelMixin, UserMixin
+from app.core.base_model import ModelMixin, UserMixin, TenantMixin
 
 
-class KnowledgeBasesModel(ModelMixin, UserMixin):
+class KnowledgeBasesModel(ModelMixin, UserMixin, TenantMixin):
     """
     knowledge_bases表
     """

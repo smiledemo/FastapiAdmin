@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from fastapi import Query
 from app.common.enums import QueueEnum, TicketTypeEnum
 from app.core.base_params import BaseQueryParam, TenantByQueryParam, UserByQueryParam
 from app.core.base_schema import BaseSchema, CommonSchema, TenantBySchema, UserBySchema
