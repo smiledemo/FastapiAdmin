@@ -125,7 +125,7 @@
                 rel="noopener noreferrer"
                 class="login-page-footer__link"
               >
-                {{ configStore.configData?.copyright?.config_value || "" }}
+                <!-- {{ configStore.configData?.copyright?.config_value || "" }} -->
               </a>
             </div>
             <span class="login-page-footer__sep login-footer-sep-center">|</span>
@@ -165,7 +165,7 @@
                 v-if="configStore.configData?.keep_record?.config_value"
                 class="login-page-footer__record"
               >
-                {{ configStore.configData.keep_record.config_value }}
+                <!-- {{ configStore.configData.keep_record.config_value }} -->
               </span>
             </div>
           </div>
@@ -550,7 +550,7 @@ function resolveRedirectTarget(query: LocationQuery): RouteLocationRaw {
 let notificationInstance: ReturnType<typeof ElNotification> | null = null;
 
 const showVoteNotification = () => {
-  notificationInstance = ElNotification({
+  /* notificationInstance = ElNotification({
     title: "⭐ FastapiAdmin 完全开源 · 期待您的 Star 支持 🙏",
     message: `项目持续迭代中，若对您有所帮助，欢迎点亮 Star 支持！
     <br/><a href="https://github.com/fastapiadmin/FastapiAdmin" target="_blank" style="color: var(--el-color-primary); text-decoration: none; font-weight: 500;">Github仓库 →</a>
@@ -562,7 +562,7 @@ const showVoteNotification = () => {
         : "bottom-right",
     duration: 0,
     dangerouslyUseHTMLString: true,
-  });
+  }); */
 };
 
 let voteTimer: ReturnType<typeof setTimeout> | null = null;
