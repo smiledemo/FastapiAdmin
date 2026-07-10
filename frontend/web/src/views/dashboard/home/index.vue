@@ -153,7 +153,7 @@
         />
       </ElCol>
       <ElCol :xs="24" :sm="6" :md="5" class="mb-5">
-        <FaCardBanner
+<!--         <FaCardBanner
           :image="bannerIcon4"
           title="版本更新提醒"
           description="FastapiAdmin v3.0.0 已发布，包含优化和新功能。"
@@ -166,7 +166,7 @@
           :cancelButton="{ show: true, text: '稍后提醒', color: '#eee', textColor: '#333' }"
           @click="handleBannerDemoConfirm"
           @cancel="handleBannerDemoCancel"
-        />
+        /> -->
       </ElCol>
       <ElCol :xs="24" :sm="12" :md="14" class="mb-5">
         <AboutProject />
