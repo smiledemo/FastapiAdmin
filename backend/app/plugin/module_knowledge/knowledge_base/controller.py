@@ -5,10 +5,10 @@ from fastapi.responses import StreamingResponse, JSONResponse
 
 from app.common.response import SuccessResponse, StreamResponse
 from app.core.dependencies import AuthPermission
-from app.api.v1.module_system.auth.schema import AuthSchema
+from app.core.base_schema import AuthSchema
 from app.core.base_params import PaginationQueryParam
 from app.utils.common_util import bytes2file_response
-from app.core.logger import log
+from app.core.logger import logger
 from app.core.base_schema import BatchSetAvailable
 
 from .service import KnowledgeBasesService
@@ -38,7 +38,7 @@ async def get_knowledge_bases_detail_controller(
     - JSONResponse - 包含knowledge_bases详情的JSON响应
     """
     result_dict = await KnowledgeBasesService.detail_knowledge_bases_service(auth=auth, id=id)
-    log.info(f"获取knowledge_bases详情成功 {id}")
+    logger.info(f"获取knowledge_bases详情成功 {id}")
     return SuccessResponse(data=result_dict, msg="获取knowledge_bases详情成功")
 
 @KnowledgeBasesRouter.get(
@@ -69,7 +69,7 @@ async def get_knowledge_bases_list_controller(
         search=search,
         order_by=page.order_by
     )
-    log.info("查询knowledge_bases列表成功")
+    logger.info("查询knowledge_bases列表成功")
     return SuccessResponse(data=result_dict, msg="查询knowledge_bases列表成功")
 
 @KnowledgeBasesRouter.post(
@@ -92,7 +92,7 @@ async def create_knowledge_bases_controller(
     - JSONResponse - 包含创建knowledge_bases结果的JSON响应
     """
     result_dict = await KnowledgeBasesService.create_knowledge_bases_service(auth=auth, data=data)
-    log.info("创建knowledge_bases成功")
+    logger.info("创建knowledge_bases成功")
     return SuccessResponse(data=result_dict, msg="创建knowledge_bases成功")
 
 @KnowledgeBasesRouter.put(
@@ -117,7 +117,7 @@ async def update_knowledge_bases_controller(
     - JSONResponse - 包含修改knowledge_bases结果的JSON响应
     """
     result_dict = await KnowledgeBasesService.update_knowledge_bases_service(auth=auth, id=id, data=data)
-    log.info("修改knowledge_bases成功")
+    logger.info("修改knowledge_bases成功")
     return SuccessResponse(data=result_dict, msg="修改knowledge_bases成功")
 
 @KnowledgeBasesRouter.delete(
@@ -140,7 +140,7 @@ async def delete_knowledge_bases_controller(
     - JSONResponse - 包含删除knowledge_bases结果的JSON响应
     """
     await KnowledgeBasesService.delete_knowledge_bases_service(auth=auth, ids=ids)
-    log.info(f"删除knowledge_bases成功: {ids}")
+    logger.info(f"删除knowledge_bases成功: {ids}")
     return SuccessResponse(msg="删除knowledge_bases成功")
 
 @KnowledgeBasesRouter.patch(
@@ -163,7 +163,7 @@ async def batch_set_available_knowledge_bases_controller(
     - JSONResponse - 包含批量修改knowledge_bases状态结果的JSON响应
     """
     await KnowledgeBasesService.set_available_knowledge_bases_service(auth=auth, data=data)
-    log.info(f"批量修改knowledge_bases状态成功: {data.ids}")
+    logger.info(f"批量修改knowledge_bases状态成功: {data.ids}")
     return SuccessResponse(msg="批量修改knowledge_bases状态成功")
 
 @KnowledgeBasesRouter.post(
@@ -187,7 +187,7 @@ async def export_knowledge_bases_list_controller(
     """
     result_dict_list = await KnowledgeBasesService.list_knowledge_bases_service(search=search, auth=auth)
     export_result = await KnowledgeBasesService.batch_export_knowledge_bases_service(obj_list=result_dict_list)
-    log.info('导出knowledge_bases成功')
+    logger.info('导出knowledge_bases成功')
     return StreamResponse(
         data=bytes2file_response(export_result),
         media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -214,7 +214,7 @@ async def import_knowledge_bases_list_controller(
     - JSONResponse - 包含导入knowledge_bases结果的JSON响应
     """
     batch_import_result = await KnowledgeBasesService.batch_import_knowledge_bases_service(file=file, auth=auth, update_support=True)
-    log.info("导入knowledge_bases成功")
+    logger.info("导入knowledge_bases成功")
     return SuccessResponse(data=batch_import_result, msg="导入knowledge_bases成功")
 
 @KnowledgeBasesRouter.post(
@@ -231,7 +231,7 @@ async def export_knowledge_bases_template_controller() -> StreamingResponse:
     - StreamingResponse - 包含knowledge_bases导入模板的流式响应
     """
     import_template_result = await KnowledgeBasesService.import_template_download_knowledge_bases_service()
-    log.info('获取knowledge_bases导入模板成功')
+    logger.info('获取knowledge_bases导入模板成功')
     return StreamResponse(
         data=bytes2file_response(import_template_result),
         media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

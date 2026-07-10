@@ -56,7 +56,7 @@ class ModelsManagerCreateSchema(BaseModel):
     """模型供应商对应的模型创建实体"""
 
     model_id: str = Field(..., max_length=100, description="模型管理稳定表示")
-    model_provider_id: int = Field(..., description="模型供应商id")
+    model_provider_id: str = Field(..., description="模型供应商id")
     display_name: str | None = Field(default=None, max_length=100, description="模型展示名称")
     model_type: str = Field(..., max_length=50, description="模型类型")
     protocol_override: str | None = Field(default=None, max_length=100, description="协议覆盖")

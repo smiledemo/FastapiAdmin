@@ -87,8 +87,8 @@ class ModelsManagerModel(ModelMixin, TenantMixin, UserMixin):
         String(100), nullable=False, unique=True, index=True, comment="模型配置稳定表示"
     )
 
-    model_provider_id: Mapped[int] = mapped_column(
-        Integer, nullable=False, comment="模型供应商id"
+    model_provider_id: Mapped[str] = mapped_column(
+        String(200), nullable=False, comment="模型供应商id"
     )
 
     display_name: Mapped[str | None] = mapped_column(

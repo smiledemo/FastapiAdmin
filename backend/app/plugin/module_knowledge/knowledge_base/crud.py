@@ -3,7 +3,7 @@
 from typing import Sequence
 
 from app.core.base_crud import CRUDBase
-from app.api.v1.module_system.auth.schema import AuthSchema
+from app.core.base_schema import AuthSchema
 from .model import KnowledgeBasesModel
 from .schema import KnowledgeBasesCreateSchema, KnowledgeBasesUpdateSchema, KnowledgeBasesOutSchema
 

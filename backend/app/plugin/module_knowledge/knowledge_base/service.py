@@ -1,13 +1,20 @@
 # -*- coding: utf-8 -*-
 
 import io
+import secrets
+import string
 import pandas as pd
 from fastapi import UploadFile
 
-from app.api.v1.module_system.auth.schema import AuthSchema
+from app.core.base_schema import AuthSchema
 from app.core.base_schema import BatchSetAvailable
 from app.core.exceptions import CustomException
-from app.core.logger import log
+from app.core.logger import logger
+from app.plugin.module_knowledge.chunking.ragflow_like.presets import ensure_chunk_defaults_in_additidional_params
+from app.plugin.module_knowledge.constants.knowledge_constants import KB_TYPES
+from app.plugin.module_knowledge.implementations.milvus import MilvusKB
+from app.plugin.module_knowledge.utils.share_config import EMPTY_SHARE_CONFIG, normalize_share_config
+from app.plugin.module_model_provider.model_provider.crud import ModelsManagerCRUD
 from app.utils.excel_util import ExcelUtil
 
 from .crud import KnowledgeBasesCRUD
@@ -96,7 +103,71 @@ class KnowledgeBasesService:
         返回:
         - dict - 创建结果
         """
-        obj = await KnowledgeBasesCRUD(auth).create_knowledge_bases_crud(data=data)
+        # 校验知识库名称是否存在
+        obj_exist = await KnowledgeBasesCRUD(auth).get(name=data.name)
+        if obj_exist:
+            raise CustomException(msg="知识库名称已存在")
+
+        # 校验知识库类型
+        if data.kb_type not in KB_TYPES:
+            raise CustomException(msg="不支持的知识库类型")
+        
+        # 补充参数里，默认不生成问题
+        data.additional_params["auto_generate_questions"] = False
+
+        # 标准化补充参数
+        data.additional_params = ensure_chunk_defaults_in_additidional_params(data.additional_params)
+        data.additional_params["stats"] = {"file_count": 0, "chunk_count": 0, "token_count": 0}
+
+        # 获取向量化模型
+        if not data.embedding_model_spec:
+            raise CustomException(msg="向量化模型不能为空")
+            
+        # 查询模型供应商中对应的向量化模型配置
+        model_provider_id, model_id = data.embedding_model_spec.split(':', maxsplit=1)
+        info = await ModelsManagerCRUD(auth).get(model_provider_id=model_provider_id, model_id=model_id)
+        if not info or info.model_type != "embedding":
+            raise CustomException(msg=f"不支持的 embedding 模型: {data.embedding_model_spec}")
+        
+        # 标准化处理共享配置
+        data.share_config = normalize_share_config(
+            data.share_config,
+            defalut_config=EMPTY_SHARE_CONFIG,
+            default_access_level="global",
+            invalid_default_access_level_message="无效的知识库共享权限等级",
+            user_uid=auth.user.username,
+            department_id=auth.user.dept_id
+        )
+
+        # 获取已存在的知识库kb_id集合
+        kb_list = await KnowledgeBasesCRUD(auth).get_list()
+        exist_kb_ids = [kb.kb_id for kb in kb_list or []]
+
+        # 生成唯一kb_id，存在一个问题，并发高的情况下，极小概率会生成重复kb_id，后续优化
+        alphabet = string.ascii_lowercase + string.digits
+        while True:
+            kb_id = "kb_" + "".join(secrets.choice(alphabet) for _ in range(10))
+            if kb_id not in exist_kb_ids:
+                break
+        data.kb_id = kb_id
+
+        # 初始化检索配置
+        data.query_params = MilvusKB().get_default_query_params(kb_id=kb_id)
+        # TODO 查询重排模型，放入检索配置中
+        if data.query_params and data.query_params["use_reranker"]:
+            if not data.query_params["reranker_model"]:
+                raise CustomException(msg="启用重排时，重排模型不允许为空")
+            data.query_params["reranker_model"] = data.query_params["reranker_model"] 
+
+        exist = await KnowledgeBasesCRUD(auth).get(kb_id=kb_id)
+        
+        if not exist:
+            obj = await KnowledgeBasesCRUD(auth).create_knowledge_bases_crud(data=data)
+        else:
+            obj = await KnowledgeBasesCRUD(auth).update_knowledge_bases_crud(id=exist.id, data=data)
+        
+
+        # TODO 需要重新加载所有智能体，因为工具刷新了,后续到了智能体的代码，再回来处理
         return KnowledgeBasesOutSchema.model_validate(obj).model_dump()
     
     @classmethod
@@ -295,7 +366,7 @@ class KnowledgeBasesService:
             return result
             
         except Exception as e:
-            log.error(f"批量导入失败: {str(e)}")
+            logger.error(f"批量导入失败: {str(e)}")
             raise CustomException(msg=f"导入失败: {str(e)}")
     
     @classmethod
