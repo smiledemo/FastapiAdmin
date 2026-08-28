@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Query
 from fastapi.responses import JSONResponse
 
+from app.core.exceptions import CustomException
 from app.core.logger import logger
 from app.core.router_class import OperationLogRoute
 from app.common.response import ResponseSchema, SuccessResponse
@@ -13,7 +14,7 @@ from app.plugin.module_model_provider.model_provider.schema import ModelProVider
 
 from .service import ModelProviderService
 
-ModelProviderRouter = APIRouter(route_class=OperationLogRoute, prefix="/model-provider", tags=["模型供应商管理"])
+ModelProviderRouter = APIRouter(route_class=OperationLogRoute, prefix="/model_provider", tags=["模型供应商管理"])
 
 @ModelProviderRouter.get(
     "/list",
@@ -299,3 +300,23 @@ async def get_v2_models(
     logger.info(f"获取 v2 格式的模型列表成功：{result}")
     return SuccessResponse(data=result, msg="获取 v2 格式的模型列表成功")
     
+@ModelProviderRouter.get(
+    "/models/status",
+    summary="检查模型状态",
+    description="检查模型状态",
+    response_model=ResponseSchema[str]
+)
+async def get_models_status(
+    auth: Annotated[AuthSchema, Depends(AuthPermission(["model_managet:get:models_status"]))],
+    spec: Annotated[str, Query(description="模型表示id")] = None
+) -> JSONResponse:
+    """
+    根据 full spec 检查模型状态
+
+    参数:
+    - spec(str): provider_id:model_id(模型供应商标识:模型标识)
+    """
+    if not spec:
+        raise CustomException("模型spec不能为空")
+    result = await ModelProviderService.test_model_status_by_spec(spec)
+    return SuccessResponse(data=result,msg="模型状态检测完成")

@@ -19,3 +19,18 @@ uv run main.py run --env=dev
 nvm use 20.19.0
 frontend/web
 npm run dev
+
+- docker
+查看捕获容器内进程输出到 stdout/stderr 的内容
+docker logs --tail 100 api-dev
+
+进入容器内部
+docker exec -it api-dev /bin/bash
+
+yuxi中docker改动，删除build
+  worker:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    image: yuxi-api:${YUXI_VERSION:-0.7.1.dev1}
+    container_name: worker-dev

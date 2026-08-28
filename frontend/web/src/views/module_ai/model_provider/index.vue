@@ -1,11 +1,12 @@
 <template>
   <div class="fa-full-height">
-    <FaSearchBarWithAudit
+    <FaSearchBar
       v-show="showSearchBar"
       ref="searchBarRef"
       v-model="searchForm"
       :items="businessSearchItems"
       :rules="searchBarRules"
+      :label-width="128"
       :is-expand="false"
       :show-expand="true"
       :show-reset="true"
@@ -26,10 +27,10 @@
         <template #left>
           <FaTableHeaderLeft
             :remove-ids="selectedIds"
-            :perm-create="['module_model_provider:model_provider:create']"
+            :perm-create="['module_model_provider:post:create']"
             :perm-import="['module_model_provider:model_provider:import']"
             :perm-export="['module_model_provider:model_provider:export']"
-            :perm-delete="['module_model_provider:model_provider:delete']"
+            :perm-delete="['module_model_provider:delete:delete']"
             :perm-patch="['module_model_provider:model_provider:patch']"
             :delete-loading="batchDeleting"
             :create-loading="createLoading"
@@ -70,7 +71,9 @@
           :column="4"
           :data="detailFormData"
           :items="detailItems"
+          label-width="160px"
           max-height="70vh"
+          class="model-provider-detail"
         />
       </template>
       <template v-else>
@@ -83,7 +86,7 @@
           :items="dialogFormItems"
           :rules="rules"
           label-suffix=":"
-          :label-width="100"
+          :label-width="160"
           label-position="right"
           :span="24"
           :gutter="16"
@@ -91,7 +94,6 @@
           :show-submit="false"
           class="crud-dialog-art-form"
         />
-        </ElScrollbar>
       </template>
 
       <template #footer>
@@ -119,6 +121,13 @@
       :page-data="data"
       :selection-data="selectedRows"
     />
+
+    <ModelDrawer
+      v-if="modelDrawerVisible"
+      v-model="modelDrawerVisible"
+      :provider-id="currentProviderId"
+      :provider-label="currentProviderLabel"
+    />
   </div>
 </template>
 
@@ -133,6 +142,7 @@ import { useTableSelection } from "@/hooks/core/useTableSelection";
 import { cleanEmptyArrayParams, stripPaginationParams } from "@/utils/query";
 import type { IContentConfig, IObject } from "@/components/modal/types";
 import type { AuditSearchFormParams } from "@/components/forms/fa-search-bar/auditSearchFormItems";
+import type FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
 import type { FormItem } from "@/components/forms/fa-form/index.vue";
 import type { ColumnOption } from "@/types/component";
 import ModelProviderAPI, {
@@ -140,9 +150,10 @@ import ModelProviderAPI, {
   type ModelProviderPageQuery,
   type ModelProviderTable,
 } from "@/api/module_model_provider/model_provider";
-import { ElTag, ElMessage } from "element-plus";
-import { useDictStore } from "@/stores/modules/dict";
+import { ElTag, ElMessage, ElMessageBox } from "element-plus";
+import { useDictStore } from "@stores";
 import { ResultEnum } from "@/enums/api/result.enum";
+import ModelDrawer from "./components/ModelDrawer.vue";
 
 defineOptions({
   name: "ModelProvider",
@@ -214,15 +225,27 @@ const searchForm = ref<ModelProviderSearchFormParams>({
 /** 搜索区域默认展开展示 */
 const showSearchBar = ref(true);
 
-const searchBarRef = ref<InstanceType<typeof FaSearchBarWithAudit> | null>(null);
+const searchBarRef = ref<InstanceType<typeof FaSearchBar> | null>(null);
 const searchBarRules: Record<string, unknown> = {};
 
-const statusOptions = ref([
-  { label: "启用", value: 0 },
-  { label: "停用", value: 1 },
-]);
+const booleanOptions = [
+  { label: "是", value: true },
+  { label: "否", value: false },
+];
 
-/** 业务搜索项（审计四字段由 FaSearchBarWithAudit 自动追加） */
+/**
+ * value 必须与后端实际实现的适配器标识一致。当前后端仅提供 openai 默认适配方式，
+ * 因此不展示尚未实现的 Anthropic、Gemini 等类型，避免保存后无法正常调用。
+ */
+const providerTypeOptions = [{ label: "OpenAI（兼容接口）", value: "openai" }];
+
+const capabilityOptions = [
+  { label: "对话（chat）", value: "chat" },
+  { label: "向量化（embedding）", value: "embedding" },
+  { label: "重排序（rerank）", value: "rerank" },
+];
+
+/** 业务搜索项 */
 const businessSearchItems = computed(() => [
   {
     label: "供应商稳定表示",
@@ -237,130 +260,6 @@ const businessSearchItems = computed(() => [
     key: "display_name",
     type: "input",
     placeholder: "请输入展示名称",
-    clearable: true,
-    span: 6,
-  },
-  {
-    label: "默认协议，如openai_compatible",
-    key: "default_protocal",
-    type: "input",
-    placeholder: "请输入默认协议，如openai_compatible",
-    clearable: true,
-    span: 6,
-  },
-  {
-    label: "聊天/通用模型列表端点",
-    key: "models_endpoint",
-    type: "input",
-    placeholder: "请输入聊天/通用模型列表端点",
-    clearable: true,
-    span: 6,
-  },
-  {
-    label: "Embedding 模型列表端点",
-    key: "embedding_models_endpoint",
-    type: "input",
-    placeholder: "请输入Embedding 模型列表端点",
-    clearable: true,
-    span: 6,
-  },
-  {
-    label: "Rerank 模型请求基础 URL",
-    key: "rerank_base_url",
-    type: "input",
-    placeholder: "请输入Rerank 模型请求基础 URL",
-    clearable: true,
-    span: 6,
-  },
-  {
-    label: "Rerank 模型列表端点",
-    key: "rerank_models_endpoint",
-    type: "input",
-    placeholder: "请输入Rerank 模型列表端点",
-    clearable: true,
-    span: 6,
-  },
-  {
-    label: "API Key 环境变量名",
-    key: "api_key_env",
-    type: "input",
-    placeholder: "请输入API Key 环境变量名",
-    clearable: true,
-    span: 6,
-  },
-  {
-    label: "支持能力： chat/embedding/rerank",
-    key: "capabilities",
-    type: "input",
-    placeholder: "请输入支持能力： chat/embedding/rerank",
-    clearable: true,
-    span: 6,
-  },
-  {
-    label: "已启用模型配置对象",
-    key: "enabled_models",
-    type: "input",
-    placeholder: "请输入已启用模型配置对象",
-    clearable: true,
-    span: 6,
-  },
-  {
-    label: "额外请求头",
-    key: "headers_json",
-    type: "input",
-    placeholder: "请输入额外请求头",
-    clearable: true,
-    span: 6,
-  },
-  {
-    label: "扩展配置",
-    key: "extra_json",
-    type: "input",
-    placeholder: "请输入扩展配置",
-    clearable: true,
-    span: 6,
-  },
-  {
-    label: "供应商是否启用",
-    key: "is_enabled",
-    type: "input",
-    placeholder: "请输入供应商是否启用",
-    clearable: true,
-    span: 6,
-  },
-  {
-    label: "是否内置",
-    key: "is_builtin",
-    type: "input",
-    placeholder: "请输入是否内置",
-    clearable: true,
-    span: 6,
-  },
-  {
-    label: "是否已删除(0:未删除 1:已删除)",
-    key: "is_deleted",
-    type: "input",
-    placeholder: "请输入是否已删除(0:未删除 1:已删除)",
-    clearable: true,
-    span: 6,
-  },
-  {
-    label: "删除时间",
-    key: "deleted_time",
-    type: "date-picker",
-    props: {
-      type: "date",
-      valueFormat: "YYYY-MM-DD",
-      clearable: true,
-      placeholder: "请选择删除时间",
-    },
-    span: 6,
-  },
-  {
-    label: "删除人ID",
-    key: "deleted_id",
-    type: "input",
-    placeholder: "请输入删除人ID",
     clearable: true,
     span: 6,
   },
@@ -408,19 +307,10 @@ const {
       { prop: "provider_id", label: "供应商稳定表示", minWidth: 120, showOverflowTooltip: true },
       { prop: "display_name", label: "展示名称", minWidth: 120, showOverflowTooltip: true },
       { prop: "provider_type", label: "供应商适配类型，默认openai", minWidth: 120, showOverflowTooltip: true },
-      { prop: "default_protocal", label: "默认协议，如openai_compatible", minWidth: 120, showOverflowTooltip: true },
       { prop: "base_url", label: "模型请求基础 URL", minWidth: 120, showOverflowTooltip: true },
-      { prop: "models_endpoint", label: "聊天/通用模型列表端点", minWidth: 120, showOverflowTooltip: true },
       { prop: "embedding_base_url", label: "Embedding 模型请求基础 URL", minWidth: 120, showOverflowTooltip: true },
-      { prop: "embedding_models_endpoint", label: "Embedding 模型列表端点", minWidth: 120, showOverflowTooltip: true },
       { prop: "rerank_base_url", label: "Rerank 模型请求基础 URL", minWidth: 120, showOverflowTooltip: true },
-      { prop: "rerank_models_endpoint", label: "Rerank 模型列表端点", minWidth: 120, showOverflowTooltip: true },
-      { prop: "api_key_env", label: "API Key 环境变量名", minWidth: 120, showOverflowTooltip: true },
-      { prop: "api_key", label: "直接配置的 API Key", minWidth: 120, showOverflowTooltip: true },
       { prop: "capabilities", label: "支持能力： chat/embedding/rerank", minWidth: 120, showOverflowTooltip: true },
-      { prop: "enabled_models", label: "已启用模型配置对象", minWidth: 120, showOverflowTooltip: true },
-      { prop: "headers_json", label: "额外请求头", minWidth: 120, showOverflowTooltip: true },
-      { prop: "extra_json", label: "扩展配置", minWidth: 120, showOverflowTooltip: true },
       {
         prop: "is_enabled",
         label: "供应商是否启用",
@@ -439,31 +329,6 @@ const {
             row.is_builtin ? "是" : "否"
           ),
       },
-      {
-        prop: "is_deleted",
-        label: "是否已删除(0:未删除 1:已删除)",
-        width: 80,
-        formatter: (row: ModelProviderTable) =>
-          h(ElTag, { type: row.is_deleted ? "success" : "danger" }, () =>
-            row.is_deleted ? "是" : "否"
-          ),
-      },
-      { prop: "created_time", label: "创建时间", width: 168, showOverflowTooltip: true },
-      { prop: "updated_time", label: "更新时间", width: 168, showOverflowTooltip: true },
-      { prop: "deleted_time", label: "删除时间", minWidth: 120, showOverflowTooltip: true },
-      {
-        prop: "created_by",
-        label: "创建人ID",
-        minWidth: 100,
-        formatter: (row: ModelProviderTable) => row.created_by?.name ?? "—",
-      },
-      {
-        prop: "updated_by",
-        label: "更新人ID",
-        minWidth: 100,
-        formatter: (row: ModelProviderTable) => row.updated_by?.name ?? "—",
-      },
-      { prop: "deleted_id", label: "删除人ID", minWidth: 120, showOverflowTooltip: true },
       {
         prop: "operation",
         label: "操作",
@@ -519,6 +384,9 @@ const exportContentConfig = computed(() => ({
 }));
 
 const { dialogVisible } = useCrudDialog();
+const modelDrawerVisible = ref(false);
+const currentProviderId = ref("");
+const currentProviderLabel = ref("");
 
 const detailFormData = ref<ModelProviderTable>({});
 
@@ -563,12 +431,12 @@ const formData = ref<ModelProviderForm>({
   rerank_models_endpoint: undefined,
   api_key_env: undefined,
   api_key: undefined,
-  capabilities: undefined,
+  capabilities: [],
   enabled_models: undefined,
   headers_json: undefined,
   extra_json: undefined,
-  is_enabled: false,
-  is_builtin: false,
+  is_enabled: true,
+  is_builtin: true,
 });
 
 const rules = reactive({
@@ -585,7 +453,7 @@ const rules = reactive({
   api_key_env: [{ required: false, message: "请填写API Key 环境变量名", trigger: "blur" }],
   api_key: [{ required: false, message: "请填写直接配置的 API Key", trigger: "blur" }],
   capabilities: [{ required: true, message: "请填写支持能力： chat/embedding/rerank", trigger: "blur" }],
-  enabled_models: [{ required: true, message: "请填写已启用模型配置对象", trigger: "blur" }],
+  enabled_models: [{ required: false, message: "请填写已启用模型配置对象", trigger: "blur" }],
   headers_json: [{ required: false, message: "请填写额外请求头", trigger: "blur" }],
   extra_json: [{ required: false, message: "请填写扩展配置", trigger: "blur" }],
   is_enabled: [{ required: true, message: "请填写供应商是否启用", trigger: "blur" }],
@@ -595,8 +463,17 @@ const rules = reactive({
 const dialogFormItems = computed<FormItem[]>(() => [
   { key: "provider_id", label: "供应商稳定表示", type: "input", placeholder: "请输入供应商稳定表示" },
   { key: "display_name", label: "展示名称", type: "input", placeholder: "请输入展示名称" },
-  { key: "provider_type", label: "供应商适配类型，默认openai", type: "select", placeholder: "请选择供应商适配类型，默认openai" },
-  { key: "default_protocal", label: "默认协议，如openai_compatible", type: "input", placeholder: "请输入默认协议，如openai_compatible" },
+  {
+    key: "provider_type",
+    label: "供应商适配类型",
+    type: "select",
+    props: {
+      options: providerTypeOptions,
+      placeholder: "请选择供应商适配类型",
+      clearable: true,
+    },
+  },
+  { key: "default_protocal", label: "默认协议", type: "input", placeholder: "请输入默认协议，如openai_compatible" },
   { key: "base_url", label: "模型请求基础 URL", type: "textarea", placeholder: "请输入模型请求基础 URL" },
   { key: "models_endpoint", label: "聊天/通用模型列表端点", type: "input", placeholder: "请输入聊天/通用模型列表端点" },
   { key: "embedding_base_url", label: "Embedding 模型请求基础 URL", type: "textarea", placeholder: "请输入Embedding 模型请求基础 URL" },
@@ -604,13 +481,33 @@ const dialogFormItems = computed<FormItem[]>(() => [
   { key: "rerank_base_url", label: "Rerank 模型请求基础 URL", type: "input", placeholder: "请输入Rerank 模型请求基础 URL" },
   { key: "rerank_models_endpoint", label: "Rerank 模型列表端点", type: "input", placeholder: "请输入Rerank 模型列表端点" },
   { key: "api_key_env", label: "API Key 环境变量名", type: "input", placeholder: "请输入API Key 环境变量名" },
-  { key: "api_key", label: "直接配置的 API Key", type: "textarea", placeholder: "请输入直接配置的 API Key" },
-  { key: "capabilities", label: "支持能力： chat/embedding/rerank", type: "input", placeholder: "请输入支持能力： chat/embedding/rerank" },
+  { key: "api_key", label: "API Key", type: "textarea", placeholder: "请输入直接配置的 API Key" },
+  {
+    key: "capabilities",
+    label: "支持能力",
+    type: "select",
+    props: {
+      options: capabilityOptions,
+      multiple: true,
+      placeholder: "请选择支持能力",
+      clearable: true,
+    },
+  },
   { key: "enabled_models", label: "已启用模型配置对象", type: "input", placeholder: "请输入已启用模型配置对象" },
   { key: "headers_json", label: "额外请求头", type: "input", placeholder: "请输入额外请求头" },
   { key: "extra_json", label: "扩展配置", type: "input", placeholder: "请输入扩展配置" },
-  { key: "is_enabled", label: "供应商是否启用", type: "input", placeholder: "请输入供应商是否启用" },
-  { key: "is_builtin", label: "是否内置", type: "input", placeholder: "请输入是否内置" },
+  {
+    key: "is_enabled",
+    label: "供应商是否启用",
+    type: "select",
+    props: { options: booleanOptions, placeholder: "请选择是否启用" },
+  },
+  {
+    key: "is_builtin",
+    label: "是否内置",
+    type: "select",
+    props: { options: booleanOptions, placeholder: "请选择是否内置" },
+  },
 ]);
 
 const dataFormRef = ref<{
@@ -636,12 +533,12 @@ const initialFormData: ModelProviderForm = {
   rerank_models_endpoint: undefined,
   api_key_env: undefined,
   api_key: undefined,
-  capabilities: undefined,
+  capabilities: [],
   enabled_models: undefined,
   headers_json: undefined,
   extra_json: undefined,
-  is_enabled: false,
-  is_builtin: false,
+  is_enabled: true,
+  is_builtin: true,
 };
 
 const handleSearch = async (params: ModelProviderSearchFormParams) => {
@@ -716,10 +613,19 @@ const onResetSearch = async () => {
 function buildRowActions(row: ModelProviderTable): TableOperationAction[] {
   const all: TableOperationAction[] = [
     {
+      key: "models",
+      label: "模型",
+      artType: "view",
+      icon: "ri:apps-2-line",
+      iconColor: "var(--el-color-warning)",
+      perm: "models_manager:get:list",
+      run: () => handleModelDrawer(row),
+    },
+    {
       key: "detail",
       label: "详情",
       artType: "view",
-      perm: "module_model_provider:model_provider:detail",
+      perm: "module_model_provider:get:detail",
       run: () => void openDetailDialog(row),
     },
     {
@@ -727,7 +633,7 @@ function buildRowActions(row: ModelProviderTable): TableOperationAction[] {
       label: "编辑",
       artType: "edit",
       icon: "ri:edit-2-line",
-      perm: "module_model_provider:model_provider:update",
+      perm: "module_model_provider:put:update",
       run: () => void openEditDialog("edit", row),
     },
     {
@@ -735,7 +641,7 @@ function buildRowActions(row: ModelProviderTable): TableOperationAction[] {
       label: "删除",
       artType: "delete",
       icon: "ri:delete-bin-4-line",
-      perm: "module_model_provider:model_provider:delete",
+      perm: "module_model_provider:delete:delete",
       run: () => deleteRow(row),
     },
   ];
@@ -746,6 +652,12 @@ function formatOperationCell(row: ModelProviderTable) {
   return renderTableOperationCell(buildRowActions(row), {
     wrapperClass: "inline-flex flex-wrap items-center justify-end gap-1",
   });
+}
+
+function handleModelDrawer(row: ModelProviderTable) {
+  currentProviderId.value = row.provider_id || "";
+  currentProviderLabel.value = row.display_name || row.provider_id || "";
+  modelDrawerVisible.value = true;
 }
 
 async function openDetailDialog(row: ModelProviderTable) {
@@ -907,5 +819,22 @@ onMounted(async () => {
   getData();
 });
 </script>
+
+<style scoped>
+/* 标签支持约 10 个中文字符；超长标签换行后随当前表单项撑高，避免误认为下一项的标签。 */
+.crud-dialog-art-form :deep(.el-form-item__label) {
+  height: auto !important;
+  min-height: var(--el-component-custom-height);
+  padding-top: 8px;
+  line-height: 20px !important;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.model-provider-detail :deep(.el-descriptions__label) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+</style>
 
 <style lang="scss" scoped></style>

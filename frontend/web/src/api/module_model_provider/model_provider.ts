@@ -36,12 +36,16 @@ const ModelProviderAPI = {
     });
   },
 
-  deleteModelProvider(body: number[]) {
-    return request<ApiResponse>({
-      url: `${API_PATH}/delete`,
-      method: "delete",
-      data: body,
-    });
+  async deleteModelProvider(body: number[]) {
+    const results = await Promise.all(
+      body.map((id) =>
+        request<ApiResponse>({
+          url: `${API_PATH}/delete/${id}`,
+          method: "delete",
+        })
+      )
+    );
+    return results[results.length - 1];
   },
 
   batchModelProvider(body: BatchType) {
@@ -79,6 +83,49 @@ const ModelProviderAPI = {
       },
     });
   },
+
+  getModelsManagerList(query: ModelsManagerPageQuery) {
+    return request<ApiResponse<PageResult<ModelsManagerTable>>>({
+      url: `${API_PATH}/models-manager-list`,
+      method: "get",
+      params: query,
+    });
+  },
+
+  getModelsManagerDetail(query: number) {
+    return request<ApiResponse<ModelsManagerTable>>({
+      url: `${API_PATH}/models-manager-detail/${query}`,
+      method: "get",
+    });
+  },
+
+  createModelsManager(body: ModelsManagerForm) {
+    return request<ApiResponse>({
+      url: `${API_PATH}/create-manager-models`,
+      method: "post",
+      data: body,
+    });
+  },
+
+  updateModelsManager(id: number, body: ModelsManagerForm) {
+    return request<ApiResponse>({
+      url: `${API_PATH}/update-manager-models/${id}`,
+      method: "put",
+      data: body,
+    });
+  },
+
+  async deleteModelsManager(body: number[]) {
+    const results = await Promise.all(
+      body.map((id) =>
+        request<ApiResponse>({
+          url: `${API_PATH}/delete-manager-models/${id}`,
+          method: "delete",
+        })
+      )
+    );
+    return results[results.length - 1];
+  },
 };
 
 export default ModelProviderAPI;
@@ -101,7 +148,7 @@ export interface ModelProviderPageQuery extends PageQuery {
   rerank_models_endpoint?: string;
   api_key_env?: string;
   api_key?: string;
-  capabilities?: Record<string, unknown>;
+  capabilities?: string[];
   enabled_models?: Record<string, unknown>;
   headers_json?: Record<string, unknown>;
   extra_json?: Record<string, unknown>;
@@ -114,8 +161,6 @@ export interface ModelProviderPageQuery extends PageQuery {
   deleted_id?: number;
   created_time?: string[];
   updated_time?: string[];
-  created_id?: number;
-  updated_id?: number;
 }
 
 /** 列表展示项 */
@@ -132,7 +177,7 @@ export interface ModelProviderTable extends BaseType {
   rerank_models_endpoint?: string;
   api_key_env?: string;
   api_key?: string;
-  capabilities?: Record<string, unknown>;
+  capabilities?: string[];
   enabled_models?: Record<string, unknown>;
   headers_json?: Record<string, unknown>;
   extra_json?: Record<string, unknown>;
@@ -163,7 +208,7 @@ export interface ModelProviderForm extends BaseFormType {
   rerank_models_endpoint?: string;
   api_key_env?: string;
   api_key?: string;
-  capabilities?: Record<string, unknown>;
+  capabilities?: string[];
   enabled_models?: Record<string, unknown>;
   headers_json?: Record<string, unknown>;
   extra_json?: Record<string, unknown>;
@@ -172,4 +217,47 @@ export interface ModelProviderForm extends BaseFormType {
   is_deleted?: boolean;
   deleted_time?: string;
   deleted_id?: number;
+}
+
+/** 模型管理列表查询参数 */
+export interface ModelsManagerPageQuery extends PageQuery {
+  model_id?: string;
+  model_provider_id?: string;
+  display_name?: string;
+  model_type?: string;
+  protocol_override?: string;
+  base_url_override?: string;
+  dimension?: number;
+  batch_size?: number;
+  created_time?: string[];
+  updated_time?: string[];
+}
+
+/** 模型管理列表展示项 */
+export interface ModelsManagerTable extends BaseType {
+  model_id?: string;
+  model_provider_id?: string;
+  display_name?: string;
+  model_type?: string;
+  protocol_override?: string;
+  base_url_override?: string;
+  dimension?: number;
+  batch_size?: number;
+  tenant_id?: number;
+  created_id?: number;
+  updated_id?: number;
+  created_by?: CommonType;
+  updated_by?: CommonType;
+}
+
+/** 模型管理新增/修改表单参数 */
+export interface ModelsManagerForm extends BaseFormType {
+  model_id?: string;
+  model_provider_id?: string;
+  display_name?: string;
+  model_type?: string;
+  protocol_override?: string;
+  base_url_override?: string;
+  dimension?: number;
+  batch_size?: number;
 }

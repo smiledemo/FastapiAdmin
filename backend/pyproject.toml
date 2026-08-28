@@ -41,10 +41,17 @@ dependencies = [
     "ua-parser==1.0.2",                         # 解析 User-Agent 获取 OS/浏览器
     "uvicorn==0.49.0",                          # uvicorn web 框架
     "websockets>=16.0,<17.0",                   # websocket 通信
-    "fastapi-mail==1.5.1",                # 邮件发送（简化 EmailSendService 底层）
+    "fastapi-mail==1.5.1",                      # 邮件发送（简化 EmailSendService 底层）
     "tinycss2==1.5.1",
     "weasyprint==69.0",
     "fastapi-cache2[redis]>=0.1.8",
+    "requests>=2.34.2",                         # HTTP 请求
+    "aiohttp>=3.14.3",
+    "langchain-core>=1.5.4",
+    "langchain>=1.3.2",
+    "langchain-openai>=1.3.4",
+    "langchain-anthropic>=1.5.6",
+    "langchain-google-genai>=4.3.3",
 ]
 
 [dependency-groups]

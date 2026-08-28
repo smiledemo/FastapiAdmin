@@ -5,8 +5,11 @@ from re import A
 from app.core.base_schema import AuthSchema
 from app.core.exceptions import CustomException
 from app.plugin.module_model_provider import model_provider
+from app.plugin.module_model_provider.chat import select_model
+from app.plugin.module_model_provider.embed import select_embedding_model
 from app.plugin.module_model_provider.model_provider.crud import ModelProviderCRUD, ModelsManagerCRUD
 from app.plugin.module_model_provider.model_provider.schema import ModelProViderCreateSchema, ModelProviderOutSchema, ModelProviderQueryParam, ModelProviderUpdateSchema, ModelsManagerCreateSchema, ModelsManagerOutSchema, ModelsManagerUpdateSchema
+from app.plugin.module_model_provider.rerank import get_reranker
 
 
 class ModelProviderService:
@@ -333,3 +336,46 @@ class ModelProviderService:
             })
         
         return model_list
+    
+    @classmethod
+    async def test_model_status_by_spec(
+        cls,
+        spec: str,
+        auth: AuthSchema
+    ) -> dict:
+        """ 根据 full spec 检查模型连接状态 """
+        model_provider_id, model_id = spec.split(":", maxsplit=1)
+        res = ModelsManagerCRUD(auth).get(model_provider_id=model_provider_id, model_id=model_id)
+        if not res:
+            raise  CustomException(msg="模型未找到")
+        try:
+            info = ModelsManagerOutSchema.model_validate(res).model_dump()
+            if info.model_type == "embedding":
+                # 向量化模型
+                model = select_embedding_model(info)
+                success, message = await model.test_connection()
+                return {
+                    "spec": spec,
+                    "status": "available" if success else "unavailable",
+                    "message": "连接正常" if success else message,
+                    "model_type": "embedding"
+                }
+            if info.model_type == "rerank":
+                model = get_reranker(info)
+                success, message = await model.test_connection()
+                return {
+                    "spec": spec,
+                    "status": "available" if success else "unavailable",
+                    "message": "连接正常" if success else message,
+                    "model_type": "rerank",
+                }
+            model = select_model(info)
+            test_messages = [{"role": "user", "content": "Say 1"}]
+            response = await model.call(test_messages, stream=False)
+            if response and response.content:
+                return {"spec": spec, "status": "available", "message": "连接正常", "model_type": "chat"}
+            return {"spec": spec, "status": "unavailable", "message": "响应无效", "model_type": "chat"}
+
+        except Exception as e:
+            raise CustomException(msg=f"error: {e}")
+        return {}
