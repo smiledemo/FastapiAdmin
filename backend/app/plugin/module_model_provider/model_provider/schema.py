@@ -72,6 +72,10 @@ class ModelsManagerUpdateSchema(ModelsManagerCreateSchema):
 
 class ModelsManagerOutSchema(ModelsManagerCreateSchema, BaseSchema):
     """模型管理响应"""
+    provider_type: str | None = Field(default=None, description="供应商类型")
+    base_url: str | None = Field(default=None, description="base_url")
+    api_key: str | None = Field(default=None, description="api_key")
+    request_body_overrides: str | None = Field(default=None, description="request_body_overrides")
     model_config = ConfigDict(from_attributes=True)
 
 class ModelsManagerQueryParam:

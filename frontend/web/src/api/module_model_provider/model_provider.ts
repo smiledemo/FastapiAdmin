@@ -126,6 +126,14 @@ const ModelProviderAPI = {
     );
     return results[results.length - 1];
   },
+
+  getModelsStatus(spec: string) {
+    return request<ApiResponse<ModelStatusResult>>({
+      url: `${API_PATH}/models/status`,
+      method: "get",
+      params: { spec },
+    });
+  },
 };
 
 export default ModelProviderAPI;
@@ -248,6 +256,14 @@ export interface ModelsManagerTable extends BaseType {
   updated_id?: number;
   created_by?: CommonType;
   updated_by?: CommonType;
+}
+
+/** 模型状态检测结果 */
+export interface ModelStatusResult {
+  spec: string;
+  status: string;
+  message: string;
+  model_type: string;
 }
 
 /** 模型管理新增/修改表单参数 */

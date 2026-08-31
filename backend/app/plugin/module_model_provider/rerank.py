@@ -6,7 +6,7 @@ import numpy as np
 from typing import Any
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Sequence
-from app.core import logger
+from app.core.logger import logger
 from app.utils import get_docker_safe_url
 from app.core.exceptions import CustomException
 

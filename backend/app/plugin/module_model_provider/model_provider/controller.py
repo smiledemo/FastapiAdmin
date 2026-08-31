@@ -318,5 +318,5 @@ async def get_models_status(
     """
     if not spec:
         raise CustomException("模型spec不能为空")
-    result = await ModelProviderService.test_model_status_by_spec(spec)
+    result = await ModelProviderService.test_model_status_by_spec(spec=spec, auth=auth)
     return SuccessResponse(data=result,msg="模型状态检测完成")

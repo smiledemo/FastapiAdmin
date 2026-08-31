@@ -7,6 +7,8 @@
 启动docker，不拉取线上镜像
 docker compose up --pull never 
 
+docker compose up --build -d
+
 git 
 git pull --no-rebase
 

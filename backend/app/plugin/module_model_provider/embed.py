@@ -6,7 +6,7 @@ import time
 import httpx
 import requests
 
-from app.core import logger
+from app.core.logger import logger
 from app.core.exceptions import CustomException
 from app.utils import get_docker_safe_url, hashstr
 

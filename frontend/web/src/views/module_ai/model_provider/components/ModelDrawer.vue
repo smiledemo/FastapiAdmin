@@ -115,13 +115,14 @@ import type FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
 import type { FormItem } from "@/components/forms/fa-form/index.vue";
 import type FaForm from "@/components/forms/fa-form/index.vue";
 import ModelProviderAPI, {
+  type ModelStatusResult,
   type ModelsManagerForm,
   type ModelsManagerPageQuery,
   type ModelsManagerTable,
 } from "@/api/module_model_provider/model_provider";
 import { useAppStore } from "@stores";
 import { DeviceEnum } from "@/enums/settings/device.enum";
-import { ElMessage, ElTag } from "element-plus";
+import { ElMessage, ElMessageBox, ElTag } from "element-plus";
 
 defineOptions({ name: "ModelProviderModelDrawer", inheritAttrs: false });
 
@@ -212,6 +213,7 @@ const { selectedRows, selectedIds, batchDeleting, onTableSelectionChange } =
   useTableSelection<ModelsManagerTable>();
 
 const createLoading = ref(false);
+const testingId = ref<number | null>(null);
 
 const {
   columns,
@@ -251,7 +253,12 @@ const {
         },
       },
       { prop: "protocol_override", label: "协议覆盖", minWidth: 140, showOverflowTooltip: true },
-      { prop: "base_url_override", label: "Base URL 覆盖", minWidth: 180, showOverflowTooltip: true },
+      {
+        prop: "base_url_override",
+        label: "Base URL 覆盖",
+        minWidth: 180,
+        showOverflowTooltip: true,
+      },
       { prop: "dimension", label: "维度", width: 100 },
       { prop: "batch_size", label: "Batch Size", width: 120 },
       { prop: "created_time", label: "创建时间", width: 168, showOverflowTooltip: true },
@@ -478,6 +485,16 @@ async function handleSubmit() {
 function buildModelRowActions(row: ModelsManagerTable): TableOperationAction[] {
   const all: TableOperationAction[] = [
     {
+      key: "test",
+      label: "测试",
+      artType: "view",
+      icon: "ri:pulse-line",
+      iconColor: "var(--el-color-primary)",
+      perm: "model_managet:get:models_status",
+      disabled: testingId.value === row.id,
+      run: () => handleTestModel(row),
+    },
+    {
       key: "detail",
       label: "详情",
       artType: "view",
@@ -512,6 +529,34 @@ function formatModelOperationCell(row: ModelsManagerTable) {
   });
 }
 
+async function handleTestModel(row: ModelsManagerTable) {
+  if (!row.model_provider_id || !row.model_id) {
+    ElMessage.warning("模型供应商标识或模型标识缺失，无法测试");
+    return;
+  }
+  if (testingId.value === row.id) return;
+  testingId.value = row.id ?? null;
+  const spec = `${row.model_provider_id}:${row.model_id}`;
+  try {
+    const res = await ModelProviderAPI.getModelsStatus(spec);
+    const result: ModelStatusResult = res.data.data;
+    const ok = result?.status === "available";
+    const typeLabel =
+      { chat: "对话", embedding: "向量化", rerank: "重排序" }[result?.model_type] ??
+      result?.model_type ??
+      "未知";
+    ElMessageBox.alert(
+      `状态：${ok ? "正常" : "异常"}\n类型：${typeLabel}\n信息：${result?.message ?? "无"}`,
+      "模型测试结果",
+      { confirmButtonText: "确定", type: ok ? "success" : "error" }
+    );
+  } catch (error: unknown) {
+    console.error("[TestModel]", error);
+  } finally {
+    testingId.value = null;
+  }
+}
+
 async function deleteModelRow(id: number) {
   try {
     await confirmDelete();
@@ -541,7 +586,6 @@ async function handleBatchDelete() {
     batchDeleting.value = false;
   }
 }
-
 </script>
 
 <style lang="scss" scoped>

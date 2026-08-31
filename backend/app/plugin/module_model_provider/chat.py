@@ -1,9 +1,10 @@
 
 from app.agent.models import load_chat_model
-from app.core import logger
+from app.core.logger import logger
 from langchain_core.messages import convert_to_messages
 
 from app.core.exceptions import CustomException
+from app.plugin.module_model_provider.model_provider.schema import ModelsManagerOutSchema
 
 class GeneralResponse:
     def __init__(self, content):
@@ -49,7 +50,7 @@ class LangChainChatAdapter:
         except Exception as e:
             err = f"Error calling model: {e}, URL: {self.base_url}, Model: {self.model_name}"
             logger.error(err)
-            raise Exception(err)
+            raise CustomException(msg=f"error: {err}")
 
     async def _stream_response(self, messages):
         """异步生成器方法：处理流式响应"""
@@ -75,7 +76,7 @@ def _langchain_kwargs(provider_type: str, kwargs: dict) -> dict:
         langchain_kwargs.setdefault("max_tokens", langchain_kwargs.pop("max_completion_tokens"))
     return langchain_kwargs
 
-def select_model(info: dict, **kwargs) -> LangChainChatAdapter:
+def select_model(info: ModelsManagerOutSchema, **kwargs) -> LangChainChatAdapter:
     if not info:
         raise CustomException("model 不能为空")
 
@@ -92,7 +93,7 @@ def select_model(info: dict, **kwargs) -> LangChainChatAdapter:
         model,
         model_name=info.model_id,
         base_url=info.base_url,
-        info={"provider_type": info.provider_type, "provider_id": info.provider_id},
+        info={"provider_type": info.provider_type, "provider_id": info.model_provider_id},
     )
 
 

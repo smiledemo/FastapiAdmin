@@ -1,7 +1,8 @@
 
 
-from app.core import logger
+from app.core.logger import logger
 from pydantic import SecretStr
+from app.plugin.module_model_provider.model_provider.schema import ModelsManagerOutSchema
 from app.utils import get_docker_safe_url
 from langchain.chat_models import BaseChatModel
 from langchain_openai import ChatOpenAI
@@ -9,7 +10,7 @@ from langchain_anthropic import ChatAnthropic
 from langchain_google_genai import ChatGoogleGenerativeAI
 
 
-def load_chat_model(info: dict | None, **kwargs) -> BaseChatModel:
+def load_chat_model(info: ModelsManagerOutSchema | None, **kwargs) -> BaseChatModel:
     """加载聊天模型的核心函数，根据模型规格字符串初始化对应的LangChain聊天模型实例"""
 
     if info.model_type != "chat":

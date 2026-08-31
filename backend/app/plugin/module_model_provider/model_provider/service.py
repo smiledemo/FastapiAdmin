@@ -1,6 +1,7 @@
 
 from collections import defaultdict
 from re import A
+import traceback
 
 from app.core.base_schema import AuthSchema
 from app.core.exceptions import CustomException
@@ -345,11 +346,17 @@ class ModelProviderService:
     ) -> dict:
         """ 根据 full spec 检查模型连接状态 """
         model_provider_id, model_id = spec.split(":", maxsplit=1)
-        res = ModelsManagerCRUD(auth).get(model_provider_id=model_provider_id, model_id=model_id)
+        mp = await ModelProviderCRUD(auth).get(provider_id=model_provider_id)
+        res = await ModelsManagerCRUD(auth).get(model_provider_id=model_provider_id, model_id=model_id)
         if not res:
             raise  CustomException(msg="模型未找到")
         try:
-            info = ModelsManagerOutSchema.model_validate(res).model_dump()
+            info = ModelsManagerOutSchema.model_validate(res)
+            info.provider_type = mp.provider_type
+            info.api_key = mp.api_key
+            info.base_url = mp.base_url
+            info.request_body_overrides={"max_tokens":50}
+            print(info)
             if info.model_type == "embedding":
                 # 向量化模型
                 model = select_embedding_model(info)
@@ -373,9 +380,11 @@ class ModelProviderService:
             test_messages = [{"role": "user", "content": "Say 1"}]
             response = await model.call(test_messages, stream=False)
             if response and response.content:
+                print(response.content)
                 return {"spec": spec, "status": "available", "message": "连接正常", "model_type": "chat"}
             return {"spec": spec, "status": "unavailable", "message": "响应无效", "model_type": "chat"}
 
         except Exception as e:
+            traceback.print_exc()
             raise CustomException(msg=f"error: {e}")
         return {}
