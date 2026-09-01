@@ -318,7 +318,7 @@ class ModelProviderService:
         """
         # 根据模型类型查询模型集合
         search = {"model_type": model_type}
-        models_result = await ModelsManagerCRUD(auth).list(search=search)
+        models_result = await ModelsManagerCRUD(auth).get_list(search=search)
         # model_list = [ModelsManagerOutSchema.model_validate(model).model_dump() for model in models_result]
         # 根据模型供应商 provider_id 分组
         group_model = defaultdict(list)
@@ -328,12 +328,12 @@ class ModelProviderService:
         # 进一步转换为list格式
         model_list = []
         for provider_id, models in group_model.items():
-            list = [
+            model_items = [
                 ModelsManagerOutSchema.model_validate(model).model_dump() for model in models
             ]
             model_list.append({
                 "provider_id": provider_id,
-                "models": list
+                "models": model_items
             })
         
         return model_list

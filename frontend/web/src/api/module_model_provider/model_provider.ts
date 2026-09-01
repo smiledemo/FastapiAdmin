@@ -134,6 +134,14 @@ const ModelProviderAPI = {
       params: { spec },
     });
   },
+
+  getModelsGroupByProvider(modelType: string) {
+    return request<ApiResponse<ModelsGroupItem[]>>({
+      url: `${API_PATH}/models/v2`,
+      method: "get",
+      params: { model_type: modelType },
+    });
+  },
 };
 
 export default ModelProviderAPI;
@@ -276,4 +284,10 @@ export interface ModelsManagerForm extends BaseFormType {
   base_url_override?: string;
   dimension?: number;
   batch_size?: number;
+}
+
+/** v2 分组模型项 */
+export interface ModelsGroupItem {
+  provider_id: string;
+  models: ModelsManagerTable[];
 }

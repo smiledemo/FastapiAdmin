@@ -2,7 +2,7 @@
 from dataclasses import MISSING, dataclass, field, fields
 from typing import Any
 
-from app.core import logger
+from app.core.logger import logger
 from app.core.exceptions import CustomException
 from app.plugin.module_knowledge.base import KnowledgeBase
 
@@ -242,4 +242,11 @@ class MilvusKB(KnowledgeBase):
     
     @classmethod
     def get_default_query_params(cls, kb_id: str, **kwargs) -> dict[str, Any]:
-        cls.get_query_params_config(kb_id, **kwargs)
+        """从查询参数配置中提取默认值。"""
+        config = cls.get_query_params_config(kb_id, **kwargs)
+        defaults = {
+            option["key"]: option["default"]
+            for option in config.get("options", [])
+            if "default" in option
+        }
+        return {"options": defaults}
