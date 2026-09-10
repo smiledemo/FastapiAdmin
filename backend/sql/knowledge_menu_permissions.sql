@@ -4,7 +4,7 @@
 --
 -- 适用：PostgreSQL / MySQL 均可执行（采用 NOT EXISTS 幂等写法，可重复执行）
 -- 父菜单：AI管理（platform_menu.id = 6, route_path = /ai）
---   - knowledge_base：1 个菜单(type=2) + 10 个按钮(type=3)
+--   - knowledge_base：1 个菜单(type=2) + 12 个按钮(type=3)
 --   - knowledge_share：2 个按钮(type=3)（挂在知识库菜单下，因共享配置为抽屉操作，无独立页面）
 --
 -- 显式 ID 取高位段（9101~9112），避免与既有自增 ID（当前序列值 220）冲突。
@@ -54,7 +54,9 @@ SELECT * FROM (VALUES
     ('下载模板',     3, 8, 'module_knowledge_bases:knowledge_bases:download',      NULL, NULL, NULL, NULL, NULL, false, true, false, '下载模板',     NULL, false, 'pc', NULL, false, false, NULL, false, NULL, 'platform', 0, '下载导入模板', 9101, 9109, 'a1b2c3d4-0001-4aaa-8bbb-000000000009', false, now(), now(), NULL),
     ('分块策略',     3, 9, 'module_knowledge_bases:knowledge_bases:chunk_presets', NULL, NULL, NULL, NULL, NULL, false, true, false, '分块策略',     NULL, false, 'pc', NULL, false, false, NULL, false, NULL, 'platform', 0, '获取预设分块策略', 9101, 9110, 'a1b2c3d4-0001-4aaa-8bbb-000000000010', false, now(), now(), NULL),
     ('共享配置查看', 3, 10, 'module_knowledge_share:knowledge_share:query',       NULL, NULL, NULL, NULL, NULL, false, true, false, '共享配置查看', NULL, false, 'pc', NULL, false, false, NULL, false, NULL, 'platform', 0, '查看知识库共享配置', 9101, 9111, 'a1b2c3d4-0001-4aaa-8bbb-000000000011', false, now(), now(), NULL),
-    ('共享配置保存', 3, 11, 'module_knowledge_share:knowledge_share:update',      NULL, NULL, NULL, NULL, NULL, false, true, false, '共享配置保存', NULL, false, 'pc', NULL, false, false, NULL, false, NULL, 'platform', 0, '保存知识库共享配置', 9101, 9112, 'a1b2c3d4-0001-4aaa-8bbb-000000000012', false, now(), now(), NULL)
+    ('共享配置保存', 3, 11, 'module_knowledge_share:knowledge_share:update',      NULL, NULL, NULL, NULL, NULL, false, true, false, '共享配置保存', NULL, false, 'pc', NULL, false, false, NULL, false, NULL, 'platform', 0, '保存知识库共享配置', 9101, 9112, 'a1b2c3d4-0001-4aaa-8bbb-000000000012', false, now(), now(), NULL),
+    ('文件列表',     3, 12, 'module_knowledge_bases:documents:get',               NULL, NULL, NULL, NULL, NULL, false, true, false, '文件列表',     NULL, false, 'pc', NULL, false, false, NULL, false, NULL, 'platform', 0, '查询知识库文件列表', 9101, 9113, 'a1b2c3d4-0001-4aaa-8bbb-000000000013', false, now(), now(), NULL),
+    ('统计信息',     3, 13, 'module_knowledge_bases:kb_databases_info:get',       NULL, NULL, NULL, NULL, NULL, false, true, false, '统计信息',     NULL, false, 'pc', NULL, false, false, NULL, false, NULL, 'platform', 0, '查询知识库文件统计信息', 9101, 9114, 'a1b2c3d4-0001-4aaa-8bbb-000000000014', false, now(), now(), NULL)
 ) AS t(
     name, type, "order", permission, icon, route_name, route_path,
     component_path, redirect, hidden, keep_alive, always_show, title, params,
@@ -72,7 +74,7 @@ WHERE NOT EXISTS (SELECT 1 FROM platform_menu WHERE id = t.id);
 INSERT INTO sys_role_menus (role_id, menu_id)
 SELECT 1, m.id
 FROM platform_menu m
-WHERE m.id IN (9101, 9102, 9103, 9104, 9105, 9106, 9107, 9108, 9109, 9110, 9111, 9112)
+WHERE m.id IN (9101, 9102, 9103, 9104, 9105, 9106, 9107, 9108, 9109, 9110, 9111, 9112, 9113, 9114)
   AND NOT EXISTS (SELECT 1 FROM sys_role_menus r WHERE r.role_id = 1 AND r.menu_id = m.id);
 
 -- ---------------------------------------------------------------------------
@@ -90,6 +92,6 @@ COMMIT;
 
 -- =============================================================================
 -- 回滚脚本（如需撤销，取消注释执行）
--- DELETE FROM sys_role_menus WHERE menu_id BETWEEN 9101 AND 9112;
--- DELETE FROM platform_menu WHERE id BETWEEN 9101 AND 9112;
+-- DELETE FROM sys_role_menus WHERE menu_id BETWEEN 9101 AND 9114;
+-- DELETE FROM platform_menu WHERE id BETWEEN 9101 AND 9114;
 -- =============================================================================

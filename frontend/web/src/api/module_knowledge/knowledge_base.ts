@@ -77,6 +77,45 @@ const KnowledgeBaseAPI = {
       method: "get",
     });
   },
+
+  getDatabaseInfo(kbId: string) {
+    return request<ApiResponse<KnowledgeBaseDatabaseInfo>>({
+      url: `${API_PATH}/databases/${kbId}`,
+      method: "get",
+    });
+  },
+
+  getDocuments(kbId: string, query: KnowledgeDocumentQuery) {
+    return request<ApiResponse<PageResult<KnowledgeDocument>>>({
+      url: `${API_PATH}/databases/${kbId}/documents`,
+      method: "get",
+      params: query,
+    });
+  },
+
+  /** 获取可用于 PDF / 图片文件的 OCR 引擎。 */
+  getOcrEngineOptions() {
+    return request<ApiResponse<OcrEngineOptionsResponse>>({
+      url: `${API_PATH}/ocr/options`,
+      method: "get",
+    });
+  },
+
+  /** 检测全部 OCR 引擎的当前可用状态。 */
+  getOcrHealth() {
+    return request<ApiResponse<OcrHealthResponse>>({
+      url: `${API_PATH}/ocr/health`,
+      method: "get",
+    });
+  },
+
+  /** 获取当前知识库支持上传的文件扩展名。 */
+  getSupportedFileTypes() {
+    return request<ApiResponse<string[]>>({
+      url: `${API_PATH}/files/supported-types`,
+      method: "get",
+    });
+  },
 };
 
 export default KnowledgeBaseAPI;
@@ -142,4 +181,68 @@ export interface KnowledgeBaseForm extends BaseFormType {
   mindmap_file_ids?: Record<string, unknown>;
   mindmap_metadata?: Record<string, unknown>;
   sample_questions?: Record<string, unknown>;
+}
+
+/** 知识库配置页的基本信息和文件统计数据 */
+export interface KnowledgeBaseDatabaseInfo {
+  kb_id: string;
+  name?: string;
+  description?: string;
+  embedding_model_spec?: string;
+  stats?: KnowledgeBaseFileStats;
+}
+
+export interface KnowledgeBaseFileStats {
+  file_count?: number;
+  total_size?: number;
+  chunk_count?: number;
+  token_count?: number;
+  pending_parse_count?: number;
+  pending_index_count?: number;
+}
+
+/** 文件管理列表查询参数 */
+export interface KnowledgeDocumentQuery {
+  page: number;
+  page_size: number;
+  keyword?: string;
+  status?: string;
+}
+
+/** 知识库文件列表项 */
+export interface KnowledgeDocument extends BaseType {
+  file_id?: string;
+  filename?: string;
+  original_filename?: string;
+  file_type?: string;
+  file_size?: number;
+  chunk_count?: number;
+  token_count?: number;
+  status?: string;
+  is_folder?: boolean;
+  error_message?: string;
+  created_time?: string;
+}
+
+export interface OcrEngineOption {
+  engine_id: string;
+  name?: string;
+  label?: string;
+  description?: string;
+}
+
+/** OCR 引擎选项接口返回数据。 */
+export interface OcrEngineOptionsResponse {
+  default_engine?: string;
+  engines?: OcrEngineOption[];
+}
+
+export interface OcrEngineHealth {
+  status?: "healthy" | "unhealthy" | "unavailable" | "error" | string;
+  message?: string;
+  details?: Record<string, unknown>;
+}
+
+export interface OcrHealthResponse {
+  health?: Record<string, OcrEngineHealth>;
 }

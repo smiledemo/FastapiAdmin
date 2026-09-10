@@ -67,3 +67,13 @@ def normalize_chunk_preset_id(value: str | None) -> str:
     logger.warning(f"未知的 chunk_preset_id : {value}, 回退为默认类型general")
     
     return DEFAULT_CHUNK_PRESET_ID
+
+def ensure_chunk_defaults_in_additional_params(additional_params: dict[str, Any] | None) -> dict[str, Any]:
+    params = dict(additional_params or {})
+    params["chunk_preset_id"] = normalize_chunk_preset_id(params.get("chunk_preset_id"))
+
+    if "chunk_parser_config" in params and not isinstance(params.get("chunk_parser_config"), dict):
+        logger.warning("Invalid chunk_parser_config in additional_params, fallback to empty dict")
+        params["chunk_parser_config"] = {}
+
+    return params

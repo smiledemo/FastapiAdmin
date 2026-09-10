@@ -1,10 +1,14 @@
 # -*- coding: utf-8 -*-
 
+from dataclasses import dataclass
+from typing import Any
+
 from pydantic import BaseModel, ConfigDict, Field
 from fastapi import Query
 from datetime import datetime
 from app.common.enums import QueueEnum
 from app.core.base_schema import BaseSchema, UserBySchema
+from app.plugin.module_knowledge.permissions.resource_permission import ResourcePermission
 
 
 class KnowledgeBasesCreateSchema(BaseModel):
@@ -78,3 +82,44 @@ class KnowledgeBasesQueryParam:
         # 模糊查询字段
         self.llm_model_spec = (QueueEnum.like.value, llm_model_spec)
         self.is_published = is_published
+
+@dataclass(frozen=True, slots=True)
+class KnowledgeBaseSummary:
+    """知识库列表、权限过滤与资源选择共用的内部摘要。"""
+
+    kb_id: str
+    name: str
+    description: str | None
+    kb_type: str
+    embedding_model_spec: str | None
+    llm_model_spec: str | None
+    query_params: dict[str, Any]
+    additional_params: dict[str, Any]
+    share_config: dict[str, Any]
+    created_by: str | None
+    created_time: datetime | None
+    file_count: int = 0
+    folder_count: int = 0
+    row_count: int = 0
+    total_size: int = 0
+    chunk_count: int = 0
+    token_count: int = 0
+    pending_parse_count: int = 0
+    pending_index_count: int = 0
+    processing_count: int = 0
+    effective_permission: ResourcePermission | None = None
+
+    @property
+    def can_manage(self) -> bool:
+        """返回当前调用者是否拥有管理权限。"""
+        return self.effective_permission == ResourcePermission.MANAGE
+
+@dataclass(frozen=True, slots=True)
+class KnowledgeBaseDetail(KnowledgeBaseSummary):
+    """知识库详情读取模型，在摘要基础上增加详情页字段。"""
+
+    mindmap: dict[str, Any] | None = None
+    sample_questions: tuple[str, ...] = ()
+    files: dict[str, dict[str, Any]] | None = None
+    files_truncated: bool = False
+    files_page_size: int | None = None

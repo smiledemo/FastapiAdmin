@@ -2,6 +2,8 @@
 from abc import ABC, abstractmethod
 import os
 
+from app.plugin.module_knowledge.chunking.ragflow_like.presets import ensure_chunk_defaults_in_additional_params
+
 
 class KnowledgeBase(ABC):
     """知识库抽象基类，不能被直接实例化，只能被继承，定义统一接口"""
@@ -58,3 +60,16 @@ class KnowledgeBase(ABC):
             }
         """
         pass
+
+    @classmethod
+    def validate_additional_params(cls, additional_params: dict | None) -> dict:
+        """校验并规范化类型特定配置。"""
+        return dict(additional_params or {})
+
+    @classmethod
+    def normalize_additional_params(cls, additional_params: dict | None) -> dict:
+        """规范化 additional_params，仅文档型知识库补充分块默认值。"""
+        params = cls.validate_additional_params(additional_params)
+        if cls.apply_chunk_defaults:
+            return ensure_chunk_defaults_in_additional_params(params)
+        return params

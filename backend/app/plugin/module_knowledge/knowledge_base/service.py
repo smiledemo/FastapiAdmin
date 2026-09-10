@@ -4,8 +4,10 @@ import io
 import os
 import secrets
 import string
+from typing import Any
 import pandas as pd
 from fastapi import UploadFile
+from redis.asyncio.client import Redis
 
 from app.core.base_schema import AuthSchema
 from app.core.base_schema import BatchSetAvailable
@@ -15,11 +17,15 @@ from app.config.path_conf import BASE_DIR
 from app.plugin.module_knowledge.chunking.ragflow_like.presets import CHUNK_PRESETS, ensure_chunk_defaults_in_additidional_params
 from app.plugin.module_knowledge.constants.knowledge_constants import KB_TYPES
 from app.plugin.module_knowledge.implementations.milvus import MilvusKB
+from app.plugin.module_knowledge.knowledge_file.service import KnowledgeFilesService
+from app.plugin.module_knowledge.permissions.resource_permission import normalize_permission_config
+from app.plugin.module_knowledge.read_models import KnowledgeBaseConfig
+from app.plugin.module_knowledge.utils.knowledge_response import serialize_kb_config
 from app.plugin.module_model_provider.model_provider.crud import ModelsManagerCRUD
 from app.utils.excel_util import ExcelUtil
 
 from .crud import KnowledgeBasesCRUD
-from .schema import KnowledgeBasesCreateSchema, KnowledgeBasesUpdateSchema, KnowledgeBasesOutSchema, KnowledgeBasesQueryParam
+from .schema import KnowledgeBaseDetail, KnowledgeBasesCreateSchema, KnowledgeBasesUpdateSchema, KnowledgeBasesOutSchema, KnowledgeBasesQueryParam
 from ..knowledge_share.crud import KnowledgeShareCRUD
 
 
@@ -27,6 +33,23 @@ class KnowledgeBasesService:
     """
     knowledge_bases服务层
     """
+
+    @classmethod
+    async def detail_knowledge_bases_by_kb_id_service(cls, auth: AuthSchema, kb_id: str) -> dict:
+        """
+        详情
+
+        参数:
+        - auth: AuthSchema - 认证信息
+        - kb_id: str - kb_id
+
+        返回:
+        - dict - 数据详情
+        """
+        obj = await KnowledgeBasesCRUD(auth).get(kb_id=kb_id)
+        if not obj:
+            raise CustomException(msg="该数据不存在")
+        return KnowledgeBasesOutSchema.model_validate(obj).model_dump()
 
     @classmethod
     async def detail_knowledge_bases_service(cls, auth: AuthSchema, id: int) -> dict:
@@ -150,7 +173,7 @@ class KnowledgeBasesService:
             obj = await KnowledgeBasesCRUD(auth).update_knowledge_bases_crud(id=exist.id, data=data)
 
         os.makedirs(os.path.join(milvus_kb.work_dir, kb_id), exist_ok=True)
-        
+
 
         # TODO 需要重新加载所有智能体，因为工具刷新了,后续到了智能体的代码，再回来处理
         return KnowledgeBasesOutSchema.model_validate(obj).model_dump()
@@ -391,4 +414,142 @@ class KnowledgeBasesService:
 
     @classmethod
     async def get_knowledge_chunk_presets(cls) -> list[dict]:
+        """ 获取当前支持的文件类型 """
         return [{"value": preset_id, "label": preset["label"], "description": preset["description"]} for preset_id, preset in CHUNK_PRESETS.items()]
+
+    @classmethod
+    async def get_kb_database_info(cls, auth: AuthSchema, redis: Redis, kb_id: str) -> dict:
+        """ 查询知识库基本信息和文件统计信息 """
+
+        # 知识库基本信息
+        kb_info = await KnowledgeBasesCRUD(auth).get(kb_id=kb_id)
+        if kb_info is None:
+            return None
+
+        # 知识库对应的文件统计信息
+        file_stats = await KnowledgeFilesService.get_kb_file_stats(auth=auth, redis=redis, kb_id=kb_id)
+        
+        return KnowledgeBaseDetail(
+            **cls._database_read_fields(kb_info, stats=file_stats),
+            mindmap=kb_info.mindmap,
+            sample_questions=tuple(kb_info.sample_questions or []),
+            files=None,
+            files_truncated=None,
+            files_page_size=None,
+        )
+
+    @classmethod
+    def _normalize_database_stats(cls,stats: dict | None) -> dict[str, int]:
+        """规范化知识库聚合统计字段。"""
+        normalized = {
+            "file_count": 0,
+            "folder_count": 0,
+            "row_count": 0,
+            "total_size": 0,
+            "chunk_count": 0,
+            "token_count": 0,
+            "pending_parse_count": 0,
+            "pending_index_count": 0,
+            "processing_count": 0,
+        }
+        if not isinstance(stats, dict):
+            return normalized
+
+        for key in normalized:
+            try:
+                normalized[key] = max(int(stats.get(key) or 0), 0)
+            except (TypeError, ValueError):
+                normalized[key] = 0
+        return normalized
+
+    def _normalize_share_config(
+            self,
+            share_config: dict | None,
+            *,
+            user_uid: str | None = None,
+            department_id: int | str | None = None,
+        ) -> dict:
+            if share_config is None:
+                return {
+                    "version": 2,
+                    "read_scope": {"access_level": "global", "department_ids": [], "user_uids": []},
+                    "manage_scope": None,
+                }
+
+            if share_config and share_config.get("version") == 2:
+                normalized = normalize_permission_config(
+                    share_config,
+                    strict=user_uid is not None or department_id is not None,
+                )
+                if normalized["read_scope"] is None and (user_uid is not None or department_id is not None):
+                    raise ValueError("知识库必须设置读取范围")
+                read_scope = normalized["read_scope"]
+                if read_scope and read_scope["access_level"] == "department" and department_id is not None:
+                    read_scope["department_ids"] = sorted({*read_scope["department_ids"], int(department_id)})
+                elif read_scope and read_scope["access_level"] == "user" and user_uid:
+                    read_scope["user_uids"] = sorted({*read_scope["user_uids"], str(user_uid)})
+                return normalized
+
+            raise ValueError("知识库共享配置必须使用 version 2")
+
+    @classmethod
+    def _database_read_fields(
+        cls,
+        row: Any,
+        *,
+        stats: dict[str, int] | None = None,
+    ) -> dict[str, Any]:
+        """将知识库记录转换为 Summary 与 Detail 共用的规范字段。"""
+        kb_type = row.kb_type or "milvus"
+        additional_params = (
+            MilvusKB.normalize_additional_params(row.additional_params)
+        )
+        persisted_stats = additional_params.pop("stats", None)
+        normalized_stats = cls._normalize_database_stats(stats if stats is not None else persisted_stats)
+
+        return {
+            "kb_id": row.kb_id,
+            "name": row.name,
+            "description": row.description,
+            "kb_type": kb_type,
+            "embedding_model_spec": row.embedding_model_spec,
+            "llm_model_spec": row.llm_model_spec,
+            "query_params": dict(row.query_params or {}),
+            "additional_params": additional_params,
+            # "share_config": cls._normalize_share_config(row.share_config),
+            "share_config": None,
+            "created_by": row.created_by,
+            "created_time": row.created_time,
+            **normalized_stats,
+        }
+
+    @classmethod
+    async def get_kb_query_params_config(cls, auth: AuthSchema, kb_id: str) -> dict:
+        """获取知识库查询参数定义，并合并当前保存值。"""
+
+        # 获取数据库中的配置
+        kb_info = await KnowledgeBasesCRUD(auth).get(kb_id=kb_id)
+        kb_type = kb_info.get("kb_type") or "milvus"
+        kb_info = serialize_kb_config(kb_info)
+        additional_params = MilvusKB.normalize_additional_params(kb_info.get("additional_params"))
+        additional_params.pop("stats", None)
+        return KnowledgeBaseConfig(
+            kb_id=kb_id,
+            kb_type=kb_type,
+            embedding_model_spec=kb_info.get("embedding_model_spec"),
+            query_params=kb_info.get("query_params"),
+            additional_params=additional_params,
+        )
+
+    @classmethod
+    async def get_database_sample_questions(cls, auth: AuthSchema, kb_id: str) -> dict:
+        """获取知识库的测试问题。"""
+        kb_info = await KnowledgeBasesCRUD(auth).get(kb_id=kb_id)
+
+        questions = kb_info.sample_questions or []
+        return {
+            "message": "success",
+            "questions": questions,
+            "count": len(questions),
+            "kb_id": kb_id,
+        }

@@ -379,6 +379,19 @@ export const staticRoutes: AppRouteRecordRaw[] = [
         meta: DASHBOARD_PARENT_META,
         children: dashboardLayoutChildren,
       },
+      /** 知识库配置：由列表操作进入，不作为独立菜单展示。 */
+      {
+        path: "ai/knowledge-base/config/:kbId",
+        name: "KnowledgeBaseConfigure",
+        component: () => import("@views/module_ai/knowledge_base/config/index.vue"),
+        meta: {
+          title: "知识库配置",
+          icon: "ri:settings-3-line",
+          hidden: true,
+          keepAlive: false,
+          activePath: "/ai/knowledge-base",
+        },
+      },
       /** 快速链接：统一父级，不在菜单中展示，通过 URL 或 fastEnter 直接访问 */
       {
         path: "fastlink",

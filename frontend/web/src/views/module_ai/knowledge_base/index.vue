@@ -174,6 +174,7 @@
 
 <script setup lang="ts">
 import { h, computed, ref, reactive, onMounted } from "vue";
+import { useRouter } from "vue-router";
 import { useAuth } from "@/hooks/core/useAuth";
 import { renderTableOperationCell, type TableOperationAction } from "@/utils/table";
 import { useTable } from "@/hooks/core/useTable";
@@ -213,6 +214,7 @@ defineOptions({
 });
 
 const { hasAuth } = useAuth();
+const router = useRouter();
 
 type KnowledgeBaseSearchFormParams = {
   kb_id?: string;
@@ -351,7 +353,7 @@ const {
       {
         prop: "operation",
         label: "操作",
-        width: 240,
+        width: 300,
         fixed: "right",
         align: "right",
         formatter: (row: KnowledgeBaseTable) => formatOperationCell(row),
@@ -576,6 +578,15 @@ const onResetSearch = async () => {
 function buildRowActions(row: KnowledgeBaseTable): TableOperationAction[] {
   const all: TableOperationAction[] = [
     {
+      key: "configure",
+      label: "配置",
+      artType: "edit",
+      icon: "ri:settings-3-line",
+      iconColor: "var(--el-color-primary)",
+      perm: "module_knowledge_bases:knowledge_bases:query",
+      run: () => handleConfigure(row),
+    },
+    {
       key: "share",
       label: "共享配置",
       artType: "view",
@@ -609,6 +620,11 @@ function buildRowActions(row: KnowledgeBaseTable): TableOperationAction[] {
     },
   ];
   return all.filter((a) => a.perm != null && hasAuth(a.perm));
+}
+
+function handleConfigure(row: KnowledgeBaseTable) {
+  if (!row.kb_id) return;
+  router.push({ name: "KnowledgeBaseConfigure", params: { kbId: row.kb_id } });
 }
 
 function formatOperationCell(row: KnowledgeBaseTable) {

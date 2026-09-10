@@ -224,6 +224,31 @@ class Settings(BaseSettings):
     MAX_FILE_SIZE: int = 10 * 1024 * 1024  # 最大文件大小(10MB)
 
     # ================================================= #
+    # ******************* MinIO对象存储配置 ************* #
+    # ================================================= #
+    # 默认继续使用本地 static/upload；设为 True 后公共文件接口改为写入 MinIO。
+    MINIO_ENABLE: bool = True
+    # MinIO API 地址，仅填写 host:port，不要带 http:// 或 https://。
+    MINIO_ENDPOINT: str = "127.0.0.1:9000"
+    MINIO_ACCESS_KEY: str = ""
+    MINIO_SECRET_KEY: str = ""
+    MINIO_SECURE: bool = False
+    MINIO_BUCKET: str = "fastapiadmin"
+    # 配置后上传结果使用此地址拼接对象 URL；留空则返回预签名 URL。
+    MINIO_PUBLIC_ENDPOINT: str = ""
+    MINIO_PRESIGNED_URL_EXPIRES_SECONDS: int = 3600
+    # 桶不存在时自动创建；生产环境可关闭并由运维预先创建、授权。
+    MINIO_AUTO_CREATE_BUCKET: bool = True
+    # 所有对象的可选统一前缀，例如 "prod"；不能包含 ".."。
+    MINIO_OBJECT_PREFIX: str = ""
+
+    # ================================================= #
+    # ******************* OCR ************* #
+    # ================================================= #
+    # mineru默认地址
+    DEFAULT_MINERU_SERVER_URL: str = "http://localhost:30001"
+
+    # ================================================= #
     # ***************** Swagger配置 ***************** #
     # ================================================= #
     SWAGGER_CSS_URL: str = "static/swagger/swagger-ui/swagger-ui.css"
