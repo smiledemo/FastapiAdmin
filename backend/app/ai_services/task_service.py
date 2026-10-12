@@ -290,7 +290,7 @@ class Tasker:
         try:
             await publish_task(task.id)
         except Exception:
-            logger.error("Task publication failed; pending intent will be retried: task_id=%s", task.id, exc_info=True)
+            logger.error("Task publication failed; pending intent will be retried: task_id={}", task.id, exc_info=True)
 
     async def _enqueue_task(
         self,
@@ -381,7 +381,7 @@ async def _heartbeat_task(context: TaskContext, execution: asyncio.Task[Any]) ->
         except asyncio.CancelledError:
             raise
         except Exception:
-            logger.error("Task heartbeat failed; cancelling owner: task_id=%s", context.task_id, exc_info=True)
+            logger.error("Task heartbeat failed; cancelling owner: task_id={}", context.task_id, exc_info=True)
             context._request_cancel("lease_lost")
             execution.cancel()
             return
@@ -435,7 +435,7 @@ async def process_task(ctx: dict[str, Any], task_id: str) -> None:
     try:
         definition = get_task_definition(record.type, handler_version)
     except ValueError:
-        logger.error("Durable Task has unknown Handler metadata: task_id=%s, type=%s", task_id, record.type)
+        logger.error("Durable Task has unknown Handler metadata: task_id={}, type={}", task_id, record.type)
         return
     if record.cancel_requested:
         failure_handler = definition.load_failure_handler()
@@ -530,7 +530,7 @@ async def process_task(ctx: dict[str, Any], task_id: str) -> None:
         if asyncio.current_task() is not None and asyncio.current_task().cancelling():
             raise
     except Exception as exc:
-        logger.exception("Durable task failed: task_id=%s, type=%s", task_id, record.type)
+        logger.exception("Durable task failed: task_id={}, type={}", task_id, record.type)
         await _finish_task_failure(
             repo,
             task_id=task_id,

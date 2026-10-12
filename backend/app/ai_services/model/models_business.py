@@ -50,6 +50,28 @@ class TaskRecord(ModelMixin, UserMixin, TenantMixin):
     cancel_requested: Mapped[int] = mapped_column(Integer, nullable=False, default=0, comment="是否请求取消")
     started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, comment="开始时间")
     completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, comment="完成时间")
+    handler_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, comment="任务处理器版本"
+    )
+    dedupe_key: Mapped[str | None] = mapped_column(String(64), nullable=True, comment="任务去重键")
+    attempt_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, comment="任务执行尝试次数"
+    )
+    worker_id: Mapped[str | None] = mapped_column(String(128), nullable=True, comment="执行任务的工作节点 ID")
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, comment="最近心跳时间")
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, comment="任务租约过期时间")
+    timeout_seconds: Mapped[float] = mapped_column(
+        Float, nullable=False, default=21600.0, comment="任务超时时间（秒）"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utc_now_naive, index=True, comment="任务创建时间"
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=utc_now_naive,
+        onupdate=utc_now_naive,
+        comment="任务更新时间",
+    )
 
     def to_dict(self) -> dict[str, Any]:
         return {

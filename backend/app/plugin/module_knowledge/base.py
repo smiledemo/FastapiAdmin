@@ -233,7 +233,7 @@ class KnowledgeBase(ABC):
         if not data.get("kb_id"):
             return
 
-        await KnowledgeFilesMapper.upsert_for_kb_crud(
+        await KnowledgeFilesMapper().upsert_for_kb_crud(
             file_id=file_id, data=data
         )
 
@@ -440,7 +440,7 @@ class KnowledgeBase(ABC):
         update_data = {"processing_params": sanitize_processing_params(current_params)}
         if operator_id:
             update_data["updated_by"] = operator_id
-        record = await KnowledgeFilesMapper.update_fields(file_id=file_id, kb_id=kb_id, data=update_data)
+        record = await KnowledgeFilesMapper().update_fields(file_id=file_id, kb_id=kb_id, data=update_data)
         if record is None:
             raise ValueError(f"File {file_id} not found")
 

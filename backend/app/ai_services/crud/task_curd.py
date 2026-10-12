@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
@@ -8,8 +7,8 @@ from typing import Any
 from sqlalchemy import case, delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 
-from app.core.database import async_db_session
 from app.ai_services.model.models_business import TaskRecord
+from app.core.database import async_db_session
 
 TERMINAL_TASK_STATUSES = {"success", "failed", "cancelled"}
 _UNSET = object()
@@ -126,7 +125,7 @@ class TaskCRUD:
 
     async def create(self, task_id: str, data: dict[str, Any]) -> tuple[TaskRecord, bool]:
         """创建持久任务；活跃 dedupe 冲突时返回现有任务。"""
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             return await self.create_or_get_in_session(session, task_id, data)
 
     async def fail_pending(
@@ -138,7 +137,7 @@ class TaskCRUD:
         now: datetime | None = None,
     ) -> bool:
         """把无法重建的 pending Task 明确收敛为失败。"""
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             record = await self._lock_task(session, task_id)
             current_time = await self._current_time(session, now)
             if record is None or record.status != "pending":
@@ -163,7 +162,7 @@ class TaskCRUD:
         now: datetime | None = None,
     ) -> TaskRecord | None:
         """持久化取消意图；未执行任务直接收敛为 cancelled。"""
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             record = await self._lock_task(session, task_id)
             current_time = await self._current_time(session, now)
             if record is None or record.status in TERMINAL_TASK_STATUSES:
@@ -195,7 +194,7 @@ class TaskCRUD:
         if lease_seconds <= 0:
             raise ValueError("lease_seconds 必须大于 0")
 
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             if max_running is not None:
                 if max_running <= 0:
                     raise ValueError("max_running 必须大于 0")
@@ -268,7 +267,7 @@ class TaskCRUD:
         now: datetime | None = None,
     ) -> tuple[bool, bool]:
         """仅允许当前且未过期的 owner 续租，并返回取消意图。"""
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             record = await self._lock_task(session, task_id)
             current_time = await self._current_time(session, now)
             if not self._is_live_owner(record, worker_id=worker_id, now=current_time):
@@ -287,7 +286,7 @@ class TaskCRUD:
         operation: Callable[[Any, TaskRecord], Awaitable[None]],
     ) -> bool:
         """在当前 owner 的行锁事务中执行领域 checkpoint 写。"""
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             record = await self._lock_task(session, task_id)
             current_time = await self._current_time(session, None)
             if not self._is_live_owner(record, worker_id=worker_id, now=current_time):
@@ -308,7 +307,7 @@ class TaskCRUD:
         now: datetime | None = None,
     ) -> bool:
         """只有持有有效 lease 的 owner 可以更新进度、结果和消息。"""
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             record = await self._lock_task(session, task_id)
             current_time = await self._current_time(session, now)
             if not self._is_live_owner(record, worker_id=worker_id, now=current_time):
@@ -335,7 +334,7 @@ class TaskCRUD:
         """由当前 owner 提交终态并释放执行权。"""
         if status not in TERMINAL_TASK_STATUSES:
             raise ValueError(f"非法 Task 终态: {status}")
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             record = await self._lock_task(session, task_id)
             current_time = await self._current_time(session, now)
             if not self._is_live_owner(record, worker_id=worker_id, now=current_time):
@@ -375,7 +374,7 @@ class TaskCRUD:
         now: datetime | None = None,
     ) -> str | None:
         """优雅中断时明确失败并释放执行权。"""
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             record = await self._lock_task(session, task_id)
             current_time = await self._current_time(session, now)
             if not self._is_live_owner(record, worker_id=worker_id, now=current_time):
@@ -397,7 +396,7 @@ class TaskCRUD:
         now: datetime | None = None,
     ) -> list[tuple[str, str, int]]:
         """收敛失联 Task；返回 task_id、目标状态和 attempt。"""
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             current_time = await self._current_time(session, now)
             filters = [
                 TaskRecord.status == "running",
@@ -431,7 +430,7 @@ class TaskCRUD:
 
     async def prune_terminal(self, *, keep: int = 200) -> list[str]:
         """保留最近终态任务，并删除更旧摘要。"""
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             stale_ids = list(
                 (
                     await session.execute(
@@ -447,7 +446,7 @@ class TaskCRUD:
             return stale_ids
 
     async def delete_terminal(self, task_id: str) -> bool:
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             result = await session.execute(
                 delete(TaskRecord).where(
                     TaskRecord.id == task_id,
@@ -457,7 +456,7 @@ class TaskCRUD:
             return bool(result.rowcount)
 
     async def delete_all(self) -> None:
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             await session.execute(delete(TaskRecord))
 
     @staticmethod
@@ -497,4 +496,3 @@ class TaskCRUD:
         self._clear_execution(record, clear_dedupe=True)
         record.updated_at = now
         return record.status
-    

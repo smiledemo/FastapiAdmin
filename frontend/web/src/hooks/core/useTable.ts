@@ -49,16 +49,15 @@ type UnwrapAxiosResponse<T> = T extends AxiosResponse<infer D> ? D : T;
 type InferApiResponse<T> = T extends (params: any) => Promise<infer R>
   ? UnwrapAxiosResponse<R>
   : never;
-type InferRecordType<T> =
-  T extends ApiResponse<PageResult<infer U>>
+type InferRecordType<T> = T extends { data: PageResult<infer U> }
+  ? U
+  : T extends { data: (infer U)[] }
     ? U
-    : T extends ApiResponse<(infer U)[]>
+    : T extends PageResult<infer U>
       ? U
-      : T extends PageResult<infer U>
+      : T extends (infer U)[]
         ? U
-        : T extends (infer U)[]
-          ? U
-          : never;
+        : never;
 
 type PaginationState = {
   current: number;

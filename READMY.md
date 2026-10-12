@@ -24,6 +24,9 @@ git pull --no-rebase
 - 后端启动
 uv run main.py run --env=dev
 
+- worker启动
+uv run main.py worker --env=dev
+
 - 前端启动
 nvm use 20.19.0
 frontend/web

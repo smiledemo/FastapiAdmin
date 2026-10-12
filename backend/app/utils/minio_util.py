@@ -115,15 +115,15 @@ class MinioClient:
         }
         return content_types.get(ext, "application/octet-stream")
 
-    async def ensure_bucket(self, bucket_name: str, client: Minio | None = None) -> None:
+    def ensure_bucket(self, bucket_name: str, client: Minio | None = None) -> None:
         try:
             if client is None:
                 client = client = self._get_client()
-            exists = await asyncio.to_thread(client.bucket_exists, bucket_name)
+            exists = client.bucket_exists(bucket_name=bucket_name)
             if not exists:
                 if not settings.MINIO_AUTO_CREATE_BUCKET:
                     raise CustomException(msg=f"MinIO 存储桶不存在: {bucket_name}")
-                await asyncio.to_thread(client.make_bucket, bucket_name)
+                client.make_bucket(bucket_name=bucket_name)
                 logger.info("✅ MinIO 存储桶已创建: {}", bucket_name)
         except CustomException:
             raise
@@ -241,13 +241,17 @@ class MinioClient:
             content_type=file.content_type or "application/octet-stream",
         )
 
-    async def get_object_url(self, bucket_name: str, object_name: str, client: Minio | None = None) -> str:
-        """返回公开地址（如已配置）或私有对象的预签名下载地址。"""
-        public_endpoint = settings.MINIO_PUBLIC_ENDPOINT.strip().rstrip("/")
-        if public_endpoint:
-            if urlparse(public_endpoint).scheme not in {"http", "https"}:
-                raise CustomException(msg="MINIO_PUBLIC_ENDPOINT 必须以 http:// 或 https:// 开头")
-            return f"{public_endpoint}/{quote(bucket_name, safe='')}/{quote(object_name, safe='/')}"
+    async def get_object_url(
+        self,
+        bucket_name: str,
+        object_name: str,
+        client: Minio | None = None,
+        presigned: bool = False,
+    ) -> str:
+        """根据 ``presigned`` 返回对象的预签名地址或外部直链。"""
+        if not presigned:
+            endpoint = settings.EXTERNAL_MINIO_ENDPOINT.rstrip("/")
+            return f"{endpoint}/{bucket_name}/{object_name}"
 
         expires = settings.MINIO_PRESIGNED_URL_EXPIRES_SECONDS
         if expires <= 0:
@@ -267,7 +271,7 @@ class MinioClient:
     async def get_download_url(self, file_path: str) -> str:
         """由内部 ``minio://bucket/object`` 引用生成可下载地址。"""
         bucket_name, object_name = self._parse_file_path(file_path)
-        return await self.get_object_url(bucket_name, object_name)
+        return await self.get_object_url(bucket_name, object_name, presigned=True)
 
     async def delete_file(self, file_path: str) -> None:
         """删除内部引用对应的对象。"""

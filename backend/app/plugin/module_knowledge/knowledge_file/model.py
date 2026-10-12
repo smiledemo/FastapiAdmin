@@ -51,8 +51,8 @@ class KnowledgeFilesModel(ModelMixin, UserMixin, TenantMixin):
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True, comment="处理错误信息")
     processing_task_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     processing_owner: Mapped[str | None] = mapped_column(String(128), nullable=True)
-    created_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    updated_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    updated_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=utc_now)
     updated_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True, default=utc_now, onupdate=utc_now

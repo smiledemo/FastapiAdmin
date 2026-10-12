@@ -31,19 +31,17 @@ class KnowledgeFilesCRUD(CRUDBase[KnowledgeFilesModel, KnowledgeFilesCreateSchem
         if not normalized_filename:
             return []
 
-
-        stmt = select(KnowledgeFilesModel).where(
-                            KnowledgeFilesModel.kb_id == kb_id, 
-                            KnowledgeFilesModel.is_folder.is_(False),
-                            func.lower(KnowledgeFilesModel.filename) == normalized_filename.lower(),
-                            or_(KnowledgeFilesModel.status.is_(None), KnowledgeFilesModel.status != "failed"), ).limit(1)
-        
-        if self.auth.user and not self.auth.user.is_superuser and self.auth.tenant_id is not None:
-            stmt = stmt.where(KnowledgeFilesModel.tenant_id == self.auth.tenant_id)
-        
-        result = await self.db.execute(stmt)
-            
-        return result.scalar_one_or_none() is not None
+        result = await self.db.execute(
+            select(KnowledgeFilesModel)
+            .where(
+                KnowledgeFilesModel.kb_id == kb_id,
+                KnowledgeFilesModel.is_folder.is_(False),
+                func.lower(KnowledgeFilesModel.filename) == normalized_filename.lower(),
+                or_(KnowledgeFilesModel.status.is_(None), KnowledgeFilesModel.status != "failed"),
+            )
+            .order_by(KnowledgeFilesModel.created_at.desc())
+        )
+        return list(result.scalars().all())
 
     async def get_by_file_id_for_kb(self, kb_id: str, file_id: str) -> KnowledgeFilesModel | None:
         """在已完成知识库授权后，按知识库范围查询文件。"""
@@ -102,6 +100,30 @@ class KnowledgeFilesCRUD(CRUDBase[KnowledgeFilesModel, KnowledgeFilesCreateSchem
 
 class KnowledgeFilesMapper:
     """ 无auth操作kb_file"""
+
+    _writable_fields = {
+        "kb_id",
+        "parent_id",
+        "filename",
+        "original_filename",
+        "file_type",
+        "path",
+        "minio_url",
+        "markdown_file",
+        "status",
+        "content_hash",
+        "file_size",
+        "chunk_count",
+        "token_count",
+        "content_type",
+        "processing_params",
+        "is_folder",
+        "error_message",
+        "processing_task_id",
+        "processing_owner",
+        "created_by",
+        "updated_by",
+    }
 
     @staticmethod
     async def fail_task_processing_in_session(

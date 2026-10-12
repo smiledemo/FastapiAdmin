@@ -64,6 +64,7 @@ dependencies = [
     "mdit-py-plugins>=0.6.1",
     "scikit-learn>=1.9.1",
     "json-repair>=0.63.5",
+    "onnxruntime>=1.31.0",
 ]
 
 [dependency-groups]

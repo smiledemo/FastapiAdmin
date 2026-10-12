@@ -110,9 +110,9 @@ async def resolve_ocr_task_params(
     elif db is None:
 
         async with async_db_session() as session:
-            kwargs = await _build_processor_kwargs(session, engine_id)
+            kwargs = await _build_processor_kwargs(engine_id)
     else:
-        kwargs = await _build_processor_kwargs(db, engine_id)
+        kwargs = await _build_processor_kwargs(engine_id)
 
     resolved["_ocr_processor_kwargs"] = kwargs
     return resolved

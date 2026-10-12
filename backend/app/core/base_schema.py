@@ -47,6 +47,14 @@ class UserBySchema(BaseModel):
     deleted_id: int | None = Field(default=None, description="删除人ID")
     deleted_by: CommonSchema | None = Field(default=None, description="删除人信息")
 
+class UserIdSchema(BaseModel):
+    """通用创建模型，包含基础字段和审计字段"""
+
+    model_config = ConfigDict(from_attributes=True)
+    created_id: int | None = Field(default=None, description="创建人ID")
+    updated_id: int | None = Field(default=None, description="更新人ID")
+    deleted_id: int | None = Field(default=None, description="删除人ID")
+
 
 class TenantBySchema(BaseModel):
     """租户嵌套出参（不再使用扁平 tenant_id / tenant_name / tenant_code）"""

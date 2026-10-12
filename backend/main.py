@@ -80,6 +80,36 @@ def run(
 
 
 @fastapiadmin_cli.command(
+    name="worker",
+    help="启动知识库等持久异步任务 worker, 运行 python main.py worker --env=dev",
+)
+def worker(
+    env: Annotated[
+        EnvironmentEnum, typer.Option("--env", help="运行环境 (dev, prod)")
+    ] = EnvironmentEnum.DEV,
+) -> None:
+    """按指定环境启动 ARQ 持久任务 worker。"""
+    os.environ["ENVIRONMENT"] = env.value
+    from arq import run_worker
+
+    from app.config import setting as setting_module
+
+    # main 模块导入时全局 settings 已初始化；worker 必须在加载配置类前按 CLI
+    # 选择的环境重新绑定，否则 --env=prod 仍可能沿用默认 dev 配置。
+    setting_module.get_settings.cache_clear()
+    # Settings.model_config 在 main 模块首次导入时已经求值，仅设置 ENVIRONMENT
+    # 无法改变其中旧的 env_file；这里显式传入目标环境文件，避免回落到默认 MySQL。
+    setting_module.settings = setting_module.Settings(
+        _env_file=setting_module.ENV_DIR / f".env.{env.value}",
+        _env_file_encoding="utf-8",
+    )
+    from app.ai_services.worker import WorkerSettings
+
+    typer.secho(message="FastapiAdmin 持久任务 worker 启动", fg=typer.colors.GREEN)
+    run_worker(WorkerSettings)
+
+
+@fastapiadmin_cli.command(
     name="revision",
     help="生成新的 Alembic 迁移脚本, 运行 python main.py revision --env=dev",
 )

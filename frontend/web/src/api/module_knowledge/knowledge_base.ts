@@ -116,6 +116,40 @@ const KnowledgeBaseAPI = {
       method: "get",
     });
   },
+
+  /** 上传单个知识库文件，返回后续创建文档所需的存储信息。 */
+  uploadDocumentFile(kbId: string, file: File, onProgress?: (percentage: number) => void) {
+    const body = new FormData();
+    body.append("file", file);
+    return request<ApiResponse<KnowledgeFileUploadResult>>({
+      url: `${API_PATH}/files/upload`,
+      method: "post",
+      params: { kb_id: kbId },
+      data: body,
+      headers: { "Content-Type": "multipart/form-data" },
+      onUploadProgress: (event) => {
+        const percentage = event.total ? Math.round((event.loaded / event.total) * 100) : 0;
+        onProgress?.(Math.min(percentage, 100));
+      },
+    });
+  },
+
+  /** 将已上传的文件提交到知识库进行解析和可选的自动入库。 */
+  addDocuments(kbId: string, body: AddKnowledgeDocumentsBody) {
+    return request<ApiResponse<AddKnowledgeDocumentsResult>>({
+      url: `${API_PATH}/databases/${kbId}/documents`,
+      method: "post",
+      data: body,
+    });
+  },
+
+  /** 查询知识库文档处理任务状态。 */
+  getDocumentTask(kbId: string, taskId: string) {
+    return request<ApiResponse<KnowledgeDocumentTask>>({
+      url: `${API_PATH}/databases/${kbId}/tasks/${taskId}`,
+      method: "get",
+    });
+  },
 };
 
 export default KnowledgeBaseAPI;
@@ -222,6 +256,50 @@ export interface KnowledgeDocument extends BaseType {
   is_folder?: boolean;
   error_message?: string;
   created_time?: string;
+}
+
+export interface KnowledgeFileUploadResult {
+  file_path: string;
+  minio_path?: string;
+  content_hash: string;
+  size: number;
+  filename: string;
+  original_filename?: string;
+  has_same_name?: boolean;
+}
+
+export interface AddKnowledgeDocumentsBody {
+  items: string[];
+  params: {
+    content_type: "file";
+    content_hashes: Record<string, string>;
+    file_sizes: Record<string, number>;
+    ocr_engine?: string;
+    auto_index: boolean;
+  };
+}
+
+export interface AddKnowledgeDocumentsResult {
+  message?: string;
+  status?: string;
+  task_id?: string | number;
+}
+
+export interface KnowledgeDocumentTask {
+  id: string;
+  name: string;
+  type: string;
+  status: "pending" | "running" | "success" | "failed" | "cancelled" | string;
+  progress: number;
+  message?: string;
+  error?: string;
+  result?: {
+    submitted?: number;
+    failed?: number;
+    items?: Array<Record<string, unknown>>;
+  };
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface OcrEngineOption {

@@ -27,7 +27,7 @@ async def finalize_task_failure(session, record, error: str) -> None:
         definition = get_failure_task_definition(record.type, handler_version)
     except ValueError:
         logger.error(
-            "Cannot finalize unknown durable task: task_id=%s, type=%s, handler_version=%s",
+            "Cannot finalize unknown durable task: task_id={}, type={}, handler_version={}",
             record.id,
             record.type,
             handler_version,
@@ -57,7 +57,7 @@ async def publish_pending_tasks(*, limit: int = 200) -> list[str]:
         try:
             get_task_definition(record.type)
         except ValueError as exc:
-            logger.error("Cannot publish unknown durable task: task_id=%s, type=%s", record.id, record.type)
+            logger.error("Cannot publish unknown durable task: task_id={}, type={}", record.id, record.type)
             await repository.fail_pending(record.id, error=str(exc))
             continue
         handler_version = 1 if record.handler_version is None else int(record.handler_version)
@@ -74,7 +74,7 @@ async def publish_pending_tasks(*, limit: int = 200) -> list[str]:
             get_task_definition(record.type, handler_version)
         except ValueError as exc:
             error = str(exc)
-            logger.error("Cannot rebuild durable task: task_id=%s, type=%s", record.id, record.type)
+            logger.error("Cannot rebuild durable task: task_id={}, type={}", record.id, record.type)
             try:
                 failure_definition = get_failure_task_definition(record.type, handler_version)
             except ValueError:

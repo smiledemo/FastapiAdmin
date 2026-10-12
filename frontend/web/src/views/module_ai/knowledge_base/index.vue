@@ -448,6 +448,7 @@ const formData = ref<KnowledgeBaseForm & { chunk_preset_id?: string }>({
 
 const rules = reactive({
   name: [{ required: true, message: "请填写知识库名称", trigger: "blur" }],
+  description: [{ required: true, message: "请填写知识库描述", trigger: "blur" }],
   kb_type: [{ required: true, message: "请选择知识库类型", trigger: "change" }],
   embedding_model_spec: [{ required: true, message: "请选择嵌入模型", trigger: "change" }],
   chunk_preset_id: [{ required: true, message: "请选择分块策略", trigger: "change" }],

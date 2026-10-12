@@ -233,12 +233,14 @@ class Settings(BaseSettings):
     MINIO_ACCESS_KEY: str = ""
     MINIO_SECRET_KEY: str = ""
     MINIO_SECURE: bool = False
-    MINIO_BUCKET: str = "fastapiadmin"
+    MINIO_BUCKET: str = "knowledgebases"
     # 配置后上传结果使用此地址拼接对象 URL；留空则返回预签名 URL。
     MINIO_PUBLIC_ENDPOINT: str = ""
     MINIO_PRESIGNED_URL_EXPIRES_SECONDS: int = 3600
     # 桶不存在时自动创建；生产环境可关闭并由运维预先创建、授权。
     MINIO_AUTO_CREATE_BUCKET: bool = True
+    # 对外访问地址
+    EXTERNAL_MINIO_ENDPOINT: str =""
     # 所有对象的可选统一前缀，例如 "prod"；不能包含 ".."。
     MINIO_OBJECT_PREFIX: str = ""
 

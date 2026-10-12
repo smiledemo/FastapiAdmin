@@ -91,7 +91,7 @@ def handle_exception(app: FastAPI) -> None:
     async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError) -> JSONResponse:
         exc_type = type(exc).__name__
         logger.error(
-            "[数据库异常] %s %s | type=%s | detail=%s",
+            "[数据库异常] {} {} | type={} | detail={}",
             request.method, request.url.path, exc_type, exc,
         )
 

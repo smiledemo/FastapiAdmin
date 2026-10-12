@@ -41,7 +41,7 @@ async def fail_knowledge_file_task(session, task_record, error: str) -> None:
         error=error,
     )
     logger.info(
-        "Knowledge file task failure converged: task_id=%s, affected=%s",
+        "Knowledge file task failure converged: task_id={}, affected={}",
         task_record.id,
         affected,
     )
@@ -91,7 +91,7 @@ async def run_knowledge_ingest(context: TaskContext) -> dict:
                     }
                 )
             except Exception as exc:
-                logger.error("添加文件记录失败 %s: %s", item, exc)
+                logger.error("添加文件记录失败 {}: {}", item, exc)
                 error_type = "timeout" if isinstance(exc, TimeoutError) else "add_failed"
                 error_message = "添加超时" if isinstance(exc, TimeoutError) else "添加记录失败"
                 processed_items[index - 1] = {
@@ -119,7 +119,7 @@ async def run_knowledge_ingest(context: TaskContext) -> dict:
                 if not auto_index or file_meta.get("status") != "parsed":
                     processed_items[record["index"]] = file_meta
             except Exception as exc:
-                logger.error("解析文件失败 %s (file_id=%s): %s", record["item"], record["file_id"], exc)
+                logger.error("解析文件失败 {} (file_id={}): {}", record["item"], record["file_id"], exc)
                 error_type = "timeout" if isinstance(exc, TimeoutError) else "parse_failed"
                 error_message = "解析超时" if isinstance(exc, TimeoutError) else "解析失败"
                 processed_items[record["index"]] = {
@@ -152,7 +152,7 @@ async def run_knowledge_ingest(context: TaskContext) -> dict:
                         **processing_owner,
                     )
                 except Exception as exc:
-                    logger.error("自动入库失败 %s (file_id=%s): %s", record["item"], record["file_id"], exc)
+                    logger.error("自动入库失败 {} (file_id={}): {}", record["item"], record["file_id"], exc)
                     processed_items[record["index"]] = {
                         "item": record["item"],
                         "status": "failed",
@@ -244,7 +244,7 @@ async def _run_file_ids(context: TaskContext, *, action: str) -> dict:
                 )
             processed_items.append(result)
         except Exception as exc:
-            logger.error("%s failed for %s: %s", label, file_id, exc)
+            logger.error("{} failed for {}: {}", label, file_id, exc)
             processed_items.append({"file_id": file_id, "status": "failed", "error": str(exc)})
 
     await context.raise_if_cancelled()
@@ -297,7 +297,7 @@ async def _run_pending_files(context: TaskContext, *, action: str) -> dict:
                         try:
                             await KnowledgeBasesService.update_file_params(kb_id, file_id, params, operator_id=operator_id)
                         except Exception as exc:
-                            logger.error("Failed to update params for pending parse file %s: %s", file_id, exc)
+                            logger.error("Failed to update params for pending parse file {}: {}", file_id, exc)
                     result = await KnowledgeBasesService.parse_file(
                         kb_id,
                         file_id,
@@ -317,7 +317,7 @@ async def _run_pending_files(context: TaskContext, *, action: str) -> dict:
                 _append_result_sample(result_items, result)
             except Exception as exc:
                 failed_count += 1
-                logger.error("Pending %s failed for %s: %s", action, file_id, exc)
+                logger.error("Pending {} failed for {}: {}", action, file_id, exc)
                 _append_result_sample(
                     result_items,
                     {"file_id": file_id, "status": "failed", "error": str(exc)},

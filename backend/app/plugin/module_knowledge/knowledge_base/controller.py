@@ -2,7 +2,7 @@
 
 import asyncio
 import os
-from time import time
+import time
 from tkinter import N
 import traceback
 from typing import Annotated
@@ -320,7 +320,9 @@ async def get_ocr_engine_options(
 ) -> JSONResponse:
     """返回所有代码支持的 OCR 方法和默认项。"""
 
-    return SuccessResponse(data=get_ocr_options())
+    # get_ocr_options 会异步读取系统配置，必须先等待结果再交给响应模型序列化；
+    # 否则 FastAPI 会尝试序列化 coroutine，并抛出 "coroutine object is not iterable"。
+    return SuccessResponse(data=await get_ocr_options(auth.db))
 
 @KnowledgeBasesRouter.get("/ocr/health")
 async def get_ocr_health(
@@ -471,17 +473,6 @@ async def add_documents(
 
     params = _ensure_document_params(params)
     content_type = params.get("content_type", "file")
-    # # 自动入库参数
-    # auto_index = params.get("auto_index", False)
-    # indexing_params = {}
-    # # 分块策略
-    # chunk_preset_id = params.get("chunk_preset_id")
-    # if chunk_preset_id:
-    #     indexing_params["chunk_preset_id"] = chunk_preset_id
-
-    # chunk_parser_config = params.get("chunk_parser_config")
-    # if isinstance(chunk_parser_config, dict):
-    #     indexing_params["chunk_parser_config"] = chunk_parser_config
 
     if content_type == "url":
         raise CustomException(status_code=400, msg="URL 处理方式已变更，请使用 fetch-url 接口先获取内容")
@@ -512,3 +503,20 @@ async def add_documents(
     except Exception as e:  # noqa: BLE001
         logger.error(f"Failed to enqueue {content_type}s: {e}, {traceback.format_exc()}")
         raise HTTPException(status_code=500, detail=f"Failed to enqueue task: {e}")
+
+
+@KnowledgeBasesRouter.get("/databases/{kb_id}/tasks/{task_id}")
+async def get_document_task(
+    kb_id: Annotated[str, Path(description="知识库 ID")],
+    task_id: Annotated[str, Path(description="任务 ID")],
+    auth: Annotated[AuthSchema, Depends(AuthPermission([]))],
+) -> JSONResponse:
+    """查询当前知识库的文档处理任务状态。"""
+    await KnowledgeBaseAccessService.require_by_kb_id(auth, kb_id, ResourcePermission.MANAGE)
+    task = await tasker.get_task(task_id)
+    if task is None or task.get("type") != "knowledge_ingest":
+        raise CustomException(status_code=404, msg="文档处理任务不存在")
+    payload = task.get("payload") or {}
+    if payload.get("kb_id") != kb_id:
+        raise CustomException(status_code=404, msg="文档处理任务不存在")
+    return SuccessResponse(data=task, msg="文档处理任务查询成功")
