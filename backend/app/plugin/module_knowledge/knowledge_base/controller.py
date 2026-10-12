@@ -1,29 +1,37 @@
 # -*- coding: utf-8 -*-
 
+import asyncio
+import os
+from time import time
 from tkinter import N
+import traceback
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, UploadFile, Body, Path, Query
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, Body, Path, Query
 from fastapi.responses import StreamingResponse, JSONResponse
 from redis.asyncio.client import Redis
 
 from app.ai_services.ocr_service import check_all_ocr_health, get_ocr_options
+from app.ai_services.task_service import TaskContext, tasker
 from app.common.response import SuccessResponse, StreamResponse
 from app.core.dependencies import AuthPermission, redis_getter
 from app.core.base_schema import AuthSchema
 from app.core.base_params import PaginationQueryParam
 from app.core.exceptions import CustomException
 from app.plugin.module_knowledge.knowledge_file.service import KnowledgeFilesService
-from app.plugin.module_knowledge.parser.unified import SUPPORTED_FILE_EXTENSIONS
+from app.plugin.module_knowledge.parser.capabilities import SUPPORTED_FILE_EXTENSIONS, is_supported_file_extension
 from app.plugin.module_knowledge.permissions.resource_permission import ResourcePermission
+from app.plugin.module_knowledge.permissions.knowledge_access import KnowledgeBaseAccessService
+from app.plugin.module_knowledge.utils.kb_utils import calculate_content_hash, is_minio_url
 from app.plugin.module_knowledge.utils.knowledge_response import serialize_knowledge_base
 from app.utils.common_util import bytes2file_response
 from app.core.logger import logger
 from app.core.base_schema import BatchSetAvailable
+from app.utils.upload_utils import MAX_UPLOAD_SIZE_BYTES, read_upload_with_limit
+from app.utils.minio_util import minio_client
 
 from .service import KnowledgeBasesService
 from .schema import KnowledgeBasesCreateSchema, KnowledgeBasesUpdateSchema, KnowledgeBasesQueryParam
-from ..knowledge_share.crud import KnowledgeShareCRUD
 
 # 动态路由容器前缀由 module_xxx 决定（discover: module_xxx -> /xxx）
 # 对齐 module_example/demo：业务路由前缀固定为 /{module_name}
@@ -258,27 +266,6 @@ async def list_documents(
     recursive: bool | None = Query(False, description="是否跨目录筛选"),
     auth: AuthSchema = Depends(AuthPermission(["module_knowledge_bases:documents:get"]))
 ) -> JSONResponse:
-    # 校验知识库是否存在
-    result_dict = await KnowledgeBasesService.detail_knowledge_bases_by_kb_id_service(auth=auth, kb_id=kb_id)
-    if not result_dict:
-        raise CustomException(msg=f"知识库 {kb_id} 不存在")
-    # 校验当前用户是否有当前知识库的权限（创建人和被授权管理的人员knowledge_base_share）
-    current_user = auth.get_user()
-    current_user_id = current_user.id if current_user else None
-    is_creator = current_user_id is not None and result_dict.get("created_id") == current_user_id
-    manage_shares = await KnowledgeShareCRUD(auth).list_by_kb_crud(kb_id=result_dict["id"])
-    has_manage_permission = any(
-        share.scope == "manage"
-        and (
-            share.access_level == "global"
-            or (share.access_level == "department" and share.dept_id == getattr(current_user, "dept_id", None))
-            or (share.access_level == "user" and current_user_id is not None and share.user_uid == str(current_user_id))
-        )
-        for share in manage_shares
-    )
-    if not is_creator and not has_manage_permission:
-        raise CustomException(msg="您没有当前知识库的管理权限")
-
     result_dict = await KnowledgeFilesService.list_document_files(
         auth=auth, kb_id=kb_id, parent_id=parent_id, status=status,
         keyword=keyword, page=page, page_size=page_size,
@@ -342,3 +329,186 @@ async def get_ocr_health(
     """供登录用户使用当前有效配置检查全部 OCR 方法。"""
 
     return SuccessResponse(data={"health": await check_all_ocr_health()})
+
+@KnowledgeBasesRouter.post("/files/upload")
+async def upload_file(
+    file: UploadFile = File(...),
+    kb_id: str | None = Query(None, description="kb_id"),
+    auth: AuthSchema = Depends(AuthPermission())
+) -> JSONResponse:
+    """上传文件"""
+    if not file.filename:
+        raise CustomException(status_code=400, msg="No selected file")
+    if not kb_id:
+        raise CustomException(status_code=400, msg="kb_id is required")
+    await KnowledgeBaseAccessService.require_by_kb_id(
+        auth, kb_id, ResourcePermission.MANAGE
+    )
+    ext = os.path.splitext(file.filename)[1].lower()
+
+    if not is_supported_file_extension(file.filename):
+        raise CustomException(status_code=400, msg=f"Unsupported file type: {ext}")
+
+    basename, ext = os.path.splitext(file.filename)
+    # 直接使用原始文件名（小写）
+    filename = f"{basename}{ext}".lower()
+
+    try:
+        file_bytes = await read_upload_with_limit(
+            file,
+            max_size_bytes=MAX_UPLOAD_SIZE_BYTES,
+            too_large_message="文件过大，当前仅支持 100 MB 以内的文件",
+        )
+    except ValueError as e:
+        raise CustomException(status_code=400, msg=str(e))
+
+    content_hash = await calculate_content_hash(file_bytes)
+
+    file_exists = await KnowledgeFilesService.file_existed_in_db(
+        auth=auth, kb_id=kb_id, content_hash=content_hash
+    )
+    if file_exists:
+        raise CustomException(
+            status_code=409,
+            msg="数据库中已经存在了相同内容文件，File with the same content already exists in this database",
+        )
+
+    # 直接上传到MinIO，添加时间戳区分版本
+    timestamp = int(time.time() * 1000)
+    minio_filename = f"{basename}_{timestamp}{ext}"
+
+    bucket_name = minio_client.KB_BUCKETS["documents"]
+    folder = kb_id if kb_id else "unknown"
+    object_name = f"{folder}/upload/{minio_filename}"
+
+    minio_result = await minio_client.aupload_file(
+        bucket_name=bucket_name,
+        object_name=object_name,
+        data=file_bytes
+    )
+
+    # 检测同名文件（基于原始文件名）
+    same_name_files = await KnowledgeFilesService.get_same_name_files(auth, kb_id, filename)
+    has_same_name = len(same_name_files) > 0
+
+    return SuccessResponse(data={
+        "message": "File successfully uploaded",
+        "file_path": minio_result.url,  # MinIO路径作为主要路径
+        "minio_path": minio_result.url,  # MinIO路径
+        "kb_id": kb_id,
+        "content_hash": content_hash,
+        "filename": filename,  # 原始文件名（小写）
+        "original_filename": basename,  # 原始文件名（去掉后缀）
+        "size": len(file_bytes),
+        "minio_filename": minio_filename,  # MinIO中的文件名（带时间戳）
+        "object_name": object_name,
+        "bucket_name": bucket_name,  # MinIO存储桶名称
+        "same_name_files": same_name_files,  # 同名文件列表
+        "has_same_name": has_same_name,  # 是否包含同名文件标志
+    })
+
+def _ensure_document_params(params: dict | None) -> dict:
+    if params is None:
+        return {}
+    if not isinstance(params, dict):
+        raise CustomException(status_code=400, detail="params must be an object")
+    return params
+
+def _validate_uploaded_document_items(items: list[str], params: dict) -> None:
+    """ 校验参数的完整性 """
+    if not items:
+        raise CustomException(status_code=400, msg="items must not be empty")
+
+    content_hashes = params.get("content_hashes")
+    if content_hashes is not None and not isinstance(content_hashes, dict):
+        raise CustomException(status_code=400, msg="params.content_hashes must be an object")
+
+    file_sizes = params.get("file_sizes")
+    if file_sizes is not None and not isinstance(file_sizes, dict):
+        raise CustomException(status_code=400, msg="params.file_sizes must be an object")
+
+    preprocessed_map = params.get("_preprocessed_map")
+    if preprocessed_map is not None and not isinstance(preprocessed_map, dict):
+        raise CustomException(status_code=400, msg="params._preprocessed_map must be an object")
+
+    for item in items:
+        if not isinstance(item, str) or not item.strip():
+            raise CustomException(status_code=400, msg="items must only contain non-empty strings")
+        if not is_minio_url(item):
+            raise CustomException(status_code=400, msg="File source must be a MinIO URL")
+
+        has_content_hash = isinstance(content_hashes, dict) and bool(content_hashes.get(item))
+        preprocessed = preprocessed_map.get(item) if isinstance(preprocessed_map, dict) else None
+        has_preprocessed_hash = isinstance(preprocessed, dict) and bool(preprocessed.get("content_hash"))
+        if not has_content_hash and not has_preprocessed_hash:
+            raise CustomException(status_code=400, msg=f"Missing content_hash for file: {item}")
+
+@KnowledgeBasesRouter.post("/databases/{kb_id}/documents")
+async def add_documents(
+    redis: Annotated[Redis, Depends(redis_getter)],
+    kb_id: str = Path(..., description="kb_id"),
+    items: list[str] = Body(...),
+    params: dict = Body(...),
+    auth: AuthSchema = Depends(AuthPermission([]))
+) -> JSONResponse:
+    """添加文档到知识库（上传 -> 解析 -> 可选入库）
+    
+    参数：
+    - items: 上传的文件url列表
+    - params: 
+        - content_hashes(key:文件名, value: 哈希值)
+        - file_sizes(key: 文件名, value: 文件大小)
+        - ocr_engine
+        - auto_index
+        - chunk_parser_config: chunk_token_num、delimiter(分隔符)、overlapped_percent(重叠比例)
+
+    """
+
+    logger.debug(f"Add documents for kb_id {kb_id}: {items} {params=}")
+    base_info = await KnowledgeBaseAccessService.require_by_kb_id(
+        auth, kb_id, ResourcePermission.MANAGE
+    )
+
+    params = _ensure_document_params(params)
+    content_type = params.get("content_type", "file")
+    # # 自动入库参数
+    # auto_index = params.get("auto_index", False)
+    # indexing_params = {}
+    # # 分块策略
+    # chunk_preset_id = params.get("chunk_preset_id")
+    # if chunk_preset_id:
+    #     indexing_params["chunk_preset_id"] = chunk_preset_id
+
+    # chunk_parser_config = params.get("chunk_parser_config")
+    # if isinstance(chunk_parser_config, dict):
+    #     indexing_params["chunk_parser_config"] = chunk_parser_config
+
+    if content_type == "url":
+        raise CustomException(status_code=400, msg="URL 处理方式已变更，请使用 fetch-url 接口先获取内容")
+    if content_type != "file":
+        raise CustomException(status_code=400, msg=f"Unsupported content_type: {content_type}")
+
+    _validate_uploaded_document_items(items, params)
+
+    try:
+        task = await tasker.enqueue(
+            name=f"知识库文档处理 ({base_info.name})",
+            task_type="knowledge_ingest",
+            payload={
+                "kb_id": kb_id,
+                "items": items,
+                "params": params,
+                "content_type": content_type,
+                "operator_id": auth.get_user().id,
+            },
+        )
+        return SuccessResponse(data={
+            "message": "任务已提交，请在任务中心查看进度",
+            "status": "queued",
+            "task_id": task.id,
+        })
+    except HTTPException:
+        raise
+    except Exception as e:  # noqa: BLE001
+        logger.error(f"Failed to enqueue {content_type}s: {e}, {traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"Failed to enqueue task: {e}")

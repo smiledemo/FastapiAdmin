@@ -6,8 +6,10 @@ FastAPI 的事件循环中执行阻塞网络 I/O。对象默认保持私有，�
 
 import asyncio
 import io
+from io import BytesIO
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+import mimetypes
 from pathlib import Path
 from urllib.parse import quote, urlparse
 
@@ -20,6 +22,10 @@ from app.core.exceptions import CustomException
 from app.core.logger import logger
 from app.utils.upload_util import UploadUtil
 
+class StorageError(Exception):
+    """存储相关异常基类"""
+
+    pass
 
 @dataclass(frozen=True)
 class MinioUploadResult:
@@ -37,6 +43,15 @@ class MinioUploadResult:
 
 class MinioClient:
     """项目级 MinIO 异步门面。"""
+
+    PUBLIC_READ_BUCKETS = {"public"}
+
+    # 知识库相关的 bucket 名称
+    KB_BUCKETS = {
+        "documents": "knowledgebases",
+        "parsed": "knowledgebases",
+        "images": "public",
+    }
 
     @staticmethod
     def _get_client() -> Minio:
@@ -79,8 +94,31 @@ class MinioClient:
             raise CustomException(msg="非法的 MinIO 文件路径")
         return parsed.netloc, object_name
 
-    async def _ensure_bucket(self, client: Minio, bucket_name: str) -> None:
+    def _guess_content_type(self, object_name: str) -> str:
+        """根据文件名猜测 MIME 类型"""
+        guessed_type, _ = mimetypes.guess_type(object_name)
+        if guessed_type:
+            return guessed_type
+
+        ext = object_name.split(".")[-1].lower()
+        content_types = {
+            "md": "text/markdown",
+            "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "xls": "application/vnd.ms-excel",
+            "zip": "application/zip",
+            "webp": "image/webp",
+            "bmp": "image/bmp",
+            "tif": "image/tiff",
+            "tiff": "image/tiff",
+        }
+        return content_types.get(ext, "application/octet-stream")
+
+    async def ensure_bucket(self, bucket_name: str, client: Minio | None = None) -> None:
         try:
+            if client is None:
+                client = client = self._get_client()
             exists = await asyncio.to_thread(client.bucket_exists, bucket_name)
             if not exists:
                 if not settings.MINIO_AUTO_CREATE_BUCKET:
@@ -113,7 +151,7 @@ class MinioClient:
 
         client = self._get_client()
         normalised_name = self._normalise_object_name(object_name)
-        await self._ensure_bucket(client, bucket_name)
+        await self.ensure_bucket(bucket_name,client)
         try:
             await asyncio.to_thread(
                 client.put_object,
@@ -133,6 +171,36 @@ class MinioClient:
         except Exception as exc:
             logger.error("MinIO 文件上传失败: {}", exc)
             raise CustomException(msg="MinIO 文件上传失败") from exc
+
+    def upload_file(
+        self, bucket_name: str, object_name: str, data: bytes, content_type: str | None = None
+    ) -> MinioUploadResult:
+        """上传文件到 MinIO"""
+        try:
+            self.ensure_bucket_exists(bucket_name=bucket_name)
+
+            resolved_content_type = content_type or self._guess_content_type(object_name)
+            data_stream = BytesIO(data)
+            result = self._get_client().put_object(
+                bucket_name=bucket_name,
+                object_name=object_name,
+                data=data_stream,
+                length=len(data),
+                content_type=resolved_content_type,
+            )
+
+            assert result is not None
+            if bucket_name in self.PUBLIC_READ_BUCKETS:
+                url = f"{self.public_base_url}/{bucket_name}/{quote(object_name, safe='/')}"
+            else:
+                url = f"http://{self.public_endpoint}/{bucket_name}/{object_name}"
+
+            return MinioUploadResult(url, bucket_name, object_name)
+
+        except S3Error as e:
+            error_msg = f"上传文件 '{object_name}' 失败: {e}"
+            logger.error(error_msg)
+            raise StorageError(error_msg)
 
     async def upload_upload_file(
         self,
@@ -214,6 +282,39 @@ class MinioClient:
         except Exception as exc:
             logger.error("删除 MinIO 对象失败: {}", exc)
             raise CustomException(msg="删除 MinIO 文件失败") from exc
+
+    def stat_file(self, bucket_name: str, object_name: str) -> int | None:
+        """获取文件大小（字节），文件不存在时返回 None"""
+        try:
+            client = self._get_client()
+            stat = client.stat_object(bucket_name=bucket_name, object_name=object_name)
+            return stat.size
+        except S3Error as e:
+            if e.code == "NoSuchKey":
+                return None
+            raise CustomException(msg=f"获取文件信息失败: {e}")
+
+    async def astat_file(self, bucket_name: str, object_name: str) -> int | None:
+        """异步获取文件大小（字节），文件不存在时返回 None"""
+        return await asyncio.to_thread(self.stat_file, bucket_name, object_name)
+
+    async def adownload_file(self, bucket_name: str, object_name: str) -> bytes:
+        """异步下载文件"""
+        response = None
+        try:
+            response = await asyncio.to_thread(self._get_client().get_object, bucket_name=bucket_name, object_name=object_name)
+            data = await asyncio.to_thread(response.read)
+            logger.info(f"成功下载 '{object_name}' 从存储桶 '{bucket_name}'")
+            return data
+
+        except S3Error as e:
+            if e.code == "NoSuchKey":
+                raise StorageError(f"对象 '{object_name}' 在存储桶 '{bucket_name}' 中不存在")
+            raise StorageError(f"下载文件失败: {e}")
+        finally:
+            if response is not None:
+                response.close()
+                response.release_conn()
 
 
 minio_client = MinioClient()

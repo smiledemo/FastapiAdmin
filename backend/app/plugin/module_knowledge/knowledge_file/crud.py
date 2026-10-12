@@ -1,7 +1,17 @@
 # -*- coding: utf-8 -*-
 
+from typing import Any
+
+from sqlalchemy import func, or_, select, case, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.ai_services.model.models_business import TaskRecord
+from app.utils.datetime_utils import utc_now
+
 from app.core.base_crud import CRUDBase
-from app.core.base_schema import AuthSchema
+from app.core.database import async_db_session
+from app.core.base_schema import AuthSchema, PageResultSchema
+
 from .model import KnowledgeFilesModel
 from .schema import KnowledgeFilesCreateSchema, KnowledgeFilesUpdateSchema
 
@@ -17,3 +27,291 @@ class KnowledgeFilesCRUD(CRUDBase[KnowledgeFilesModel, KnowledgeFilesCreateSchem
         - auth (AuthSchema): 认证信息模型
         """
         super().__init__(model=KnowledgeFilesModel, auth=auth)
+
+
+    async def list_same_name_files(self, kb_id: str, filename: str) -> list[KnowledgeFilesModel]:
+        normalized_filename = filename.strip()
+        if not normalized_filename:
+            return []
+
+
+        stmt = select(KnowledgeFilesModel).where(
+                            KnowledgeFilesModel.kb_id == kb_id, 
+                            KnowledgeFilesModel.is_folder.is_(False),
+                            func.lower(KnowledgeFilesModel.filename) == normalized_filename.lower(),
+                            or_(KnowledgeFilesModel.status.is_(None), KnowledgeFilesModel.status != "failed"), ).limit(1)
+        
+        if self.auth.user and not self.auth.user.is_superuser and self.auth.tenant_id is not None:
+            stmt = stmt.where(KnowledgeFilesModel.tenant_id == self.auth.tenant_id)
+        
+        result = await self.db.execute(stmt)
+            
+        return result.scalar_one_or_none() is not None
+
+    async def get_by_file_id_for_kb(self, kb_id: str, file_id: str) -> KnowledgeFilesModel | None:
+        """在已完成知识库授权后，按知识库范围查询文件。"""
+        stmt = select(KnowledgeFilesModel).where(
+            KnowledgeFilesModel.kb_id == kb_id,
+            KnowledgeFilesModel.file_id == file_id,
+            KnowledgeFilesModel.is_deleted.is_(False),
+        )
+        if self.auth.user and not self.auth.user.is_superuser and self.auth.tenant_id is not None:
+            stmt = stmt.where(KnowledgeFilesModel.tenant_id == self.auth.tenant_id)
+        result = await self.db.execute(stmt)
+        return result.scalars().first()
+
+    async def page_by_kb_crud(
+        self,
+        *,
+        kb_id: str,
+        offset: int,
+        limit: int,
+        parent_id: str | None = None,
+        status: str | None = None,
+        keyword: str | None = None,
+    ) -> PageResultSchema:
+        """在已完成知识库授权后分页查询文件，不再叠加通用数据范围。"""
+        conditions = [
+            KnowledgeFilesModel.kb_id == kb_id,
+            KnowledgeFilesModel.is_deleted.is_(False),
+        ]
+        if parent_id is not None:
+            conditions.append(KnowledgeFilesModel.parent_id == parent_id)
+        if status:
+            conditions.append(KnowledgeFilesModel.status == status)
+        if keyword:
+            conditions.append(KnowledgeFilesModel.filename.like(f"%{keyword}%"))
+        if self.auth.user and not self.auth.user.is_superuser and self.auth.tenant_id is not None:
+            conditions.append(KnowledgeFilesModel.tenant_id == self.auth.tenant_id)
+
+        total = (await self.db.execute(
+            select(func.count()).select_from(KnowledgeFilesModel).where(*conditions)
+        )).scalar() or 0
+        result = await self.db.execute(
+            select(KnowledgeFilesModel)
+            .where(*conditions)
+            .order_by(KnowledgeFilesModel.file_type.asc(), KnowledgeFilesModel.id.asc())
+            .offset(offset)
+            .limit(limit)
+        )
+        return PageResultSchema(
+            page_no=offset // limit + 1 if limit else 1,
+            page_size=limit,
+            total=total,
+            has_next=offset + limit < total,
+            items=list(result.scalars().all()),
+        )
+
+class KnowledgeFilesMapper:
+    """ 无auth操作kb_file"""
+
+    @classmethod
+    def _sanitize_data(cls, data: dict[str, Any]) -> dict[str, Any]:
+        sanitized = {key: value for key, value in data.items() if key in cls._writable_fields}
+        if sanitized:
+            sanitized["updated_at"] = utc_now()
+        return sanitized
+
+    async def upsert_for_kb_crud(
+            self, file_id: str, data: dict
+        ) -> KnowledgeFilesModel:
+            """在已完成知识库管理授权后写入文件元数据。
+    
+            此方法刻意不调用基类 ``get/update``，因为共享管理员通常不满足
+            文件记录的通用数据范围；访问范围已由调用方的知识库授权确认。
+            """
+            sanitized_data = self._sanitize_data(data)
+            async with async_db_session() as session:
+                async with session.begin():
+                    result = await session.execute(select(KnowledgeFilesModel).where(KnowledgeFilesModel.file_id == file_id))
+                    existing = result.scalar_one_or_none()
+                    if existing is None:
+                        record = KnowledgeFilesModel(file_id=file_id, **sanitized_data)
+                        session.add(record)
+                        return record
+                    for key, value in sanitized_data.items():
+                        setattr(existing, key, value)
+                    return existing
+
+    async def query_kb_file_stats(self, kb_id: str, *, session: AsyncSession) -> dict[str, int]:
+        """在调用方事务中直接聚合文件统计，绕过读取缓存。"""
+        non_folder = KnowledgeFilesModel.is_folder.is_(False)
+        result = await session.execute(
+            select(
+                func.count(KnowledgeFilesModel.file_id).label("row_count"),
+                func.sum(case((non_folder, 1), else_=0)).label("file_count"),
+                func.sum(case((KnowledgeFilesModel.is_folder.is_(True), 1), else_=0)).label("folder_count"),
+                func.coalesce(func.sum(case((non_folder, KnowledgeFilesModel.file_size), else_=0)), 0).label("total_size"),
+                func.coalesce(func.sum(case((non_folder, KnowledgeFilesModel.chunk_count), else_=0)), 0).label("chunk_count"),
+                func.coalesce(func.sum(case((non_folder, KnowledgeFilesModel.token_count), else_=0)), 0).label("token_count"),
+                func.sum(case((non_folder & (KnowledgeFilesModel.status == "uploaded"), 1), else_=0)).label(
+                    "pending_parse_count"
+                ),
+                func.sum(case((non_folder & KnowledgeFilesModel.status.in_(["parsed", "error_indexing"]), 1), else_=0)).label(
+                    "pending_index_count"
+                ),
+                func.sum(
+                    case(
+                        (
+                            non_folder & KnowledgeFilesModel.status.in_(["processing", "waiting", "parsing", "indexing"]),
+                            1,
+                        ),
+                        else_=0,
+                    )
+                ).label("processing_count"),
+            ).where(KnowledgeFilesModel.kb_id == kb_id)
+        )
+        row = result.one()
+
+        return {
+            "row_count": int(row.row_count or 0),
+            "file_count": int(row.file_count or 0),
+            "folder_count": int(row.folder_count or 0),
+            "total_size": int(row.total_size or 0),
+            "chunk_count": int(row.chunk_count or 0),
+            "token_count": int(row.token_count or 0),
+            "pending_parse_count": int(row.pending_parse_count or 0),
+            "pending_index_count": int(row.pending_index_count or 0),
+            "processing_count": int(row.processing_count or 0),
+        }
+
+    async def get_by_file_id(self, file_id: str) -> KnowledgeFilesModel | None:
+        async with async_db_session() as session:
+            return await session.execute(select(KnowledgeFilesModel).where(KnowledgeFilesModel.file_id == file_id))
+        
+    async def update_fields_if_status(
+        self,
+        *,
+        kb_id: str,
+        file_id: str,
+        allowed_statuses: set[str],
+        data: dict[str, Any],
+        processing_task_id: str | None = None,
+        processing_owner: str | None = None,
+    ) -> KnowledgeFilesModel | None:
+        lease_task_id = processing_task_id or data.get("processing_task_id")
+        lease_owner = processing_owner or data.get("processing_owner")
+        sanitized_data = self._sanitize_data(data)
+        if not sanitized_data:
+            return await self.get_by_file_id(file_id)
+
+        filters = [
+            KnowledgeFilesModel.kb_id == kb_id,
+            KnowledgeFilesModel.file_id == file_id,
+            KnowledgeFilesModel.status.in_(sorted(allowed_statuses)),
+        ]
+        if processing_task_id is not None:
+            filters.append(KnowledgeFilesModel.processing_task_id == processing_task_id)
+        if processing_owner is not None:
+            filters.append(KnowledgeFilesModel.processing_owner == processing_owner)
+        async with async_db_session() as session:
+            async with session.begin():
+                if lease_task_id is not None and lease_owner is not None:
+                    task_record = await session.scalar(
+                        select(TaskRecord)
+                        .where(
+                            TaskRecord.id == lease_task_id,
+                            TaskRecord.status == "running",
+                            TaskRecord.worker_id == lease_owner,
+                        )
+                        .with_for_update()
+                    )
+                    if task_record is None:
+                        return None
+                    file_record = await session.scalar(select(KnowledgeFilesModel).where(*filters).with_for_update())
+                    if file_record is None:
+                        return None
+                    database_now = await session.scalar(select(func.timezone("utc", func.clock_timestamp())))
+                    if task_record.lease_expires_at is None or task_record.lease_expires_at <= database_now:
+                        return None
+                    for key, value in sanitized_data.items():
+                        setattr(file_record, key, value)
+                    await session.flush()
+                    return file_record
+
+                result = await session.execute(
+                    update(KnowledgeFilesModel).where(*filters).values(**sanitized_data).returning(KnowledgeFilesModel)
+                )
+                return result.scalar_one_or_none()
+
+    async def update_fields(
+        self,
+        *,
+        file_id: str,
+        data: dict[str, Any],
+        kb_id: str | None = None,
+    ) -> KnowledgeFilesModel | None:
+        sanitized_data = self._sanitize_data(data)
+        if not sanitized_data:
+            return await self.get_by_file_id(file_id)
+
+        filters = [KnowledgeFilesModel.file_id == file_id]
+        if kb_id:
+            filters.append(KnowledgeFilesModel.kb_id == kb_id)
+
+        async with async_db_session() as session:
+            result = await session.execute(select(KnowledgeFilesModel).where(*filters))
+            record = result.scalar_one_or_none()
+            if record is None:
+                return None
+            for key, value in sanitized_data.items():
+                setattr(record, key, value)
+            return record
+
+    async def list_file_ids_by_exact_statuses(
+        self,
+        *,
+        kb_id: str,
+        statuses: list[str],
+        after_file_id: str | None = None,
+        limit: int = 500,
+    ) -> list[str]:
+        normalized_statuses = [status for status in statuses if status]
+        if not normalized_statuses:
+            return []
+
+        normalized_limit = min(max(int(limit or 100), 1), 500)
+        filters = [
+            KnowledgeFilesModel.kb_id == kb_id,
+            KnowledgeFilesModel.is_folder.is_(False),
+            KnowledgeFilesModel.status.in_(normalized_statuses),
+        ]
+        if after_file_id:
+            filters.append(KnowledgeFilesModel.file_id > after_file_id)
+
+        async with async_db_session() as session:
+            result = await session.execute(
+                select(KnowledgeFilesModel.file_id)
+                .where(*filters)
+                .order_by(KnowledgeFilesModel.file_id.asc())
+                .limit(normalized_limit)
+            )
+            return [str(file_id) for file_id in result.scalars().all()]
+
+    async def detect_virtual_folder_data(self, kb_id: str) -> dict[str, int | bool]:
+        """检测仍以相对路径保存的历史文件记录。"""
+        path_record = KnowledgeFilesModel.filename.contains("/")
+        async with async_db_session() as session:
+            result = await session.execute(
+                select(
+                    func.count(KnowledgeFilesModel.file_id),
+                    func.coalesce(
+                        func.sum(
+                            func.length(KnowledgeFilesModel.filename)
+                            - func.length(func.replace(KnowledgeFilesModel.filename, "/", ""))
+                        ),
+                        0,
+                    ),
+                ).where(
+                    KnowledgeFilesModel.kb_id == kb_id,
+                    or_(KnowledgeFilesModel.is_folder.is_(False), KnowledgeFilesModel.is_folder.is_(None)),
+                    path_record,
+                )
+            )
+            file_count, remaining_steps = result.one()
+        count = int(file_count or 0)
+        return {
+            "has_virtual_folders": count > 0,
+            "file_count": count,
+            "remaining_steps": int(remaining_steps or 0),
+        }

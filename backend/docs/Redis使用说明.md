@@ -4,25 +4,180 @@
 
 ## 取得 Redis 客户端
 
-项目启动时创建一个 `redis.asyncio.Redis` 实例，保存至 `app.state.redis`。接口中使用依赖注入取得它：
+项目启动时只创建一个 `redis.asyncio.Redis` 实例，并保存到 `app.state.redis`。下面两种方式
+使用的都是这一个连接池；不要在业务代码中调用 `Redis.from_url()`，也不要使用同步 Redis
+客户端。
+
+### 1. Controller 通过 `Depends` 获取，再传给 Service
+
+这是项目现有 Controller 最常见的写法。`redis_getter` 从 `app.state.redis` 取出客户端，
+FastAPI 将它注入 Controller 参数；Controller 再把它传给 Service。
 
 ```python
+# controller.py
 from typing import Annotated
-from fastapi import APIRouter, Depends
+
+from fastapi import Depends
 from redis.asyncio.client import Redis
 
 from app.core.dependencies import redis_getter
-from app.core.redis_crud import RedisCURD
 
-router = APIRouter()
 
-@router.get("/example")
-async def example(redis: Annotated[Redis, Depends(redis_getter)]):
-    cache = RedisCURD(redis)
-    ...
+@router.post("/refresh/{user_id}")
+async def refresh_controller(
+    user_id: int,
+    redis: Annotated[Redis, Depends(redis_getter)],
+):
+    await ProfileService.refresh(redis, user_id)
 ```
 
-Service 方法则将 `redis: Redis` 作为参数由 Controller 传入。不要在每个请求中执行 `Redis.from_url()`，也不要使用同步 Redis 客户端。
+```python
+# service.py
+from redis.asyncio.client import Redis
+
+from app.core.redis_crud import RedisCURD
+
+
+class ProfileService:
+    @staticmethod
+    async def refresh(redis: Redis, user_id: int) -> None:
+        cache = RedisCURD(redis)
+        await cache.set(f"my_feature:profile:{user_id}", {"ready": True}, expire=300)
+```
+
+适用于只由 HTTP / WebSocket Controller 调用的 Service。优点是依赖关系清楚、测试时可以
+方便地传入 mock Redis。
+
+### 2. Service 内部直接使用 Redis
+
+适用于 Service 会被 Controller、定时任务、消息消费者等多处调用的场景。只在应用启动时
+注入一次 Redis；之后 Service 的业务方法不再接收 `redis` 参数。
+
+#### 2.1 初始化
+
+先在业务 Service 中保留 Redis 客户端。`_cache()` 使用项目的 `RedisCURD` 封装，`_client()`
+用于 `SET NX`、Hash、`SCAN` 等原始 redis-py 命令。
+
+```python
+# service.py
+from redis.asyncio.client import Redis
+
+from app.core.redis_crud import RedisCURD
+
+
+class ProfileService:
+    _redis: Redis | None = None
+
+    @classmethod
+    async def init_redis(cls, redis: Redis) -> None:
+        cls._redis = redis
+
+    @classmethod
+    def _client(cls) -> Redis:
+        if cls._redis is None:
+            raise RuntimeError("ProfileService 尚未初始化 Redis")
+        return cls._redis
+
+    @classmethod
+    def _cache(cls) -> RedisCURD:
+        return RedisCURD(cls._client())
+```
+
+然后在 `app/init_app.py` 的 `lifespan()` 中初始化一次：
+
+```python
+# 导入实际业务的 ProfileService
+await ProfileService.init_redis(app.state.redis)
+```
+
+`app.state.redis` 已由项目启动流程创建，并在关闭阶段统一释放；Service 不应自行调用
+`close()`，也不要在模块导入时调用 `Redis.from_url()` 新建连接。
+
+#### 2.2 直接使用
+
+初始化完成后，在 Controller、定时任务或其他 Service 中，直接调用业务方法：
+
+```python
+await ProfileService.save(user_id, {"id": user_id, "name": "Alice"})
+profile = await ProfileService.get(user_id)
+await ProfileService.delete(user_id)
+```
+
+整个调用链中都不需要 `redis: Annotated[Redis, Depends(redis_getter)]`，也不需要传递
+`redis` 参数。
+
+#### 2.3 常用方法
+
+将以下方法添加到同一个 `ProfileService`。键名前缀请替换为你的业务前缀。
+
+```python
+import json
+
+
+class ProfileService:
+    # 保留 2.1 中的 _redis、init_redis、_client、_cache
+
+    @classmethod
+    async def save(cls, user_id: int, profile: dict) -> bool:
+        """写入 JSON，过期时间为 1 小时。"""
+        return await cls._cache().set(
+            f"my_feature:profile:{user_id}", profile, expire=3600
+        )
+
+    @classmethod
+    async def get(cls, user_id: int) -> dict | None:
+        raw = await cls._cache().get(f"my_feature:profile:{user_id}")
+        return json.loads(raw) if raw is not None else None
+
+    @classmethod
+    async def delete(cls, user_id: int) -> bool:
+        return await cls._cache().delete(f"my_feature:profile:{user_id}")
+
+    @classmethod
+    async def exists(cls, user_id: int) -> bool:
+        return bool(await cls._cache().exists(f"my_feature:profile:{user_id}"))
+
+    @classmethod
+    async def refresh_ttl(cls, user_id: int) -> bool:
+        return await cls._cache().expire(f"my_feature:profile:{user_id}", expire=600)
+
+    @classmethod
+    async def ttl(cls, user_id: int) -> int:
+        return await cls._cache().ttl(f"my_feature:profile:{user_id}")
+
+    @classmethod
+    async def get_many(cls, user_ids: list[int]) -> list:
+        keys = [f"my_feature:profile:{user_id}" for user_id in user_ids]
+        return await cls._cache().mget(keys)
+
+    @classmethod
+    async def delete_all(cls) -> None:
+        """大批量删除使用 SCAN，避免 KEYS 阻塞 Redis。"""
+        client = cls._client()
+        keys = [key async for key in client.scan_iter(match="my_feature:profile:*")]
+        if keys:
+            await client.delete(*keys)
+
+    @classmethod
+    async def create_once(cls, token: str) -> bool:
+        """NX 原子创建：键已存在时返回 False。"""
+        return bool(await cls._client().set(
+            name=f"my_feature:once:{token}", value="1", ex=300, nx=True
+        ))
+
+    @classmethod
+    async def set_level(cls, user_id: int, level: str) -> None:
+        key = f"my_feature:user:{user_id}"
+        await cls._client().hset(key, "level", level)
+        await cls._client().expire(key, 3600)
+
+    @classmethod
+    async def get_level(cls, user_id: int) -> str | None:
+        return await cls._client().hget(f"my_feature:user:{user_id}", "level")
+```
+
+`ttl()` 返回剩余秒数，`-1` 表示永久键，`-2` 表示键不存在；`get_many()` 的返回结果顺序与
+传入的 `user_ids` 一致，缺失项为 `None`。分布式锁的写法见下文“分布式锁”章节。
 
 ## 键名与数据格式
 

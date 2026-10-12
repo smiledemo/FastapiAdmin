@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 
+import asyncio
 import io
 import os
 import secrets
 import string
-from typing import Any
+from typing import Any, Awaitable
 import pandas as pd
 from fastapi import UploadFile
 from redis.asyncio.client import Redis
@@ -17,6 +18,7 @@ from app.config.path_conf import BASE_DIR
 from app.plugin.module_knowledge.chunking.ragflow_like.presets import CHUNK_PRESETS, ensure_chunk_defaults_in_additidional_params
 from app.plugin.module_knowledge.constants.knowledge_constants import KB_TYPES
 from app.plugin.module_knowledge.implementations.milvus import MilvusKB
+from app.plugin.module_knowledge.knowledge_file.crud import KnowledgeFilesMapper
 from app.plugin.module_knowledge.knowledge_file.service import KnowledgeFilesService
 from app.plugin.module_knowledge.permissions.resource_permission import normalize_permission_config
 from app.plugin.module_knowledge.read_models import KnowledgeBaseConfig
@@ -24,7 +26,7 @@ from app.plugin.module_knowledge.utils.knowledge_response import serialize_kb_co
 from app.plugin.module_model_provider.model_provider.crud import ModelsManagerCRUD
 from app.utils.excel_util import ExcelUtil
 
-from .crud import KnowledgeBasesCRUD
+from .crud import KnowledgeBasesCRUD, KnowledgeBasesMapper
 from .schema import KnowledgeBaseDetail, KnowledgeBasesCreateSchema, KnowledgeBasesUpdateSchema, KnowledgeBasesOutSchema, KnowledgeBasesQueryParam
 from ..knowledge_share.crud import KnowledgeShareCRUD
 
@@ -33,6 +35,156 @@ class KnowledgeBasesService:
     """
     knowledge_bases服务层
     """
+
+    @classmethod
+    async def parse_file(
+        cls,
+        kb_id: str,
+        file_id: str,
+        operator_id: str | None = None,
+        *,
+        processing_task_id: str | None = None,
+        processing_owner: str | None = None,
+    ) -> dict:
+        """Parse file to Markdown"""
+
+        config = await cls.get_kb_config(kb_id)
+        return await cls._run_with_stats_refresh(
+            kb_id,
+            MilvusKB().parse_file(
+                kb_id,
+                file_id,
+                operator_id,
+                additional_params=config.additional_params,
+                processing_task_id=processing_task_id,
+                processing_owner=processing_owner,
+            ),
+        )
+
+    @classmethod
+    async def update_file_params(cls, kb_id: str, file_id: str, params: dict, operator_id: str | None = None) -> None:
+        """Update file processing params"""
+        config = await cls.get_kb_config(kb_id)
+        await MilvusKB.update_file_params(
+            kb_id,
+            file_id,
+            params,
+            operator_id,
+            additional_params=config.additional_params,
+        )
+
+    @classmethod
+    async def index_file(
+        cls,
+        kb_id: str,
+        file_id: str,
+        operator_id: str | None = None,
+        params: dict | None = None,
+        *,
+        processing_task_id: str | None = None,
+        processing_owner: str | None = None,
+    ) -> dict:
+        """Index parsed file"""
+        config = await cls.get_kb_config(kb_id)
+        return await cls._run_with_stats_refresh(
+            kb_id,
+            MilvusKB().index_file(
+                kb_id,
+                file_id,
+                operator_id,
+                params=params,
+                embedding_model_spec=config.embedding_model_spec,
+                additional_params=config.additional_params,
+                processing_task_id=processing_task_id,
+                processing_owner=processing_owner,
+            ),
+        )
+
+    @classmethod
+    async def add_file_record(cls, kb_id: str, item: str, params: dict | None = None, operator_id: str | None = None
+    ) -> dict:
+        """添加文件记录到文件表，即补充相关字段信息"""
+        
+        config = await cls.get_kb_config(kb_id=kb_id)
+        return await cls._run_with_stats_refresh(
+            kb_id,
+            MilvusKB.add_file_record(
+                kb_id,
+                item,
+                params,
+                operator_id,
+                additional_params=config.additional_params,
+            ),
+        ) 
+
+    async def get_kb_config(self, kb_id: str) -> KnowledgeBaseConfig:
+        """读取知识库运行配置，Redis 未命中时回源 PostgreSQL。
+
+        Args:
+            kb_id: 数据库ID
+
+        Returns:
+            规范化后的知识库运行配置
+
+        Raises:
+            KBNotFoundError: 数据库不存在或知识库类型不支持
+        """
+        
+        kb = await KnowledgeBasesMapper().get_kb_info_by_kb_id(kb_id=kb_id)
+        snapshot = serialize_kb_config(kb)
+        kb_type = snapshot.get("kb_type") or "milvus"
+        additional_params = MilvusKB.normalize_additional_params(snapshot.get("additional_params"))
+        additional_params.pop("stats", None)
+        return KnowledgeBaseConfig(
+            kb_id=kb_id,
+            kb_type=kb_type,
+            embedding_model_spec=snapshot.get("embedding_model_spec"),
+            query_params=snapshot.get("query_params") or MilvusKB.get_default_query_params(kb_id),
+            additional_params=additional_params,
+        )
+
+
+    async def _run_with_stats_refresh(self, kb_id: str, operation: Awaitable[Any]) -> Any:
+        """执行文件操作并刷新统计，同时保留原始操作异常。"""
+        try:
+            result = await operation
+        except (Exception, asyncio.CancelledError):
+            try:
+                await self._refresh_database_stats(kb_id)
+            except (Exception, asyncio.CancelledError) as refresh_error:
+                logger.error(f"Refresh database stats after failed operation: kb_id={kb_id}: {refresh_error}")
+            raise
+
+        await self._refresh_database_stats(kb_id)
+        return result
+
+    async def _refresh_database_stats(
+        self,
+        kb_id: str,
+    ) -> dict[str, int]:
+        """刷新并持久化知识库聚合统计。"""
+
+        kb = await KnowledgeBasesMapper().refresh_stats(kb_id)
+        if kb is None:
+            raise CustomException(f"Database {kb_id} not found")
+        return self._normalize_database_stats(kb.additional_params["stats"])
+
+    async def list_document_file_ids_by_statuses(
+        self,
+        kb_id: str,
+        *,
+        statuses: list[str],
+        after_file_id: str | None = None,
+        limit: int = 500,
+    ) -> list[str]:
+        """按文件状态游标分页获取文件 ID，用于后台批量处理任务。"""
+
+        return await KnowledgeFilesMapper().list_file_ids_by_exact_statuses(
+            kb_id=kb_id,
+            statuses=statuses,
+            after_file_id=after_file_id,
+            limit=limit,
+        )
 
     @classmethod
     async def detail_knowledge_bases_by_kb_id_service(cls, auth: AuthSchema, kb_id: str) -> dict:

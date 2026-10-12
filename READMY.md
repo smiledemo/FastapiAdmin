@@ -9,6 +9,13 @@ docker compose up --pull never
 
 docker compose up --build -d
 
+- 删除docker镜像
+查找使用该镜像的容器
+docker ps -a --filter ancestor=yuxi-api:0.7.1
+
+docker stop <容器ID>
+docker rm <容器ID>
+
 git 
 git pull --no-rebase
 

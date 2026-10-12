@@ -4,6 +4,7 @@ from app.core.logger import logger
 from langchain_core.messages import convert_to_messages
 
 from app.core.exceptions import CustomException
+from app.plugin.module_model_provider.model_provider.crud import ModelProviderMapper
 from app.plugin.module_model_provider.model_provider.schema import ModelsManagerOutSchema
 
 class GeneralResponse:
@@ -76,24 +77,30 @@ def _langchain_kwargs(provider_type: str, kwargs: dict) -> dict:
         langchain_kwargs.setdefault("max_tokens", langchain_kwargs.pop("max_completion_tokens"))
     return langchain_kwargs
 
-def select_model(info: ModelsManagerOutSchema, **kwargs) -> LangChainChatAdapter:
+def select_model(model_spec: str, **kwargs) -> LangChainChatAdapter:
+    if not model_spec:
+        raise ValueError("model_spec 不能为空")
+
+    info = ModelProviderMapper.get_model_info(model_spec)
     if not info:
-        raise CustomException("model 不能为空")
+        available = ModelProviderMapper.get_all_specs("chat")
+        available_ids = [item.spec for item in available[:10]]
+        raise ValueError(f"未找到模型: '{model_spec}'。可用聊天模型 ({len(available)}): {available_ids}")
 
     if info.model_type != "chat":
-        raise ValueError(f"Model {info.model_id} is not a chat model (type={info.model_type})")
+        raise ValueError(f"Model {model_spec} is not a chat model (type={info.model_type})")
 
-    logger.info(f"Selecting model: {info.model_id} (provider_type={info.provider_type})")
+    logger.info(f"Selecting model: {model_spec} (provider_type={info.provider_type})")
 
     model = load_chat_model(
-        info,
+        model_spec,
         **_langchain_kwargs(info.provider_type, kwargs),
     )
     return LangChainChatAdapter(
         model,
         model_name=info.model_id,
         base_url=info.base_url,
-        info={"provider_type": info.provider_type, "provider_id": info.model_provider_id},
+        info={"provider_type": info.provider_type, "provider_id": info.provider_id},
     )
 
 

@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
 
 from datetime import datetime
-from sqlalchemy import JSON, BigInteger, String, Integer, Text, DateTime, Boolean, UniqueConstraint
+from sqlalchemy import JSON, BigInteger, String, Integer, Text, DateTime, Boolean, UniqueConstraint, ForeignKey
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base_model import ModelMixin, UserMixin, TenantMixin
+from app.utils.datetime_utils import utc_now
 
 
 class KnowledgeFilesModel(ModelMixin, UserMixin, TenantMixin):
@@ -47,3 +49,11 @@ class KnowledgeFilesModel(ModelMixin, UserMixin, TenantMixin):
     processing_params: Mapped[dict | None] = mapped_column(JSON, nullable=True, comment="处理参数")
     is_folder: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=False, comment="是否为文件夹")
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True, comment="处理错误信息")
+    processing_task_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    processing_owner: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    created_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    updated_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=utc_now)
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, default=utc_now, onupdate=utc_now
+    )

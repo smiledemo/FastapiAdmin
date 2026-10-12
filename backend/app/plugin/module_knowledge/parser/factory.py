@@ -8,7 +8,6 @@ import hashlib
 from importlib import import_module
 from typing import Any
 
-# from yuxi.knowledge.parser.base import BaseDocumentProcessor
 from app.plugin.module_knowledge.parser.base import BaseDocumentProcessor
 from app.plugin.module_knowledge.parser.registry import PROCESSOR_TYPES
 from app.core.logger import logger

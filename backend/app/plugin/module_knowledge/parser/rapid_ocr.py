@@ -175,9 +175,12 @@ class RapidOCRParser(BaseDocumentProcessor):
                 page = pdf_doc[page_num]
 
                 # pypdfium2 仅支持统一缩放（原 zoom_x/zoom_y 默认均为 2）
+                # 用 scale=zoom_x 渲染当前页为位图，再转成 PIL 图像
+                # zoom_x 越大越清晰，但内存占用按平方增长
                 img_pil = page.render(scale=zoom_x).to_pil()
 
                 # 立即处理,不保存到列表
+                # 调用 process_image 对当前页图像做 OCR，返回该页文本
                 text = self.process_image(img_pil)
                 all_text.append(text)
 

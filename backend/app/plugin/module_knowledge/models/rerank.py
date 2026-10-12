@@ -7,6 +7,7 @@ from typing import Any
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Sequence
 from app.core.logger import logger
+from app.plugin.module_model_provider.model_provider.crud import ModelProviderMapper
 from app.utils import get_docker_safe_url
 from app.core.exceptions import CustomException
 
@@ -262,19 +263,19 @@ class DashscopeReranker(BaseReranker):
     def _extract_results(self, result: dict[str, Any]) -> list[dict[str, Any]]:
         return list(result.get("output", {}).get("results", []))
 
-def get_reranker(info: dict, **kwargs):
-    """根据模型信息生成重排模型对象"""
+def get_reranker(spec: str, **kwargs):
+    info = ModelProviderMapper.get_model_info(spec)
     if not info:
-            raise CustomException(msg="模型信息为空")
-        
+        raise ValueError(f"Unknown reranker model spec: {spec}")
     if info.model_type != "rerank":
-            raise CustomException(msg="当前模型配置不是重排模型")
+        raise ValueError(f"Model {spec} is not a rerank model (type={info.model_type})")
+    if not info.api_key:
+        raise ValueError(f"{info.display_name} api_key is required")
 
-    paramsters = dict(info.get("extra", {}).get("paramsters") or {})
-    # 将paramsters合并
-    paramsters.update(kwargs.pop("paramsters", {}) or {})
-    reranker_kwargs = {**kwargs, "paramsters": paramsters}
-    protocol = info.get("extra", {}).get("rerank_protocol") or info.get("extra", {}).get("protocol")
+    parameters = dict(info.extra.get("parameters") or {})
+    parameters.update(kwargs.pop("parameters", {}) or {})
+    reranker_kwargs = {**kwargs, "parameters": parameters}
+    protocol = info.extra.get("rerank_protocol") or info.extra.get("protocol")
 
     if protocol == "dashscope":
         return DashscopeReranker(

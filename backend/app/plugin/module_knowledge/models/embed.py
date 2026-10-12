@@ -8,6 +8,7 @@ import requests
 
 from app.core.logger import logger
 from app.core.exceptions import CustomException
+from app.plugin.module_model_provider.model_provider.crud import ModelProviderMapper
 from app.utils import get_docker_safe_url, hashstr
 
 EMBEDDING_RATE_LIMIT_MAX_RETRIES = 10
@@ -407,14 +408,15 @@ class OtherEmbedding(BaseEmbeddingModel):
                         continue
                     raise CustomException(msg=f"Embedding async request failed: {e}, {payload}, {self.base_url=}")
 
-def select_embedding_model(info: dict):
-    """ 根据模型信息生成向量模型对象"""
+def select_embedding_model(spec: str):
+    info = ModelProviderMapper.get_model_info(spec)
     if not info:
-        raise CustomException(msg="模型信息为空")
-    
+        raise ValueError(f"Unknown embedding model spec: {spec}")
+
     if info.model_type != "embedding":
-        raise CustomException(msg="当前模型配置不是向量化模型")
-    logger.info(f"Selecting embedding model: {info.model_id} (provider_type={info.provider_type})")
+        raise ValueError(f"Model {spec} is not an embedding model (type={info.model_type})")
+
+    logger.info(f"Selecting embedding model: {spec} (provider_type={info.provider_type})")
     return OtherEmbedding(
         model=info.model_id,
         base_url=info.base_url,

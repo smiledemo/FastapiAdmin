@@ -1,5 +1,6 @@
 # 与 pyproject.toml [project] dependencies 一致（生产 pip；不含 dev 组：pytest / ruff / fakeredis）
 agno==2.5.8                            # AI agent框架
+arq>=0.26.3                             # Redis 异步任务队列（与 Yuxi 对齐）
 aiofiles==24.1.0                       # 文件操作
 aiosmtplib>=3.0.2                      # 异步 SMTP 邮件发送（fastapi-mail 要求 >=3.0.2）
 aiosqlite==0.22.1                      # sqlite 异步操作数据库
@@ -31,7 +32,7 @@ pydantic-settings>=2.6.1               # 配置设置（fastapi-mail 要求 >=2.
 pyjwt==2.13.0                          # OAuth2
 pymysql==1.2.0                         # MySQL 异步操作数据库
 python-multipart==0.0.32               # request.form() 对表单进行「解析」时安装
-redis==7.1.0                           # Redis 异步操作数据库
+redis>=5.2.0                           # Redis 异步操作数据库（与 Yuxi / ARQ 兼容）
 rich==15.0.0                           # 终端打印美化
 sqlalchemy==2.0.51                     # 数据库ORM
 sqlglot[rs]==27.8.0                    # sql 解析

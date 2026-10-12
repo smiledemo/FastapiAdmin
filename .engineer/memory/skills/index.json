@@ -3,7 +3,12 @@
     {
       "name": "document-implementation-guide",
       "description": "Write implementation approach and solution details into a standalone MD document without modifying any source code",
-      "lastAccessedAt": 1783419405424
+      "lastAccessedAt": 1789457597966
+    },
+    {
+      "name": "developer-reference-guide",
+      "description": "Create comprehensive developer reference documentation in backend/docs/ explaining technical topics, mechanisms, or usage patterns without modifying source code",
+      "lastAccessedAt": 1791601691842
     }
   ]
 }

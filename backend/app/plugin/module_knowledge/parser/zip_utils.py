@@ -1,17 +1,18 @@
 import asyncio
-import hashlib
 import os
 import re
 import time
 import zipfile
 from pathlib import Path
 
+from app.plugin.module_knowledge.utils.kb_utils import build_kb_image_proxy_url
 from app.utils.minio_util import minio_client
 from app.core.logger import logger
 
-DEFAULT_IMAGE_BUCKET = "public"
-DEFAULT_IMAGE_PREFIX = "unknown/kb-images"
+# 此zip方法主要用来处理mineru解析后返回的数据内容
 
+DEFAULT_IMAGE_BUCKET = "kb-images"
+DEFAULT_IMAGE_PREFIX = "unknown/kb-images"
 
 def _normalize_object_prefix(prefix: str | None) -> str:
     normalized = (prefix or DEFAULT_IMAGE_PREFIX).strip("/")
@@ -22,7 +23,7 @@ async def process_zip_file(
     zip_path: str,
     image_bucket: str = DEFAULT_IMAGE_BUCKET,
     image_prefix: str = DEFAULT_IMAGE_PREFIX,
-) -> dict:
+) -> str:
     """
     处理ZIP文件，提取markdown内容和图片
 
@@ -32,11 +33,7 @@ async def process_zip_file(
         image_prefix: 图片上传对象前缀
 
     Returns:
-        dict: {
-            "markdown_content": str,
-            "content_hash": str,
-            "images_info": list[dict]
-        }
+        str: 处理后的 Markdown 文本。
     """
     with zipfile.ZipFile(zip_path, "r") as zf:
         for name in zf.namelist():
@@ -67,48 +64,63 @@ async def process_zip_file(
             )
             markdown_content = replace_image_links(markdown_content, images_info)
 
-    content_hash = hashlib.sha256(markdown_content.encode("utf-8")).hexdigest()
-
-    return {
-        "markdown_content": markdown_content,
-        "content_hash": content_hash,
-        "images_info": images_info,
-    }
+    return markdown_content
 
 
 def process_zip_file_sync(
     zip_path: str,
     image_bucket: str = DEFAULT_IMAGE_BUCKET,
     image_prefix: str = DEFAULT_IMAGE_PREFIX,
-) -> dict:
+) -> str:
     """同步调用 ZIP 处理，供同步解析器使用。"""
+    # 探测当前线程是否已经运行在 asyncio 事件循环中
+    #   - get_running_loop() 成功 → 说明当前在异步上下文里（如被 async 函数调用）
+    #   - 抛 RuntimeError  → 说明当前是同步上下文，没有运行中的事件循环
     try:
         asyncio.get_running_loop()
     except RuntimeError:
-        return asyncio.run(process_zip_file(zip_path, image_bucket=image_bucket, image_prefix=image_prefix))
+        # 【同步上下文】直接开一个新事件循环跑协程，阻塞直到完成并返回结果
+        # 这是最干净的路径：没有正在运行的 loop，asyncio.run 可以安全创建并关闭自己的 loop
+        return asyncio.run(
+            process_zip_file(zip_path, image_bucket=image_bucket, image_prefix=image_prefix)
+        )
 
-    result: dict | None = None
-    error: Exception | None = None
+    # ↓↓↓ 走到这里说明当前已有运行中的事件循环，不能再用 asyncio.run（会报错）↓↓↓
 
+    # 用两个 nonlocal 变量在「子线程」和「主线程」之间传递结果/异常
+    result: str | None = None   # 存放协程的返回值
+    error: Exception | None = None  # 存放协程抛出的异常
+
+    # 子线程要执行的函数：在新线程里开一个新的事件循环跑协程
     def runner() -> None:
+        # 声明这两个变量来自外层函数作用域，而不是新建局部变量
         nonlocal result, error
         try:
-            result = asyncio.run(process_zip_file(zip_path, image_bucket=image_bucket, image_prefix=image_prefix))
+            # 在子线程中，没有正在运行的事件循环，可以安全用 asyncio.run
+            result = asyncio.run(
+                process_zip_file(zip_path, image_bucket=image_bucket, image_prefix=image_prefix)
+            )
         except Exception as exc:  # pragma: no cover - pass through outer raise
+            # 捕获所有异常存起来，不能直接抛——子线程里的异常无法传播到主线程
             error = exc
 
+    # 延迟导入 threading（通常是为了避免顶部无条件导入，或历史遗留写法）
     import threading
 
+    # 创建守护线程执行 runner；daemon=True 表示主线程退出时它会被强制结束
     thread = threading.Thread(target=runner, daemon=True)
-    thread.start()
-    thread.join()
+    thread.start()   # 启动子线程
+    thread.join()    # 主线程阻塞等待，直到子线程跑完
 
+    # 子线程里的异常在这里重新抛出，让调用方以为异常是从本函数直接抛的
     if error is not None:
         raise error
 
+    # 没异常但也没结果，说明出现了意外情况，主动报错
     if result is None:
         raise RuntimeError("ZIP 处理失败: 未返回结果")
 
+    # 返回协程结果
     return result
 
 
@@ -142,8 +154,7 @@ async def process_images(
     image_names = [n for n in zip_file.namelist() if n.startswith(images_dir + "/")]
     normalized_prefix = _normalize_object_prefix(image_prefix)
 
-    # minio_client = minio_client()
-    # await asyncio.to_thread(minio_client.ensure_bucket_exists, image_bucket)
+    await asyncio.to_thread(minio_client.ensure_bucket, bucket_name=image_bucket)
 
     for img_name in image_names:
         suffix = Path(img_name).suffix.lower()
@@ -157,7 +168,7 @@ async def process_images(
             timestamp = int(time.time() * 1000000)
             object_name = f"{normalized_prefix}/{timestamp}_{Path(img_name).name}"
 
-            result = await minio_client.aupload_file(
+            await minio_client.aupload_file(
                 bucket_name=image_bucket,
                 object_name=object_name,
                 data=data,
@@ -165,12 +176,12 @@ async def process_images(
 
             img_info = {
                 "name": Path(img_name).name,
-                "url": result.url,
+                "url": build_kb_image_proxy_url(object_name),
                 "path": f"images/{Path(img_name).name}",
             }
             images.append(img_info)
 
-            logger.debug(f"图片上传成功: {Path(img_name).name} -> {result.url}")
+            logger.debug(f"图片上传成功: {Path(img_name).name} -> {img_info['url']}")
 
         except Exception as e:
             logger.error(f"上传图片失败 {Path(img_name).name}: {e}")

@@ -7,13 +7,16 @@ from unittest import result
 import pandas as pd
 from fastapi import UploadFile
 from redis.asyncio.client import Redis
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, or_, select
 
 from app.core.base_schema import AuthSchema, BatchSetAvailable
 from app.core.exceptions import CustomException
 from app.core.logger import logger
 from app.core.redis_crud import RedisCURD
+from app.utils.datetime_utils import utc_isoformat
 from app.utils.excel_util import ExcelUtil
+from app.plugin.module_knowledge.permissions.knowledge_access import KnowledgeBaseAccessService
+from app.plugin.module_knowledge.permissions.resource_permission import ResourcePermission
 
 from .crud import KnowledgeFilesCRUD
 from .model import KnowledgeFilesModel
@@ -44,31 +47,38 @@ class KnowledgeFilesService:
         include_stats: bool = True,) -> dict:
         """ 按目录和筛选条件分页获取轻量文件列表。 """
 
+        # 文件元数据会暴露文档结构和处理状态，因此沿用接口原有语义：
+        # 仅知识库创建者、数据权限用户或被授予 manage 的共享用户可访问。
+        await KnowledgeBaseAccessService.require_by_kb_id(
+            auth, kb_id, ResourcePermission.MANAGE
+        )
+
         if parent_id:
-            parent_record = await KnowledgeFilesCRUD(auth).get(file_id=parent_id)
-            if not parent_record or parent_record.kb_id != kb_id:
+            parent_record = await KnowledgeFilesCRUD(auth).get_by_file_id_for_kb(kb_id, parent_id)
+            if not parent_record:
                 raise CustomException("Parent folder not found")
             if not parent_record.is_folder:
                 raise CustomException("Parent is not a folder")
         normalized_page = max(int(page or 1), 1)
         normalized_page_size = min(max(int(page_size or 100), 1), 500)
         effective_recursive = recursive and bool(status and status != "all")
-        search_dict = dict(
-            kb_id=kb_id,
-            parent_id=parent_id,
-            status=None if status in (None, "", "all") else status,
-            filename=("like", keyword) if keyword else None,
-        )
-        order_by_list = [{'file_type': 'asc'},{'id': 'asc'}]
         offset = (normalized_page - 1) * normalized_page_size
-        result = await KnowledgeFilesCRUD(auth).page(
+        result = await KnowledgeFilesCRUD(auth).page_by_kb_crud(
+            kb_id=kb_id,
             offset=offset,
             limit=normalized_page_size,
-            order_by=order_by_list,
-            search=search_dict,
-            out_schema=KnowledgeFilesOutSchema
+            parent_id=parent_id,
+            status=None if status in (None, "", "all") else status,
+            keyword=keyword,
         )
-        return result
+        return result.model_copy(
+            update={
+                "items": [
+                    KnowledgeFilesOutSchema.model_validate(item).model_dump()
+                    for item in result.items
+                ]
+            }
+        )
 
     @classmethod
     async def get_kb_file_stats(cls, auth: AuthSchema, redis: Redis, kb_id: str) -> dict[str, int]:
@@ -157,6 +167,62 @@ class KnowledgeFilesService:
         if not obj:
             raise CustomException(msg="该数据不存在")
         return KnowledgeFilesOutSchema.model_validate(obj).model_dump()
+
+    @classmethod
+    async def file_existed_in_db(cls, auth: AuthSchema, kb_id: str | None, content_hash: str | None) -> bool:
+        """检查指定数据库中是否存在相同内容哈希的文件"""
+
+        if not kb_id or not content_hash:
+            return False
+
+        normalized_hash = content_hash.strip()
+        if not normalized_hash:
+            return False
+
+        stmt = select(KnowledgeFilesModel.file_id).where(
+                    KnowledgeFilesModel.kb_id == kb_id, 
+                    KnowledgeFilesModel.is_folder.is_(False),
+                    KnowledgeFilesModel.content_hash == normalized_hash,
+                    or_(KnowledgeFilesModel.status.is_(None), KnowledgeFilesModel.status != "failed"), ).limit(1)
+
+        if auth.user and not auth.user.is_superuser and auth.tenant_id is not None:
+            stmt = stmt.where(KnowledgeFilesModel.tenant_id == auth.tenant_id)
+
+        result = await auth.db.execute(stmt)
+    
+        return result.scalar_one_or_none() is not None
+
+    @classmethod
+    async def get_same_name_files(cls, auth: AuthSchema, kb_id: str, filename: str) -> list[dict]:
+        """获取同一知识库中同名文件列表
+        基于原始文件名直接比较
+        返回基础信息：文件名、大小、上传时间
+
+        Args:
+            kb_id: 数据库ID
+            filename: 要检测的文件名（原始文件名）
+
+        Returns:
+            同名文件列表，每项包含：
+            - filename: 文件名
+            - size: 文件大小
+            - created_at: 上传时间
+            - file_id: 文件ID（用于下载）
+        """
+        if not kb_id or not filename:
+            return []
+
+        records = await KnowledgeFilesCRUD(auth).list_same_name_files(kb_id=kb_id, filename=filename)
+        return [
+            {
+                "file_id": record.file_id,
+                "filename": record.filename,
+                "size": int(record.file_size or 0),
+                "created_at": utc_isoformat(record.created_at) if record.created_at else "",
+                "content_hash": record.content_hash or "",
+            }
+            for record in records
+        ]
 
     @classmethod
     async def list_service(cls, auth: AuthSchema, search: KnowledgeFilesQueryParam | None = None, order_by: list[dict] | None = None) -> list[dict]:

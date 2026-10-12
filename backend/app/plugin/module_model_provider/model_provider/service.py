@@ -6,11 +6,11 @@ import traceback
 from app.core.base_schema import AuthSchema
 from app.core.exceptions import CustomException
 from app.plugin.module_model_provider import model_provider
-from app.plugin.module_model_provider.chat import select_model
-from app.plugin.module_model_provider.embed import select_embedding_model
-from app.plugin.module_model_provider.model_provider.crud import ModelProviderCRUD, ModelsManagerCRUD
+from app.plugin.module_knowledge.models.chat import select_model
+from app.plugin.module_knowledge.models.embed import select_embedding_model
+from app.plugin.module_model_provider.model_provider.crud import ModelProviderCRUD, ModelProviderMapper, ModelsManagerCRUD
 from app.plugin.module_model_provider.model_provider.schema import ModelProViderCreateSchema, ModelProviderOutSchema, ModelProviderQueryParam, ModelProviderUpdateSchema, ModelsManagerCreateSchema, ModelsManagerOutSchema, ModelsManagerUpdateSchema
-from app.plugin.module_model_provider.rerank import get_reranker
+from app.plugin.module_knowledge.models.rerank import get_reranker
 
 
 class ModelProviderService:
@@ -344,31 +344,26 @@ class ModelProviderService:
         spec: str,
         auth: AuthSchema
     ) -> dict:
-        """ 根据 full spec 检查模型连接状态 """
-        model_provider_id, model_id = spec.split(":", maxsplit=1)
-        mp = await ModelProviderCRUD(auth).get(provider_id=model_provider_id)
-        res = await ModelsManagerCRUD(auth).get(model_provider_id=model_provider_id, model_id=model_id)
-        if not res:
-            raise  CustomException(msg="模型未找到")
+        """根据 spec 测试模型连接状态。"""
+
+        info = await ModelProviderMapper.get_model_info(spec)
+        if not info:
+            return {"spec": spec, "status": "error", "message": f"未找到模型: {spec}"}
+
         try:
-            info = ModelsManagerOutSchema.model_validate(res)
-            info.provider_type = mp.provider_type
-            info.api_key = mp.api_key
-            info.base_url = mp.base_url
-            info.request_body_overrides={"max_tokens":50}
-            print(info)
             if info.model_type == "embedding":
-                # 向量化模型
-                model = select_embedding_model(info)
+
+                model = select_embedding_model(spec)
                 success, message = await model.test_connection()
                 return {
                     "spec": spec,
                     "status": "available" if success else "unavailable",
                     "message": "连接正常" if success else message,
-                    "model_type": "embedding"
+                    "model_type": "embedding",
                 }
             if info.model_type == "rerank":
-                model = get_reranker(info)
+
+                model = get_reranker(spec)
                 success, message = await model.test_connection()
                 return {
                     "spec": spec,
@@ -376,15 +371,12 @@ class ModelProviderService:
                     "message": "连接正常" if success else message,
                     "model_type": "rerank",
                 }
-            model = select_model(info)
+
+            model = select_model(model_spec=spec)
             test_messages = [{"role": "user", "content": "Say 1"}]
             response = await model.call(test_messages, stream=False)
             if response and response.content:
-                print(response.content)
                 return {"spec": spec, "status": "available", "message": "连接正常", "model_type": "chat"}
             return {"spec": spec, "status": "unavailable", "message": "响应无效", "model_type": "chat"}
-
         except Exception as e:
-            traceback.print_exc()
-            raise CustomException(msg=f"error: {e}")
-        return {}
+            return {"spec": spec, "status": "error", "message": str(e), "model_type": info.model_type}

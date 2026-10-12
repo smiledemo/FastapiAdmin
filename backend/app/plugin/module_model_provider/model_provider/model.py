@@ -114,3 +114,27 @@ class ModelsManagerModel(ModelMixin, TenantMixin, UserMixin):
     batch_size: Mapped[int | None] = mapped_column(
         Integer, nullable=True, comment="batch size"
     )
+
+    source: Mapped[str | None] = mapped_column(
+        String(50), nullable=True, default="manual", comment="来源：manual/auto 等"
+    )
+
+    context_length: Mapped[int | None] = mapped_column(
+        Integer, nullable=True, comment="上下文长度"
+    )
+
+    supported_parameters: Mapped[list] = mapped_column(
+        JSON, nullable=False, default=list, comment="支持的参数列表"
+    )
+
+    extra: Mapped[dict] = mapped_column(
+        JSON, nullable=False, default=dict, comment="额外信息"
+    )
+
+    request_body_overrides: Mapped[dict] = mapped_column(
+        JSON, nullable=False, default=dict, comment="请求体信息"
+    )
+
+    enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, comment="是否启用"
+    )

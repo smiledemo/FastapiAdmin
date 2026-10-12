@@ -103,7 +103,11 @@ def _build_dynamic_router() -> APIRouter:
 
             except Exception as e:
                 hint = _import_failure_hint(e)
-                logger.error(f"❌ 处理模块失败: {module_path}\n   {hint}\n   异常: {e!s}")
+                logger.opt(exception=e).error(
+                    f"❌ 处理模块失败: {module_path}\n"
+                    f"   {hint}\n"
+                    f"   异常: {type(e).__name__}: {e!s}"
+                )
 
         for prefix, container_router in sorted(container_routers.items()):
             route_count = len(container_router.routes)
