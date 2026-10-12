@@ -4,15 +4,16 @@ import asyncio
 
 from app.ai_services import knowledge_folder_service
 from app.ai_services.task_service import TaskContext
-from app.plugin.module_knowledge.graphs.milvus_graph_service import MilvusGraphService
-from app.plugin.module_knowledge.implementations.milvus import MilvusKB
-from app.plugin.module_knowledge.knowledge_base.service import KnowledgeBasesService
-from app.plugin.module_knowledge.utils.kb_utils import params_for_uploaded_document
+
 # from yuxi.knowledge.graphs.milvus_graph_service import MilvusGraphService
 # from yuxi.knowledge.runtime import knowledge_base
 # from yuxi.repositories.knowledge_file_repository import KnowledgeFileRepository
 # from yuxi.services.knowledge_folder_service import knowledge_folder_service
 from app.core.logger import logger
+from app.plugin.module_knowledge.graphs.milvus_graph_service import MilvusGraphService
+from app.plugin.module_knowledge.knowledge_base.service import KnowledgeBasesService
+from app.plugin.module_knowledge.knowledge_file.crud import KnowledgeFilesMapper
+from app.plugin.module_knowledge.utils.kb_utils import params_for_uploaded_document
 
 DOCUMENT_ACTION_BATCH_SIZE = 500
 DOCUMENT_ACTION_RESULT_ITEM_LIMIT = 200
@@ -28,11 +29,21 @@ def _append_result_sample(items: list[dict], item: dict) -> None:
 
 
 async def fail_knowledge_file_task(session, task_record, error: str) -> None:
-    """原子收敛仍由失败 Task attempt 拥有的知识文件中间态。"""
-    await KnowledgeFileRepository.fail_task_processing_in_session(
+    """原子收敛仍由失败任务持有的知识文件处理中间态。
+
+    仅更新 ``processing_task_id`` 与当前失败任务一致、并且仍处于 parsing 或
+    indexing 的文件，分别转换为对应错误状态，同时释放任务和 worker 租约。
+    调用方传入现有事务 session，因此状态收敛可与任务失败记录一同提交。
+    """
+    affected = await KnowledgeFilesMapper.fail_task_processing_in_session(
         session,
-        task_id=task_record.id,
+        task_id=str(task_record.id),
         error=error,
+    )
+    logger.info(
+        "Knowledge file task failure converged: task_id=%s, affected=%s",
+        task_record.id,
+        affected,
     )
 
 
@@ -215,16 +226,16 @@ async def _run_file_ids(context: TaskContext, *, action: str) -> dict:
         )
         try:
             if params:
-                await MilvusKB().update_file_params(kb_id, file_id, params, operator_id=operator_id)
+                await KnowledgeBasesService.update_file_params(kb_id, file_id, params, operator_id=operator_id)
             if action == "parse":
-                result = await MilvusKB().parse_file(
+                result = await KnowledgeBasesService.parse_file(
                     kb_id,
                     file_id,
                     operator_id=operator_id,
                     **processing_owner,
                 )
             else:
-                result = await MilvusKB().index_file(
+                result = await KnowledgeBasesService.index_file(
                     kb_id,
                     file_id,
                     operator_id=operator_id,
@@ -296,7 +307,7 @@ async def _run_pending_files(context: TaskContext, *, action: str) -> dict:
                 else:
                     if params:
                         await KnowledgeBasesService.update_file_params(kb_id, file_id, params, operator_id=operator_id)
-                    result = await MilvusKB().index_file(
+                    result = await KnowledgeBasesService.index_file(
                         kb_id,
                         file_id,
                         operator_id=operator_id,

@@ -1,17 +1,17 @@
-# -*- coding: utf-8 -*-
 
-from typing import Sequence
+from collections.abc import Sequence
 
 from sqlalchemy import or_, select
 
 from app.core.base_crud import CRUDBase
 from app.core.base_schema import AuthSchema
+from app.core.database import async_db_session
 from app.core.permission import Permission
-from app.plugin.module_knowledge.base import KnowledgeBase
 from app.plugin.module_knowledge.knowledge_file.crud import KnowledgeFilesMapper
+
 from ..knowledge_share.model import KnowledgeShareModel
 from .model import KnowledgeBasesModel
-from .schema import KnowledgeBasesCreateSchema, KnowledgeBasesUpdateSchema, KnowledgeBasesOutSchema
+from .schema import KnowledgeBasesCreateSchema, KnowledgeBasesOutSchema, KnowledgeBasesUpdateSchema
 
 
 class KnowledgeBasesCRUD(CRUDBase[KnowledgeBasesModel, KnowledgeBasesCreateSchema, KnowledgeBasesUpdateSchema]):
@@ -227,23 +227,30 @@ class KnowledgeBasesCRUD(CRUDBase[KnowledgeBasesModel, KnowledgeBasesCreateSchem
             preload=preload
         )
 
-from app.core.database import async_db_session
-
 class KnowledgeBasesMapper:
     """
     非auth操作的数据查询，主要是用于支撑task的接口调用
     """
 
-    async def get_kb_info_by_kb_id(self, kb_id: str) -> KnowledgeBase | None:
-            async with async_db_session() as session:
-                return await session.get(KnowledgeBase, kb_id)
+    async def get_kb_info_by_kb_id(self, kb_id: str) -> KnowledgeBasesModel | None:
+        async with async_db_session() as session:
+            result = await session.execute(
+                select(KnowledgeBasesModel).where(
+                    KnowledgeBasesModel.kb_id == kb_id,
+                    KnowledgeBasesModel.is_deleted.is_(False),
+                )
+            )
+            return result.scalar_one_or_none()
 
-    async def refresh_stats(self, kb_id: str) -> KnowledgeBase | None:
+    async def refresh_stats(self, kb_id: str) -> KnowledgeBasesModel | None:
         """在行锁内从文件聚合刷新统计，保留其他附加参数。"""
         
         async with async_db_session() as session:
             async with session.begin():
-                statement = select(KnowledgeBase).where(KnowledgeBase.kb_id == kb_id).with_for_update()
+                statement = select(KnowledgeBasesModel).where(
+                    KnowledgeBasesModel.kb_id == kb_id,
+                    KnowledgeBasesModel.is_deleted.is_(False),
+                ).with_for_update()
                 result = await session.execute(statement)
                 kb = result.scalar_one_or_none()
                 if kb is None:

@@ -4,11 +4,10 @@ import re
 from typing import Any
 
 from markdown_it import MarkdownIt
-from app.plugin.module_knowledge.chunking.ragflow_like.nlp import count_tokens
 from mdit_py_plugins.dollarmath import dollarmath_plugin
 
 from app.core.logger import logger
-from app.plugin.module_knowledge.models.embed import select_embedding_model
+from app.plugin.module_knowledge.chunking.ragflow_like.nlp import count_tokens
 
 from ..utils.md_parser_utils import (
     extract_table_block,
@@ -139,12 +138,7 @@ def chunk_markdown(
     if embed_fn is None:
         try:
 
-            embed_model_id = parser_config.get("embed_model_id")
-            if not embed_model_id:
-                raise ValueError("语义切分缺少 embed_model_id")
-            logger.info(f"语义切分加载Embedding模型: {embed_model_id}")
-            embed_model = select_embedding_model(embed_model_id)
-            embed_fn = embed_model.encode
+            raise ValueError("语义切分必须由异步业务层注入 embed_fn")
         except Exception as e:
             logger.error(f"加载 Embedding 模型失败: {e}。将退化为简单切分。")
             embed_fn = None

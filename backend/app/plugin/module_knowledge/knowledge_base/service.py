@@ -1,20 +1,20 @@
-# -*- coding: utf-8 -*-
 
 import asyncio
 import io
 import os
 import secrets
 import string
-from typing import Any, Awaitable
+from collections.abc import Awaitable
+from typing import Any
+
 import pandas as pd
 from fastapi import UploadFile
 from redis.asyncio.client import Redis
 
-from app.core.base_schema import AuthSchema
-from app.core.base_schema import BatchSetAvailable
+from app.config.path_conf import BASE_DIR
+from app.core.base_schema import AuthSchema, BatchSetAvailable
 from app.core.exceptions import CustomException
 from app.core.logger import logger
-from app.config.path_conf import BASE_DIR
 from app.plugin.module_knowledge.chunking.ragflow_like.presets import CHUNK_PRESETS, ensure_chunk_defaults_in_additidional_params
 from app.plugin.module_knowledge.constants.knowledge_constants import KB_TYPES
 from app.plugin.module_knowledge.implementations.milvus import MilvusKB
@@ -26,15 +26,24 @@ from app.plugin.module_knowledge.utils.knowledge_response import serialize_kb_co
 from app.plugin.module_model_provider.model_provider.crud import ModelsManagerCRUD
 from app.utils.excel_util import ExcelUtil
 
-from .crud import KnowledgeBasesCRUD, KnowledgeBasesMapper
-from .schema import KnowledgeBaseDetail, KnowledgeBasesCreateSchema, KnowledgeBasesUpdateSchema, KnowledgeBasesOutSchema, KnowledgeBasesQueryParam
 from ..knowledge_share.crud import KnowledgeShareCRUD
+from .crud import KnowledgeBasesCRUD, KnowledgeBasesMapper
+from .schema import KnowledgeBaseDetail, KnowledgeBasesCreateSchema, KnowledgeBasesOutSchema, KnowledgeBasesQueryParam, KnowledgeBasesUpdateSchema
 
 
 class KnowledgeBasesService:
     """
     knowledge_bases服务层
     """
+
+    @staticmethod
+    def _milvus_kb() -> MilvusKB:
+        """使用项目统一工作目录创建 Milvus 知识库执行器。
+
+        所有解析、参数更新和索引入口都通过该工厂构造实例，避免调用方遗漏
+        ``work_dir``，也确保连接 alias 的生成依据保持一致。
+        """
+        return MilvusKB(work_dir=str(BASE_DIR / "saves" / "knowledge_base_data" / "milvus_data"))
 
     @classmethod
     async def parse_file(
@@ -51,7 +60,7 @@ class KnowledgeBasesService:
         config = await cls.get_kb_config(kb_id)
         return await cls._run_with_stats_refresh(
             kb_id,
-            MilvusKB().parse_file(
+            cls._milvus_kb().parse_file(
                 kb_id,
                 file_id,
                 operator_id,
@@ -65,7 +74,7 @@ class KnowledgeBasesService:
     async def update_file_params(cls, kb_id: str, file_id: str, params: dict, operator_id: str | None = None) -> None:
         """Update file processing params"""
         config = await cls.get_kb_config(kb_id)
-        await MilvusKB.update_file_params(
+        await cls._milvus_kb().update_file_params(
             kb_id,
             file_id,
             params,
@@ -88,7 +97,7 @@ class KnowledgeBasesService:
         config = await cls.get_kb_config(kb_id)
         return await cls._run_with_stats_refresh(
             kb_id,
-            MilvusKB().index_file(
+            cls._milvus_kb().index_file(
                 kb_id,
                 file_id,
                 operator_id,
@@ -115,9 +124,10 @@ class KnowledgeBasesService:
                 operator_id,
                 additional_params=config.additional_params,
             ),
-        ) 
+        )
 
-    async def get_kb_config(self, kb_id: str) -> KnowledgeBaseConfig:
+    @classmethod
+    async def get_kb_config(cls, kb_id: str) -> KnowledgeBaseConfig:
         """读取知识库运行配置，Redis 未命中时回源 PostgreSQL。
 
         Args:
@@ -131,6 +141,8 @@ class KnowledgeBasesService:
         """
         
         kb = await KnowledgeBasesMapper().get_kb_info_by_kb_id(kb_id=kb_id)
+        if kb is None:
+            raise CustomException(msg=f"Database {kb_id} not found")
         snapshot = serialize_kb_config(kb)
         kb_type = snapshot.get("kb_type") or "milvus"
         additional_params = MilvusKB.normalize_additional_params(snapshot.get("additional_params"))
@@ -144,22 +156,24 @@ class KnowledgeBasesService:
         )
 
 
-    async def _run_with_stats_refresh(self, kb_id: str, operation: Awaitable[Any]) -> Any:
+    @classmethod
+    async def _run_with_stats_refresh(cls, kb_id: str, operation: Awaitable[Any]) -> Any:
         """执行文件操作并刷新统计，同时保留原始操作异常。"""
         try:
             result = await operation
         except (Exception, asyncio.CancelledError):
             try:
-                await self._refresh_database_stats(kb_id)
+                await cls._refresh_database_stats(kb_id)
             except (Exception, asyncio.CancelledError) as refresh_error:
                 logger.error(f"Refresh database stats after failed operation: kb_id={kb_id}: {refresh_error}")
             raise
 
-        await self._refresh_database_stats(kb_id)
+        await cls._refresh_database_stats(kb_id)
         return result
 
+    @classmethod
     async def _refresh_database_stats(
-        self,
+        cls,
         kb_id: str,
     ) -> dict[str, int]:
         """刷新并持久化知识库聚合统计。"""
@@ -167,7 +181,7 @@ class KnowledgeBasesService:
         kb = await KnowledgeBasesMapper().refresh_stats(kb_id)
         if kb is None:
             raise CustomException(f"Database {kb_id} not found")
-        return self._normalize_database_stats(kb.additional_params["stats"])
+        return cls._normalize_database_stats(kb.additional_params["stats"])
 
     async def list_document_file_ids_by_statuses(
         self,

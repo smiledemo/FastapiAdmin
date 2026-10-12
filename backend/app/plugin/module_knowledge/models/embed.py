@@ -1,13 +1,14 @@
 
-from abc import ABC, abstractmethod
 import asyncio
 import os
 import time
+from abc import ABC, abstractmethod
+
 import httpx
 import requests
 
-from app.core.logger import logger
 from app.core.exceptions import CustomException
+from app.core.logger import logger
 from app.plugin.module_model_provider.model_provider.crud import ModelProviderMapper
 from app.utils import get_docker_safe_url, hashstr
 
@@ -34,7 +35,7 @@ class BaseEmbeddingModel(ABC):
         self.dimension = dimension
         self.base_url = get_docker_safe_url(base_url)
         self.api_key = os.getenv(api_key, api_key)
-        self.bacth_size = int(batch_size or 40)
+        self.batch_size = int(batch_size or 40)
         self.embed_state = {}
 
     # ---- 抽象方法：同步编码 ----
@@ -408,15 +409,25 @@ class OtherEmbedding(BaseEmbeddingModel):
                         continue
                     raise CustomException(msg=f"Embedding async request failed: {e}, {payload}, {self.base_url=}")
 
-def select_embedding_model(spec: str):
-    info = ModelProviderMapper.get_model_info(spec)
+def build_embedding_model(info):
+    """根据已查询的模型元数据创建 embedding 客户端。
+
+    该方法不访问数据库，供已经在异步层取得 ``ModelInfo`` 的调用方使用，
+    从而避免在线程中的同步代码误调用异步数据库查询。
+
+    Args:
+        info: ``ModelProviderMapper.get_model_info`` 返回的模型元数据。
+
+    Returns:
+        配置完成的 ``OtherEmbedding`` 客户端。
+    """
     if not info:
-        raise ValueError(f"Unknown embedding model spec: {spec}")
+        raise ValueError("Embedding model metadata is required")
 
     if info.model_type != "embedding":
-        raise ValueError(f"Model {spec} is not an embedding model (type={info.model_type})")
+        raise ValueError(f"Model {info.model_id} is not an embedding model (type={info.model_type})")
 
-    logger.info(f"Selecting embedding model: {spec} (provider_type={info.provider_type})")
+    logger.info(f"Selecting embedding model: {info.model_id} (provider_type={info.provider_type})")
     return OtherEmbedding(
         model=info.model_id,
         base_url=info.base_url,
@@ -424,3 +435,18 @@ def select_embedding_model(spec: str):
         dimension=info.dimension,
         batch_size=info.batch_size,
     )
+
+
+async def select_embedding_model(spec: str):
+    """异步查询模型配置并创建 embedding 客户端。
+
+    Args:
+        spec: ``供应商ID:模型ID`` 格式的模型标识。
+
+    Returns:
+        配置完成的 embedding 客户端。
+    """
+    info = await ModelProviderMapper.get_model_info(spec)
+    if not info:
+        raise ValueError(f"Unknown embedding model spec: {spec}")
+    return build_embedding_model(info)

@@ -6,6 +6,7 @@ from typing import Any
 from app.plugin.module_knowledge.chunking.ragflow_like.parsers import book, general, laws, qa, semantic, separator
 from app.plugin.module_knowledge.chunking.ragflow_like.presets import map_to_internal_parser_id, normalize_chunk_preset_id
 
+
 def _build_chunk_records(
     text_chunks: list[str], file_id: str, filename: str, source_text: str | None = None
 ) -> list[dict[str, Any]]:
@@ -49,7 +50,7 @@ def _build_chunk_records(
     return records
 
 def _dispatch_markdown_parser(
-    preset_id: str, filename: str, markdown_content: str, parser_config: dict[str, Any]
+    preset_id: str, filename: str, markdown_content: str, parser_config: dict[str, Any], embed_fn: Any | None = None
 ) -> list[str]:
     parser_id = map_to_internal_parser_id(preset_id)
 
@@ -62,20 +63,24 @@ def _dispatch_markdown_parser(
     if parser_id == "laws":
         return laws.chunk_markdown(filename, markdown_content, parser_config)
     if parser_id == "semantic":
-        return semantic.chunk_markdown(markdown_content, parser_config)
+        return semantic.chunk_markdown(markdown_content, parser_config, embed_fn=embed_fn)
     if parser_id == "separator":
         return separator.chunk_markdown(markdown_content, parser_config)
 
     return general.chunk_markdown(markdown_content, parser_config)
 
 def chunk_markdown(
-    markdown_content: str, file_id: str, filename: str, processing_params: dict[str, Any]
+    markdown_content: str,
+    file_id: str,
+    filename: str,
+    processing_params: dict[str, Any],
+    embed_fn: Any | None = None,
 ) -> list[dict[str, Any]]:
     params = dict(processing_params or {})
     preset_id = normalize_chunk_preset_id(params.get("chunk_preset_id"))
     parser_config = params.get("chunk_parser_config") if isinstance(params.get("chunk_parser_config"), dict) else {}
 
-    text_chunks = _dispatch_markdown_parser(preset_id, filename, markdown_content, parser_config)
+    text_chunks = _dispatch_markdown_parser(preset_id, filename, markdown_content, parser_config, embed_fn)
     return _build_chunk_records(text_chunks, file_id, filename, markdown_content)
 
 

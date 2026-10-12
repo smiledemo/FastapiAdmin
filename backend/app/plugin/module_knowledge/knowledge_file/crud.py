@@ -1,16 +1,13 @@
-# -*- coding: utf-8 -*-
-
 from typing import Any
 
-from sqlalchemy import func, or_, select, case, update
+from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai_services.model.models_business import TaskRecord
-from app.utils.datetime_utils import utc_now
-
 from app.core.base_crud import CRUDBase
-from app.core.database import async_db_session
 from app.core.base_schema import AuthSchema, PageResultSchema
+from app.core.database import async_db_session
+from app.utils.datetime_utils import utc_now
 
 from .model import KnowledgeFilesModel
 from .schema import KnowledgeFilesCreateSchema, KnowledgeFilesUpdateSchema
@@ -102,8 +99,49 @@ class KnowledgeFilesCRUD(CRUDBase[KnowledgeFilesModel, KnowledgeFilesCreateSchem
             items=list(result.scalars().all()),
         )
 
+
 class KnowledgeFilesMapper:
     """ 无auth操作kb_file"""
+
+    @staticmethod
+    async def fail_task_processing_in_session(
+        session: AsyncSession,
+        *,
+        task_id: str,
+        error: str,
+    ) -> int:
+        """仅收敛仍由指定 Durable Task 持有的文件处理中间态。
+
+        解析和索引状态通过一条 ``CASE UPDATE`` 分别转换为对应错误状态，
+        同时清理任务与 worker 租约。方法复用调用方传入的 session，不自行
+        提交事务，从而可以和 Durable Task 的失败终态原子提交。
+
+        Args:
+            session: Durable Task 当前事务使用的异步数据库会话。
+            task_id: 持有文件处理租约的任务 ID。
+            error: 写入文件记录的失败原因。
+
+        Returns:
+            实际更新的知识文件记录数量。
+        """
+        result = await session.execute(
+            update(KnowledgeFilesModel)
+            .where(
+                KnowledgeFilesModel.processing_task_id == str(task_id),
+                KnowledgeFilesModel.status.in_(["parsing", "indexing"]),
+            )
+            .values(
+                status=case(
+                    (KnowledgeFilesModel.status == "parsing", "error_parsing"),
+                    else_="error_indexing",
+                ),
+                error_message=error,
+                processing_task_id=None,
+                processing_owner=None,
+                updated_at=func.now(),
+            )
+        )
+        return int(result.rowcount or 0)
 
     @classmethod
     def _sanitize_data(cls, data: dict[str, Any]) -> dict[str, Any]:

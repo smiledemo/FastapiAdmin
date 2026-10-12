@@ -1,16 +1,21 @@
 
 from collections import defaultdict
-from re import A
-import traceback
 
 from app.core.base_schema import AuthSchema
 from app.core.exceptions import CustomException
-from app.plugin.module_model_provider import model_provider
 from app.plugin.module_knowledge.models.chat import select_model
 from app.plugin.module_knowledge.models.embed import select_embedding_model
-from app.plugin.module_model_provider.model_provider.crud import ModelProviderCRUD, ModelProviderMapper, ModelsManagerCRUD
-from app.plugin.module_model_provider.model_provider.schema import ModelProViderCreateSchema, ModelProviderOutSchema, ModelProviderQueryParam, ModelProviderUpdateSchema, ModelsManagerCreateSchema, ModelsManagerOutSchema, ModelsManagerUpdateSchema
 from app.plugin.module_knowledge.models.rerank import get_reranker
+from app.plugin.module_model_provider.model_provider.crud import ModelProviderCRUD, ModelProviderMapper, ModelsManagerCRUD
+from app.plugin.module_model_provider.model_provider.schema import (
+    ModelProViderCreateSchema,
+    ModelProviderOutSchema,
+    ModelProviderQueryParam,
+    ModelProviderUpdateSchema,
+    ModelsManagerCreateSchema,
+    ModelsManagerOutSchema,
+    ModelsManagerUpdateSchema,
+)
 
 
 class ModelProviderService:
@@ -353,7 +358,7 @@ class ModelProviderService:
         try:
             if info.model_type == "embedding":
 
-                model = select_embedding_model(spec)
+                model = await select_embedding_model(spec)
                 success, message = await model.test_connection()
                 return {
                     "spec": spec,

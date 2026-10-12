@@ -1,41 +1,37 @@
 
 import asyncio
 import os
+import re
+import threading
 import traceback
-import weakref
-
-from typing import Any
-from functools import partial
-from app.core.logger import logger
-from app.core.exceptions import CustomException
 from dataclasses import MISSING, dataclass, field, fields
-from app.ai_services.config.options import system_options
-from app.plugin.module_knowledge.base import FileStatus, KnowledgeBase
-from app.plugin.module_knowledge.chunking.ragflow_like.dispatcher import chunk_markdown
-from app.plugin.module_knowledge.chunking.ragflow_like.nlp import count_tokens
-from app.plugin.module_knowledge.graphs.milvus_graph_service import MilvusGraphService
-from app.plugin.module_knowledge.knowledge_chunk.crud import KnowledgeChunkMapper
-from app.plugin.module_knowledge.knowledge_file.crud import KnowledgeFilesMapper
-from app.plugin.module_knowledge.models.embed import select_embedding_model
-from app.plugin.module_knowledge.utils.kb_utils import resolve_processing_params
-from app.plugin.module_model_provider.model_provider.crud import ModelProviderMapper
-from app.utils import hashstr
+from functools import partial
+from typing import Any
 
 from pymilvus import (
-    AnnSearchRequest,
     Collection,
     CollectionSchema,
     DataType,
     FieldSchema,
     Function,
     FunctionType,
-    WeightedRanker,
     connections,
     db,
     utility,
 )
 
-MILVUS_AVAILABLE = True
+from app.ai_services.config.options import system_options
+from app.core.logger import logger
+from app.plugin.module_knowledge.base import FileStatus, KnowledgeBase
+from app.plugin.module_knowledge.chunking.ragflow_like.dispatcher import chunk_markdown
+from app.plugin.module_knowledge.chunking.ragflow_like.nlp import count_tokens
+from app.plugin.module_knowledge.graphs.milvus_graph_service import MilvusGraphService
+from app.plugin.module_knowledge.knowledge_chunk.crud import KnowledgeChunkMapper
+from app.plugin.module_knowledge.knowledge_file.crud import KnowledgeFilesMapper
+from app.plugin.module_knowledge.models.embed import build_embedding_model
+from app.plugin.module_knowledge.utils.kb_utils import resolve_processing_params
+from app.plugin.module_model_provider.model_provider.crud import ModelProviderMapper
+from app.utils import hashstr
 
 # 稀疏向量字段的名字，固定为 "content_sparse"
 # Milvus 2.5+ 支持稀疏向量，用于全文/关键词检索，和稠密向量形成混合搜索
@@ -55,21 +51,6 @@ VECTOR_METRIC_TYPE = "COSINE"
 # 往 Milvus 插入数据前，需要先把文本转成向量
 # 一次处理 200 个 chunk，避免单次请求过大导致超时或内存飙升
 MILVUS_CHUNK_EMBED_BATCH_SIZE = 200
-
-# 查询卸载的并发上限
-# "offload" 指把查询任务卸载到独立线程/协程执行，避免阻塞主流程
-# 8 表示同时最多跑 8 个这样的查询任务，防止并发过高打爆 Milvus 或本地资源
-MILVUS_QUERY_OFFLOAD_LIMIT = 8
-
-# 全局字典：记录每个事件循环对应的信号量弱引用
-# 结构是 {事件循环ID: (事件循环的弱引用, 信号量的弱引用)}
-_milvus_query_offload_semaphore_refs: dict[
-    int,  # key：事件循环的 id，用 id(loop) 获取
-    tuple[
-        weakref.ReferenceType[asyncio.AbstractEventLoop],  # 事件循环的弱引用
-        weakref.ReferenceType[asyncio.Semaphore],          # 信号量的弱引用
-    ],
-] = {}
 
 @dataclass(kw_only=True) # 装饰器：将类转换为数据类，且自动生成常见方法，且只允许关键字参数
 class MilvusRetrievalConfig:
@@ -292,24 +273,25 @@ class MilvusKB(KnowledgeBase):
         """
         super().__init__(work_dir)
 
-        if not MILVUS_AVAILABLE:
-            raise ImportError("pymilvus is not installed. Please install it with: pip install pymilvus")
-
         # Milvus 配置
         # self.milvus_host = kwargs.get('milvus_host', os.getenv('MILVUS_HOST', 'localhost'))
         # self.milvus_port = kwargs.get('milvus_port', int(os.getenv('MILVUS_PORT', '19530')))
         self.milvus_token = kwargs.get("milvus_token", os.getenv("MILVUS_TOKEN") or "")
         self.milvus_uri = kwargs.get("milvus_uri", os.getenv("MILVUS_URI") or "http://localhost:19530")
-        self.milvus_db = kwargs.get("milvus_db") or "yuxi"
+        self.milvus_db = kwargs.get("milvus_db") or os.getenv("MILVUS_DB") or "yuxi"
 
         # 连接名称
-        self.connection_alias = f"milvus_{hashstr(work_dir, 6)}"
+        connection_key = f"{self.milvus_uri}|{self.milvus_db}|{work_dir}"
+        self.connection_alias = f"milvus_{hashstr(connection_key, 12)}"
 
         # 存储集合映射 {kb_id: Collection}
         self.collections: dict[str, Any] = {}
-
-        # 初始化连接
-        self._init_connection()
+        # 同一实例内按知识库加异步锁，避免并发首次索引时重复创建同名 collection。
+        self._collection_locks: dict[str, asyncio.Lock] = {}
+        # Milvus ORM 连接是同步初始化的，线程锁用于保护并发 to_thread 场景。
+        self._connection_lock = threading.Lock()
+        # 连接采用懒加载；解析文件等不访问向量库的操作无需依赖 Milvus 在线。
+        self._connection_initialized = False
 
         logger.info("MilvusKB initialized")
 
@@ -317,36 +299,53 @@ class MilvusKB(KnowledgeBase):
         """初始化 Milvus 连接"""
         try:
             # 连接到 Milvus
-            connections.connect(alias=self.connection_alias, uri=self.milvus_uri, token=self.milvus_token)
+            if not connections.has_connection(self.connection_alias):
+                connections.connect(alias=self.connection_alias, uri=self.milvus_uri, token=self.milvus_token)
 
             # 创建数据库（如果不存在）
             try:
-                if self.milvus_db not in db.list_database():
-                    db.create_database(self.milvus_db)
-                db.using_database(self.milvus_db)
+                if self.milvus_db not in db.list_database(using=self.connection_alias):
+                    db.create_database(self.milvus_db, using=self.connection_alias)
+                db.using_database(self.milvus_db, using=self.connection_alias)
             except Exception as e:
-                logger.warning(f"Database operation failed, using default: {e}")
+                raise RuntimeError(
+                    f"Failed to select Milvus database '{self.milvus_db}' "
+                    f"with alias '{self.connection_alias}'"
+                ) from e
 
             logger.info(f"Connected to Milvus at {self.milvus_uri}")
+            self._connection_initialized = True
 
         except Exception as e:
             logger.error(f"Failed to connect to Milvus: {e}")
             raise
 
+    def _ensure_connection(self) -> None:
+        """按需初始化 Milvus 连接，并保证同一实例只初始化一次。
+
+        文件解析和元数据更新不访问向量库，所以构造 ``MilvusKB`` 时不立即
+        连接 Milvus。只有创建、读取或删除 collection 前才调用本方法。
+        双重检查配合线程锁，避免多个 ``to_thread`` 任务同时重复建连。
+        """
+        if self._connection_initialized:
+            return
+        with self._connection_lock:
+            if not self._connection_initialized:
+                self._init_connection()
+
     async def _create_kb_instance(self, kb_id: str, embedding_model_spec: str | None) -> Any:
         """在线程中创建或加载 Milvus 集合，避免阻塞 worker heartbeat。"""
-        return await asyncio.to_thread(self._create_kb_instance_sync, kb_id, embedding_model_spec)
-
-    def _create_kb_instance_sync(self, kb_id: str, embedding_model_spec: str | None) -> Any:
-        """同步创建或加载 Milvus 集合。"""
-        logger.info(f"Creating Milvus collection for {kb_id}")
-
         if not embedding_model_spec:
             raise ValueError(f"Embedding model spec not found for database {kb_id}")
-
-        embedding_info = ModelProviderMapper.get_model_info(embedding_model_spec)
+        embedding_info = await ModelProviderMapper.get_model_info(embedding_model_spec)
         if not embedding_info or embedding_info.model_type != "embedding":
             raise ValueError(f"Unsupported embedding model: {embedding_model_spec}")
+        return await asyncio.to_thread(self._create_kb_instance_sync, kb_id, embedding_info)
+
+    def _create_kb_instance_sync(self, kb_id: str, embedding_info: Any) -> Any:
+        """同步创建或加载 Milvus 集合。"""
+        self._ensure_connection()
+        logger.info(f"Creating Milvus collection for {kb_id}")
 
         collection_name = kb_id
 
@@ -355,22 +354,20 @@ class MilvusKB(KnowledgeBase):
             if utility.has_collection(collection_name, using=self.connection_alias):
                 collection = Collection(name=collection_name, using=self.connection_alias)
 
-                # 检查嵌入模型是否匹配
-                description = collection.description
-                expected_model = embedding_info.model_id
-
-                if expected_model not in description:
-                    logger.warning(
-                        f"Collection {collection_name} model mismatch: "
-                        f"expected='{expected_model}', found_in_description='{description}'"
+                # provider_id 不影响 collection 兼容性，但 model_id 和向量维度
+                # 都必须一致，避免同维度的不同模型混写到同一个向量空间。
+                if not self._collection_embedding_matches(collection, embedding_info):
+                    raise RuntimeError(
+                        f"Collection {collection_name} is incompatible with embedding model "
+                        f"'{embedding_info.model_id}' (dim={self._embedding_dimension(embedding_info)}); "
+                        "run an explicit collection migration before indexing"
                     )
-                    utility.drop_collection(collection_name, using=self.connection_alias)
-                    return self._create_new_collection(collection_name, embedding_info, kb_id)
 
                 if not self._collection_supports_bm25(collection):
-                    logger.warning(f"Collection {collection_name} schema does not support BM25, recreating")
-                    utility.drop_collection(collection_name, using=self.connection_alias)
-                    return self._create_new_collection(collection_name, embedding_info, kb_id)
+                    raise RuntimeError(
+                        f"Collection {collection_name} does not support the required BM25 schema; "
+                        "run an explicit collection migration before indexing"
+                    )
 
                 logger.info(f"Retrieved existing collection: {collection_name}")
                 return collection
@@ -388,7 +385,7 @@ class MilvusKB(KnowledgeBase):
 
     def _create_new_collection(self, collection_name: str, embedding_info: Any, kb_id: str) -> Collection:
         """创建新的 Milvus 集合"""
-        embedding_dim = embedding_info.dimension or 1024
+        embedding_dim = self._embedding_dimension(embedding_info)
         model_name = embedding_info.model_id
 
         # 定义集合Schema
@@ -445,7 +442,10 @@ class MilvusKB(KnowledgeBase):
         # 创建 CollectionSchema，绑定字段和 BM25 函数
         schema = CollectionSchema(
             fields=fields,
-            description=f"Knowledge base collection for {kb_id} using {model_name}",
+            description=(
+                f"Knowledge base collection for {kb_id}; "
+                f"embedding_model={model_name}; embedding_dim={embedding_dim}; schema=v1"
+            ),
             functions=[bm25_function],
         )
 
@@ -466,6 +466,57 @@ class MilvusKB(KnowledgeBase):
         logger.info(f"Created new Milvus collection: {collection_name} '{model_name=}', {embedding_dim=}")
 
         return collection
+
+    @staticmethod
+    def _embedding_dimension(embedding_info: Any) -> int:
+        """返回创建或校验 collection 时使用的 embedding 向量维度。
+
+        模型配置未填写维度时与 collection 创建逻辑保持一致，暂时回退到
+        1024。该方法不比较供应商和模型 ID，因为 Milvus 字段兼容性的硬性
+        条件是实际写入向量的维度与 schema 一致。
+        """
+        return int(getattr(embedding_info, "dimension", 0) or 1024)
+
+    @staticmethod
+    def _collection_embedding_model_id(collection: Collection) -> str | None:
+        """从新旧 description 格式中读取 embedding model_id。
+
+        支持当前的 ``embedding_model=...`` 格式、曾使用过的
+        ``embedding=provider:model`` 格式，以及最早的 ``using model`` 格式。
+        provider_id 只用于定位旧格式中的分隔位置，不参与兼容性比较。
+        """
+        description = collection.description or ""
+
+        current = re.search(r"(?:^|; )embedding_model=(.*?);", description)
+        if current:
+            return current.group(1)
+
+        previous = re.search(r"(?:^|; )embedding=[^:;]*:(.*?); dim=", description)
+        if previous:
+            return previous.group(1)
+
+        legacy_prefix = f"Knowledge base collection for {collection.name} using "
+        if description.startswith(legacy_prefix):
+            return description[len(legacy_prefix):]
+        return None
+
+    def _collection_embedding_matches(self, collection: Collection, embedding_info: Any) -> bool:
+        """检查 collection 的 model_id、向量字段类型和维度是否兼容。
+
+        直接读取 schema 中的 ``embedding`` 字段类型和维度，并从新旧
+        description 格式中读取 model_id。provider_id 不参与比较；
+        返回 ``False`` 时调用方只报告迁移要求，不会自动删除现有数据。
+        """
+        embedding_field = next(
+            (field for field in collection.schema.fields if field.name == "embedding"),
+            None,
+        )
+        if embedding_field is None or embedding_field.dtype != DataType.FLOAT_VECTOR:
+            return False
+        actual_dim = int((embedding_field.params or {}).get("dim", 0))
+        expected_dim = self._embedding_dimension(embedding_info)
+        actual_model_id = self._collection_embedding_model_id(collection)
+        return actual_model_id == str(embedding_info.model_id) and actual_dim == expected_dim
 
     def _collection_supports_bm25(self, collection: Collection) -> bool:
         """检查集合是否具备 Milvus 内置 BM25 所需的 schema。"""
@@ -510,14 +561,14 @@ class MilvusKB(KnowledgeBase):
             await asyncio.to_thread(instance.load)
             logger.info("Milvus collection loaded into memory")
         except Exception as e:
-            logger.warning(f"Failed to load collection into memory: {e}")
+            raise RuntimeError("Failed to load Milvus collection into memory") from e
 
-    def _get_embedding_function(self, embedding_model_spec: str, *, sync: bool = False):
+    @staticmethod
+    def _get_embedding_function(embedding_model: Any, *, sync: bool = False):
         """获取 embedding 编码函数。sync=True 返回同步版本，否则返回异步版本。"""
 
-        model = select_embedding_model(embedding_model_spec)
-        batch_size = int(getattr(model, "batch_size", 40) or 40)
-        method = model.batch_encode if sync else model.abatch_encode
+        batch_size = int(getattr(embedding_model, "batch_size", 40) or 40)
+        method = embedding_model.batch_encode if sync else embedding_model.abatch_encode
         return partial(method, batch_size=batch_size)
 
     async def _get_or_create_milvus_collection(self, kb_id: str, embedding_model_spec: str | None):
@@ -525,22 +576,27 @@ class MilvusKB(KnowledgeBase):
         if kb_id in self.collections:
             return self.collections[kb_id]
 
-        try:
-            # 创建集合
-            collection = await self._create_kb_instance(kb_id, embedding_model_spec)
-            await self._initialize_kb_instance(collection)
+        lock = self._collection_locks.setdefault(kb_id, asyncio.Lock())
+        async with lock:
+            if kb_id in self.collections:
+                return self.collections[kb_id]
+            try:
+                collection = await self._create_kb_instance(kb_id, embedding_model_spec)
+                await self._initialize_kb_instance(collection)
 
-            self.collections[kb_id] = collection
-            return collection
+                self.collections[kb_id] = collection
+                return collection
 
-        except Exception as e:
-            logger.error(f"Failed to create Milvus collection for {kb_id}: {e}")
-            logger.error(f"Traceback: {traceback.format_exc()}")
-            return None
+            except Exception as e:
+                logger.error(f"Failed to create Milvus collection for {kb_id}: {e}")
+                logger.error(f"Traceback: {traceback.format_exc()}")
+                raise
 
-    def _split_text_into_chunks(self, text: str, file_id: str, filename: str, params: dict) -> list[dict]:
+    def _split_text_into_chunks(
+        self, text: str, file_id: str, filename: str, params: dict, embed_fn=None
+    ) -> list[dict]:
         """将文本分割成块"""
-        return chunk_markdown(text, file_id, filename, params)
+        return chunk_markdown(text, file_id, filename, params, embed_fn=embed_fn)
 
     def _calculate_chunk_stats(self, chunks: list[dict]) -> dict[str, int]:
         return {
@@ -644,6 +700,7 @@ class MilvusKB(KnowledgeBase):
             return collection
 
         def load_existing_collection() -> Collection | None:
+            self._ensure_connection()
             if not utility.has_collection(kb_id, using=self.connection_alias):
                 return None
             return Collection(name=kb_id, using=self.connection_alias)
@@ -651,7 +708,8 @@ class MilvusKB(KnowledgeBase):
         return await asyncio.to_thread(load_existing_collection)
 
     async def _delete_file_chunks_from_milvus(self, collection: Collection, file_id: str) -> None:
-        expr = f'file_id == "{file_id}"'
+        escaped_file_id = str(file_id).replace("\\", "\\\\").replace('"', '\\"')
+        expr = f'file_id == "{escaped_file_id}"'
 
         def delete_from_milvus() -> bool:
             results = collection.query(expr=expr, output_fields=["id"], limit=1)
@@ -694,8 +752,11 @@ class MilvusKB(KnowledgeBase):
         if not collection:
             raise ValueError(f"Failed to get Milvus collection for {kb_id}")
 
-        # 获取文本向量模型接口
-        embedding_function = self._get_embedding_function(embedding_model_spec)
+        embedding_info = await ModelProviderMapper.get_model_info(embedding_model_spec)
+        if not embedding_info or embedding_info.model_type != "embedding":
+            raise ValueError(f"Unsupported embedding model: {embedding_model_spec}")
+        embedding_model = build_embedding_model(embedding_info)
+        embedding_function = self._get_embedding_function(embedding_model)
 
         # 文件元数据
         file_meta = await self._load_file_meta(kb_id, file_id)
@@ -772,7 +833,14 @@ class MilvusKB(KnowledgeBase):
             filename = file_meta.get("filename")
 
             # Split
-            chunks = self._split_text_into_chunks(markdown_content, file_id, filename, params)
+            chunks = await asyncio.to_thread(
+                self._split_text_into_chunks,
+                markdown_content,
+                file_id,
+                filename,
+                params,
+                self._get_embedding_function(embedding_model, sync=True),
+            )
             logger.info(
                 f"Split {filename} into {len(chunks)} chunks with params: "
                 f"chunk_preset_id={params.get('chunk_preset_id')}, "
@@ -781,11 +849,20 @@ class MilvusKB(KnowledgeBase):
 
             chunk_stats = self._calculate_chunk_stats(chunks)
 
-            # Clean up existing chunks if any (for re-indexing)
+            # Finish embedding before replacing an existing index. This keeps the old
+            # index available when the external embedding service fails.
+            embeddings: list = []
+            if chunks:
+                for start in range(0, len(chunks), MILVUS_CHUNK_EMBED_BATCH_SIZE):
+                    texts = [chunk["content"] for chunk in chunks[start : start + MILVUS_CHUNK_EMBED_BATCH_SIZE]]
+                    embeddings.extend(await embedding_function(texts))
+
             await self.delete_file_chunks_only(kb_id, file_id)
 
-            if chunks:
-                await self._embed_and_store_chunks(kb_id, file_id, collection, chunks, embedding_function)
+            for start in range(0, len(chunks), MILVUS_CHUNK_EMBED_BATCH_SIZE):
+                batch_chunks = chunks[start : start + MILVUS_CHUNK_EMBED_BATCH_SIZE]
+                batch_embeddings = embeddings[start : start + MILVUS_CHUNK_EMBED_BATCH_SIZE]
+                await self._insert_chunks_to_stores(kb_id, file_id, collection, batch_chunks, batch_embeddings)
 
             logger.info(f"Indexed file {file_id} into Milvus")
 
