@@ -64,12 +64,12 @@ class TaskRecord(ModelMixin, UserMixin, TenantMixin):
         Float, nullable=False, default=21600.0, comment="任务超时时间（秒）"
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime, default=utc_now_naive, index=True, comment="任务创建时间"
+        DateTime, default=datetime.now, index=True, comment="任务创建时间"
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime,
-        default=utc_now_naive,
-        onupdate=utc_now_naive,
+        default=datetime.now,
+        onupdate=datetime.now,
         comment="任务更新时间",
     )
 

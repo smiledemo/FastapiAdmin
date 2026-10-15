@@ -46,6 +46,15 @@
             <div class="flex items-center justify-between gap-3">
               <span class="font-medium">文件列表</span>
               <div class="flex items-center gap-2">
+                <ElButton :icon="Setting" @click="openManualConfigDialog">入库配置</ElButton>
+                <ElButton
+                  type="success"
+                  :loading="batchIndexing"
+                  :disabled="selectedDocuments.length === 0"
+                  @click="handleBatchIndex"
+                >
+                  批量入库{{ selectedDocuments.length ? `（${selectedDocuments.length}）` : "" }}
+                </ElButton>
                 <ElButton type="primary" :icon="Upload" @click="openUploadDialog"
                   >上传文件</ElButton
                 >
@@ -71,6 +80,7 @@
             :data="data"
             :columns="columns"
             :pagination="pagination"
+            @selection-change="handleSelectionChange"
             @pagination:size-change="handleSizeChange"
             @pagination:current-change="handleCurrentChange"
           />
@@ -81,9 +91,38 @@
           :kb-id="kbId"
           @success="handleUploadSuccess"
         />
+
+        <ElDialog
+          v-model="manualConfigDialogVisible"
+          title="手动入库配置"
+          width="min(720px, calc(100vw - 32px))"
+          destroy-on-close
+        >
+          <ElAlert type="info" :closable="false" show-icon class="mb-4">
+            保存后仅影响后续手动入库；不会自动重建已入库文件，也不会影响上传时的自动入库配置。
+          </ElAlert>
+          <ElSwitch
+            v-model="manualConfigEnabled"
+            active-text="启用知识库统一手动入库配置"
+            inactive-text="未启用：初次使用默认配置，重新入库沿用文件上次配置"
+          />
+          <div v-if="manualConfigEnabled" class="mt-4">
+            <ChunkConfigFields v-model="manualConfig" :presets="chunkPresets" />
+          </div>
+          <template #footer>
+            <ElButton :disabled="manualConfigSaving" @click="manualConfigDialogVisible = false">
+              取消
+            </ElButton>
+            <ElButton type="primary" :loading="manualConfigSaving" @click="saveManualConfig">
+              保存
+            </ElButton>
+          </template>
+        </ElDialog>
       </ElTabPane>
 
-      <ElTabPane label="检索测试" name="retrieval" />
+      <ElTabPane label="检索测试" name="retrieval" lazy>
+        <QueryTestSection :kb-id="kbId" />
+      </ElTabPane>
       <ElTabPane label="知识图谱" name="graph" />
       <ElTabPane label="知识导图" name="mindmap" />
       <ElTabPane label="RAG 评估" name="rag-evaluation" />
@@ -95,8 +134,8 @@
 <script setup lang="ts">
 import { computed, h, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
-import { ElTag } from "element-plus";
-import { Search, Upload } from "@element-plus/icons-vue";
+import { ElButton, ElMessage, ElTag } from "element-plus";
+import { Search, Setting, Upload } from "@element-plus/icons-vue";
 import { useTable } from "@/hooks/core/useTable";
 import type { ColumnOption } from "@/types/component";
 import KnowledgeBaseAPI, {
@@ -105,8 +144,12 @@ import KnowledgeBaseAPI, {
   type KnowledgeDocumentQuery,
   type KnowledgeDocumentTask,
   type AddKnowledgeDocumentsResult,
+  type ChunkingConfig,
+  type ChunkPreset,
 } from "@/api/module_knowledge/knowledge_base";
 import FileUploadDialog from "./components/FileUploadDialog.vue";
+import ChunkConfigFields from "./components/ChunkConfigFields.vue";
+import QueryTestSection from "./components/QueryTestSection.vue";
 
 defineOptions({
   name: "KnowledgeBaseConfigure",
@@ -121,7 +164,30 @@ const databaseInfo = ref<KnowledgeBaseDatabaseInfo>({ kb_id: "" });
 const infoLoading = ref(false);
 const uploadDialogVisible = ref(false);
 const documentTask = ref<KnowledgeDocumentTask>();
+const selectedDocuments = ref<KnowledgeDocument[]>([]);
+const indexingFileIds = ref<string[]>([]);
+const batchIndexing = ref(false);
+const manualConfigDialogVisible = ref(false);
+const manualConfigEnabled = ref(false);
+const manualConfigSaving = ref(false);
+const chunkPresets = ref<ChunkPreset[]>([]);
+const defaultChunkConfig = (): ChunkingConfig => ({
+  chunk_preset_id: "general",
+  chunk_parser_config: {
+    chunk_token_num: 512,
+    overlapped_percent: 0,
+    delimiter: "\\n",
+    language: "Chinese",
+  },
+});
+const manualConfig = ref<ChunkingConfig>(defaultChunkConfig());
 let trackedTaskId = "";
+
+const indexableStatuses = new Set(["parsed", "error_indexing", "indexed"]);
+
+function canIndexDocument(row: KnowledgeDocument) {
+  return Boolean(row.file_id && indexableStatuses.has(row.status || ""));
+}
 
 const taskFinished = computed(() =>
   ["success", "failed", "cancelled"].includes(documentTask.value?.status || "")
@@ -212,6 +278,12 @@ const {
     apiParams: { page: 1, page_size: 10, status: "all" },
     paginationKey: { current: "page", size: "page_size" },
     columnsFactory: (): ColumnOption<KnowledgeDocument>[] => [
+      {
+        type: "selection",
+        width: 48,
+        fixed: "left",
+        selectable: (row: KnowledgeDocument) => canIndexDocument(row),
+      },
       { prop: "filename", label: "文件名", minWidth: 240, showOverflowTooltip: true },
       { prop: "file_type", label: "类型", width: 100, formatter: (row) => row.file_type || "-" },
       {
@@ -245,6 +317,24 @@ const {
         },
       },
       { prop: "created_time", label: "创建时间", minWidth: 170, showOverflowTooltip: true },
+      {
+        prop: "operation",
+        label: "操作",
+        width: 100,
+        fixed: "right",
+        formatter: (row) =>
+          h(
+            ElButton,
+            {
+              link: true,
+              type: "primary",
+              disabled: !canIndexDocument(row),
+              loading: Boolean(row.file_id && indexingFileIds.value.includes(row.file_id)),
+              onClick: () => handleIndexDocuments([row]),
+            },
+            () => (row.status === "indexed" ? "重新入库" : "入库")
+          ),
+      },
     ],
   },
   // 文档接口的分页数据位于标准响应的 data 中，这里显式映射，避免表格拿到外层响应后为空。
@@ -295,6 +385,71 @@ function openUploadDialog() {
   uploadDialogVisible.value = true;
 }
 
+async function openManualConfigDialog() {
+  if (!chunkPresets.value.length) {
+    const response = await KnowledgeBaseAPI.getChunkPresets();
+    chunkPresets.value = response.data.data || [];
+  }
+  const saved = databaseInfo.value.additional_params?.manual_index_config;
+  manualConfigEnabled.value = Boolean(saved);
+  manualConfig.value = saved
+    ? {
+        chunk_preset_id: saved.chunk_preset_id,
+        chunk_parser_config: {
+          ...defaultChunkConfig().chunk_parser_config,
+          ...saved.chunk_parser_config,
+        },
+      }
+    : defaultChunkConfig();
+  manualConfigDialogVisible.value = true;
+}
+
+async function saveManualConfig() {
+  manualConfigSaving.value = true;
+  try {
+    await KnowledgeBaseAPI.updateManualIndexConfig(
+      kbId.value,
+      manualConfigEnabled.value ? manualConfig.value : null
+    );
+    ElMessage.success(manualConfigEnabled.value ? "手动入库配置已保存" : "已恢复自动继承规则");
+    manualConfigDialogVisible.value = false;
+    await loadDatabaseInfo();
+  } finally {
+    manualConfigSaving.value = false;
+  }
+}
+
+function handleSelectionChange(rows: KnowledgeDocument[]) {
+  selectedDocuments.value = rows;
+}
+
+async function handleIndexDocuments(rows: KnowledgeDocument[]) {
+  const fileIds = rows.map((row) => row.file_id).filter((id): id is string => Boolean(id));
+  if (!fileIds.length) {
+    ElMessage.warning("请选择待入库文件");
+    return;
+  }
+
+  indexingFileIds.value = fileIds;
+  try {
+    const response = await KnowledgeBaseAPI.indexDocuments(kbId.value, fileIds);
+    const task = response.data.data;
+    ElMessage.success(task.message || "入库任务已提交");
+    handleDocumentTask(task);
+  } finally {
+    indexingFileIds.value = [];
+  }
+}
+
+async function handleBatchIndex() {
+  batchIndexing.value = true;
+  try {
+    await handleIndexDocuments(selectedDocuments.value);
+  } finally {
+    batchIndexing.value = false;
+  }
+}
+
 function delay(milliseconds: number) {
   return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 }
@@ -329,6 +484,10 @@ async function trackDocumentTask(taskId: string) {
 function handleUploadSuccess(task: AddKnowledgeDocumentsResult) {
   refreshData();
   loadDatabaseInfo();
+  handleDocumentTask(task);
+}
+
+function handleDocumentTask(task: AddKnowledgeDocumentsResult) {
   if (task.task_id) {
     documentTask.value = {
       id: String(task.task_id),

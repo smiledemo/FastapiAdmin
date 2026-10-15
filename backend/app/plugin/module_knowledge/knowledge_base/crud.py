@@ -137,6 +137,28 @@ class KnowledgeBasesCRUD(CRUDBase[KnowledgeBasesModel, KnowledgeBasesCreateSchem
         await self.db.flush()
         await self.db.refresh(kb)
         return kb
+
+    async def update_manual_index_config_crud(
+        self, kb_id: str, manual_index_config: dict | None
+    ) -> KnowledgeBasesModel | None:
+        """更新知识库手动入库配置，同时保留统计等其他附加参数。"""
+        kb = await self.get_by_kb_id_with_permission(
+            kb_id, scopes=["manage"], for_update=True
+        )
+        if not kb:
+            return None
+
+        additional_params = dict(kb.additional_params or {})
+        if manual_index_config is None:
+            additional_params.pop("manual_index_config", None)
+        else:
+            additional_params["manual_index_config"] = dict(manual_index_config)
+        kb.additional_params = additional_params
+        if self.auth.user:
+            kb.updated_id = self.auth.user.id
+        await self.db.flush()
+        await self.db.refresh(kb)
+        return kb
     
     async def list_knowledge_bases_crud(self, search: dict | None = None, order_by: list[dict] | None = None, preload: list | None = None) -> Sequence[KnowledgeBasesModel]:
         """

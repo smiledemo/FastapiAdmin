@@ -151,7 +151,7 @@ class MinioClient:
 
         client = self._get_client()
         normalised_name = self._normalise_object_name(object_name)
-        await self.ensure_bucket(bucket_name,client)
+        await asyncio.to_thread(self.ensure_bucket, bucket_name, client)
         try:
             await asyncio.to_thread(
                 client.put_object,

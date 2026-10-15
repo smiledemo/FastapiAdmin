@@ -368,7 +368,7 @@ class ModelProviderService:
                 }
             if info.model_type == "rerank":
 
-                model = get_reranker(spec)
+                model = await get_reranker(spec)
                 success, message = await model.test_connection()
                 return {
                     "spec": spec,

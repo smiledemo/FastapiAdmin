@@ -64,6 +64,12 @@
       </ElSelect>
     </section>
 
+    <section v-if="autoIndex" class="chunk-panel">
+      <div class="chunk-panel-title">自动入库分块配置</div>
+      <div class="chunk-panel-hint">仅作用于本次上传并自动入库的文件</div>
+      <ChunkConfigFields v-model="chunkConfig" :presets="chunkPresets" />
+    </section>
+
     <ElUpload
       ref="uploadRef"
       v-model:file-list="files"
@@ -106,9 +112,12 @@ import type {
 import { Folder, FolderOpened, Link, Refresh, Upload, UploadFilled } from "@element-plus/icons-vue";
 import KnowledgeBaseAPI, {
   type AddKnowledgeDocumentsResult,
+  type ChunkingConfig,
+  type ChunkPreset,
   type OcrEngineHealth,
   type OcrEngineOption,
 } from "@/api/module_knowledge/knowledge_base";
+import ChunkConfigFields from "./ChunkConfigFields.vue";
 
 const props = defineProps<{ kbId: string }>();
 const emit = defineEmits<{ success: [task: AddKnowledgeDocumentsResult] }>();
@@ -123,6 +132,17 @@ const progress = ref(0);
 const selectedEngine = ref("");
 const supportedTypes = ref<string[]>([]);
 const engines = ref<Array<{ label: string; value: string; available: boolean }>>([]);
+const chunkPresets = ref<ChunkPreset[]>([]);
+const defaultChunkConfig = (): ChunkingConfig => ({
+  chunk_preset_id: "general",
+  chunk_parser_config: {
+    chunk_token_num: 512,
+    overlapped_percent: 0,
+    delimiter: "\\n",
+    language: "Chinese",
+  },
+});
+const chunkConfig = ref<ChunkingConfig>(defaultChunkConfig());
 
 const acceptedTypes = computed(() => supportedTypes.value.join(","));
 const supportedTypesText = computed(() => supportedTypes.value.join("、"));
@@ -143,9 +163,10 @@ function normalizeEngine(engine: OcrEngineOption, health?: OcrEngineHealth) {
 async function loadOptions() {
   optionsLoading.value = true;
   try {
-    const [ocrResponse, typesResponse, healthResponse] = await Promise.all([
+    const [ocrResponse, typesResponse, presetsResponse, healthResponse] = await Promise.all([
       KnowledgeBaseAPI.getOcrEngineOptions(),
       KnowledgeBaseAPI.getSupportedFileTypes(),
+      KnowledgeBaseAPI.getChunkPresets(),
       KnowledgeBaseAPI.getOcrHealth().catch(() => undefined),
     ]);
     const options = ocrResponse.data.data;
@@ -154,6 +175,7 @@ async function loadOptions() {
       normalizeEngine(item, health[item.engine_id])
     );
     supportedTypes.value = typesResponse.data.data || [];
+    chunkPresets.value = presetsResponse.data.data || [];
     const preferred = engines.value.find(
       (item) => item.value === options.default_engine && item.available
     );
@@ -238,6 +260,12 @@ async function submit() {
         file_sizes: Object.fromEntries(uploaded.map((item) => [item.file_path, item.size])),
         ...(selectedEngine.value ? { ocr_engine: selectedEngine.value } : {}),
         auto_index: autoIndex.value,
+        ...(autoIndex.value
+          ? {
+              chunk_preset_id: chunkConfig.value.chunk_preset_id,
+              chunk_parser_config: { ...chunkConfig.value.chunk_parser_config },
+            }
+          : {}),
       },
     });
     const task = taskResponse.data.data;
@@ -260,6 +288,7 @@ function reset() {
   uploadRef.value?.clearFiles();
   files.value = [];
   autoIndex.value = false;
+  chunkConfig.value = defaultChunkConfig();
   progress.value = 0;
 }
 
@@ -303,6 +332,23 @@ watch(visible, (value) => {
     var(--el-color-primary-light-9),
     var(--el-fill-color-lighter)
   );
+}
+.chunk-panel {
+  padding: 18px;
+  margin-bottom: 20px;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 10px;
+  background: var(--el-fill-color-extra-light);
+}
+.chunk-panel-title {
+  color: var(--el-text-color-primary);
+  font-size: 15px;
+  font-weight: 600;
+}
+.chunk-panel-hint {
+  margin: 4px 0 14px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
 }
 .ocr-panel-header {
   display: flex;

@@ -92,22 +92,43 @@ class KnowledgeBasesService:
         *,
         processing_task_id: str | None = None,
         processing_owner: str | None = None,
+        use_manual_index_config: bool = False,
     ) -> dict:
         """Index parsed file"""
         config = await cls.get_kb_config(kb_id)
+        effective_params = params
+        if use_manual_index_config:
+            manual_config = config.additional_params.get("manual_index_config")
+            if isinstance(manual_config, dict):
+                effective_params = manual_config
         return await cls._run_with_stats_refresh(
             kb_id,
             cls._milvus_kb().index_file(
                 kb_id,
                 file_id,
                 operator_id,
-                params=params,
+                params=effective_params,
                 embedding_model_spec=config.embedding_model_spec,
                 additional_params=config.additional_params,
                 processing_task_id=processing_task_id,
                 processing_owner=processing_owner,
             ),
         )
+
+    @classmethod
+    async def update_manual_index_config(
+        cls,
+        auth: AuthSchema,
+        kb_id: str,
+        manual_index_config: dict | None,
+    ) -> dict | None:
+        """保存或清空知识库级手动入库配置。"""
+        row = await KnowledgeBasesCRUD(auth).update_manual_index_config_crud(
+            kb_id, manual_index_config
+        )
+        if row is None:
+            raise CustomException(status_code=404, msg=f"知识库 {kb_id} 不存在或无管理权限")
+        return dict((row.additional_params or {}).get("manual_index_config") or {}) or None
 
     @classmethod
     async def add_file_record(cls, kb_id: str, item: str, params: dict | None = None, operator_id: str | None = None
@@ -706,6 +727,12 @@ class KnowledgeBasesService:
             query_params=kb_info.get("query_params"),
             additional_params=additional_params,
         )
+
+    @classmethod
+    async def query_test(cls, kb_id: str, query: str, meta: dict[str, Any] | None = None) -> list[dict]:
+        """使用知识库持久化检索配置执行一次测试查询。"""
+        config = await cls.get_kb_config(kb_id)
+        return await cls._milvus_kb().aquery(query, kb_id=kb_id, config=config, **(meta or {}))
 
     @classmethod
     async def get_database_sample_questions(cls, auth: AuthSchema, kb_id: str) -> dict:

@@ -1,11 +1,12 @@
 
+from collections.abc import Iterator
 from typing import Any
 
-from collections.abc import Iterator
 from sqlalchemy import delete, func, select, update
 
 from app.core.database import async_db_session
 from app.plugin.module_knowledge.knowledge_chunk.model import KnowledgeChunk
+from app.utils.datetime_utils import utc_isoformat
 
 SQL_IN_BATCH_SIZE = 10_000
 
@@ -104,7 +105,7 @@ class KnowledgeChunkMapper:
         ]
         chunk_ids = [chunk["chunk_id"] for chunk in sanitized_chunks]
 
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             existing_by_chunk_id: dict[str, KnowledgeChunk] = {}
             for batch in self._iter_batches(chunk_ids):
                 result = await session.execute(select(KnowledgeChunk).where(KnowledgeChunk.chunk_id.in_(batch)))
@@ -125,12 +126,12 @@ class KnowledgeChunkMapper:
             return records
 
     async def delete_by_file_id(self, file_id: str) -> int:
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             result = await session.execute(delete(KnowledgeChunk).where(KnowledgeChunk.file_id == file_id))
             return int(result.rowcount or 0)
 
     async def delete_by_kb_id(self, kb_id: str) -> int:
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             result = await session.execute(delete(KnowledgeChunk).where(KnowledgeChunk.kb_id == kb_id))
             return int(result.rowcount or 0)
 
@@ -227,7 +228,7 @@ class KnowledgeChunkMapper:
         extraction_result: dict[str, Any],
         attempt_count: int = 1,
     ) -> None:
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             await session.execute(
                 update(KnowledgeChunk)
                 .where(KnowledgeChunk.chunk_id == chunk_id)
@@ -241,7 +242,7 @@ class KnowledgeChunkMapper:
             )
 
     async def mark_graph_extraction_pending(self, chunk_id: str) -> None:
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             await session.execute(
                 update(KnowledgeChunk)
                 .where(KnowledgeChunk.chunk_id == chunk_id)
@@ -249,7 +250,7 @@ class KnowledgeChunkMapper:
             )
 
     async def mark_graph_extraction_failed(self, chunk_id: str, attempt_count: int, error: str) -> None:
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             await session.execute(
                 update(KnowledgeChunk)
                 .where(KnowledgeChunk.chunk_id == chunk_id)
@@ -275,11 +276,11 @@ class KnowledgeChunkMapper:
         if tags is not None:
             values["tags"] = tags
 
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             await session.execute(update(KnowledgeChunk).where(KnowledgeChunk.chunk_id == chunk_id).values(**values))
 
     async def mark_graph_structure_indexed(self, chunk_id: str, ent_ids: list[str]) -> None:
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             await session.execute(
                 update(KnowledgeChunk)
                 .where(KnowledgeChunk.chunk_id == chunk_id)
@@ -298,6 +299,6 @@ class KnowledgeChunkMapper:
                 }
             )
 
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             result = await session.execute(update(KnowledgeChunk).where(KnowledgeChunk.kb_id == kb_id).values(**values))
             return int(result.rowcount or 0)

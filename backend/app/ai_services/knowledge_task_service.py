@@ -240,6 +240,7 @@ async def _run_file_ids(context: TaskContext, *, action: str) -> dict:
                     file_id,
                     operator_id=operator_id,
                     params=params,
+                    use_manual_index_config=True,
                     **processing_owner,
                 )
             processed_items.append(result)
@@ -312,6 +313,7 @@ async def _run_pending_files(context: TaskContext, *, action: str) -> dict:
                         file_id,
                         operator_id=operator_id,
                         params=params,
+                        use_manual_index_config=True,
                         **processing_owner,
                     )
                 _append_result_sample(result_items, result)

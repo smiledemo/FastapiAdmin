@@ -1,20 +1,23 @@
-
 import asyncio
 import os
 import re
 import threading
+import time
 import traceback
+import weakref
 from dataclasses import MISSING, dataclass, field, fields
 from functools import partial
 from typing import Any
 
 from pymilvus import (
+    AnnSearchRequest,
     Collection,
     CollectionSchema,
     DataType,
     FieldSchema,
     Function,
     FunctionType,
+    WeightedRanker,
     connections,
     db,
     utility,
@@ -25,10 +28,9 @@ from app.core.logger import logger
 from app.plugin.module_knowledge.base import FileStatus, KnowledgeBase
 from app.plugin.module_knowledge.chunking.ragflow_like.dispatcher import chunk_markdown
 from app.plugin.module_knowledge.chunking.ragflow_like.nlp import count_tokens
-from app.plugin.module_knowledge.graphs.milvus_graph_service import MilvusGraphService
 from app.plugin.module_knowledge.knowledge_chunk.crud import KnowledgeChunkMapper
 from app.plugin.module_knowledge.knowledge_file.crud import KnowledgeFilesMapper
-from app.plugin.module_knowledge.models.embed import build_embedding_model
+from app.plugin.module_knowledge.models.embed import build_embedding_model, select_embedding_model
 from app.plugin.module_knowledge.utils.kb_utils import resolve_processing_params
 from app.plugin.module_model_provider.model_provider.crud import ModelProviderMapper
 from app.utils import hashstr
@@ -51,19 +53,58 @@ VECTOR_METRIC_TYPE = "COSINE"
 # 往 Milvus 插入数据前，需要先把文本转成向量
 # 一次处理 200 个 chunk，避免单次请求过大导致超时或内存飙升
 MILVUS_CHUNK_EMBED_BATCH_SIZE = 200
+MILVUS_QUERY_OFFLOAD_LIMIT = 8
+_milvus_query_offload_semaphore_refs: dict[
+    int,
+    tuple[weakref.ReferenceType[asyncio.AbstractEventLoop], weakref.ReferenceType[asyncio.Semaphore]],
+] = {}
 
-@dataclass(kw_only=True) # 装饰器：将类转换为数据类，且自动生成常见方法，且只允许关键字参数
+
+def _get_milvus_query_offload_semaphore() -> asyncio.Semaphore:
+    loop = asyncio.get_running_loop()
+    loop_id = id(loop)
+    entry = _milvus_query_offload_semaphore_refs.get(loop_id)
+    if entry is not None:
+        loop_ref, semaphore_ref = entry
+        semaphore = semaphore_ref()
+        if loop_ref() is loop and semaphore is not None:
+            return semaphore
+
+    semaphore = asyncio.Semaphore(MILVUS_QUERY_OFFLOAD_LIMIT)
+
+    def cleanup(ref, stale_loop_id=loop_id):
+        current_entry = _milvus_query_offload_semaphore_refs.get(stale_loop_id)
+        if current_entry is not None and current_entry[1] is ref:
+            _milvus_query_offload_semaphore_refs.pop(stale_loop_id, None)
+
+    _milvus_query_offload_semaphore_refs[loop_id] = (weakref.ref(loop), weakref.ref(semaphore, cleanup))
+    return semaphore
+
+
+async def _run_milvus_query_io(func, /, *args, **kwargs):
+    semaphore = _get_milvus_query_offload_semaphore()
+    await semaphore.acquire()
+    task = asyncio.create_task(asyncio.to_thread(func, *args, **kwargs))
+
+    def release_capacity(completed_task: asyncio.Task):
+        semaphore.release()
+        if not completed_task.cancelled():
+            completed_task.exception()
+
+    task.add_done_callback(release_capacity)
+    return await asyncio.shield(task)
+
+
+@dataclass(kw_only=True)  # 装饰器：将类转换为数据类，且自动生成常见方法，且只允许关键字参数
 class MilvusRetrievalConfig:
     search_mode: str = field(
         default="vector",
         metadata={
             "label": "检索模式",
             "type": "select",
-            "options": [
-                {"value": "vector", "label": "向量检索", "description": "仅使用向量相似度检索"}
-            ],
+            "options": [{"value": "vector", "label": "向量检索", "description": "仅使用向量相似度检索"}],
             "description": "选择检索模式",
-        }
+        },
     )
     final_top_k: int = field(
         default=10,
@@ -231,6 +272,7 @@ class MilvusRetrievalConfig:
         },
     )
 
+
 def _retrieval_config_options(rerank_models: list[dict] | None = None) -> list[dict[str, Any]]:
     """检索默认参数设置"""
     options = []
@@ -246,12 +288,8 @@ def _retrieval_config_options(rerank_models: list[dict] | None = None) -> list[d
         if options_provider == "rerank_models":
             # 查询重排模型
             option["options"] = [
-                {
-                    "value": f"{info.model_provider_id}:{info.model_id}",
-                    "label": info.display_name or info.model_id,
-                    "description": f"重排序模型 - {info.model_type}"
-                }
-                for info in (rerank_models or [])]
+                {"value": f"{info.model_provider_id}:{info.model_id}", "label": info.display_name or info.model_id, "description": f"重排序模型 - {info.model_type}"} for info in (rerank_models or [])
+            ]
         options.append(option)
     return options
 
@@ -308,10 +346,7 @@ class MilvusKB(KnowledgeBase):
                     db.create_database(self.milvus_db, using=self.connection_alias)
                 db.using_database(self.milvus_db, using=self.connection_alias)
             except Exception as e:
-                raise RuntimeError(
-                    f"Failed to select Milvus database '{self.milvus_db}' "
-                    f"with alias '{self.connection_alias}'"
-                ) from e
+                raise RuntimeError(f"Failed to select Milvus database '{self.milvus_db}' with alias '{self.connection_alias}'") from e
 
             logger.info(f"Connected to Milvus at {self.milvus_uri}")
             self._connection_initialized = True
@@ -364,10 +399,7 @@ class MilvusKB(KnowledgeBase):
                     )
 
                 if not self._collection_supports_bm25(collection):
-                    raise RuntimeError(
-                        f"Collection {collection_name} does not support the required BM25 schema; "
-                        "run an explicit collection migration before indexing"
-                    )
+                    raise RuntimeError(f"Collection {collection_name} does not support the required BM25 schema; run an explicit collection migration before indexing")
 
                 logger.info(f"Retrieved existing collection: {collection_name}")
                 return collection
@@ -393,7 +425,6 @@ class MilvusKB(KnowledgeBase):
             # 主键：字符串类型，最大长度 100
             # 用 VARCHAR 而不是自增 INT64，是因为业务上想自己控制 ID（比如用 UUID 或拼接的规则）
             FieldSchema(name="id", dtype=DataType.VARCHAR, max_length=100, is_primary=True),
-
             # 文本内容字段：存 chunk 的原始文本
             # max_length=65535 是 VARCHAR 的上限，足够放一个文档片段
             # enable_analyzer=True：开启分词，Milvus 会按分析器规则把文本切词
@@ -406,31 +437,26 @@ class MilvusKB(KnowledgeBase):
                 enable_analyzer=True,
                 analyzer_params=CONTENT_ANALYZER_PARAMS,
             ),
-
             # chunk 的唯一标识：一个文档被切成多个 chunk，每个 chunk 有自己的 ID
             FieldSchema(name="chunk_id", dtype=DataType.VARCHAR, max_length=100),
-
             # 所属文件的 ID：用来追溯这个 chunk 来自哪个原始文件
             # 删除文件时，可以按 file_id 批量删掉它所有的 chunk
             FieldSchema(name="file_id", dtype=DataType.VARCHAR, max_length=100),
-
             # chunk 在文件中的顺序下标：从 0 开始递增
             # 用途一：展示时按顺序还原上下文
             # 用途二：检索时可以用相邻 chunk 做扩展（取前后各一个，补全语义）
             FieldSchema(name="chunk_index", dtype=DataType.INT64),
-
             # 稠密向量字段：由 embedding 模型生成，用于语义检索
             # dim=embedding_dim 是变量，说明这个 Schema 的维度是动态传入的
             # 不同 embedding 模型输出维度不同（如 768、1024、1536），所以不能写死
             FieldSchema(name="embedding", dtype=DataType.FLOAT_VECTOR, dim=embedding_dim),
-
             # 稀疏向量字段：存关键词权重，用于全文检索
             # 名字就是前面定义的常量 "content_sparse"
             # 和 content 字段配合：content 负责分词，content_sparse 负责存分词后的稀疏向量
             FieldSchema(name=CONTENT_SPARSE_FIELD, dtype=DataType.SPARSE_FLOAT_VECTOR),
         ]
 
-         # 定义 Milvus 的 BM25 函数：
+        # 定义 Milvus 的 BM25 函数：
         # 从 content 字段读取文本，并将计算结果写入稀疏向量字段。
         bm25_function = Function(
             name="content_bm25",
@@ -442,10 +468,7 @@ class MilvusKB(KnowledgeBase):
         # 创建 CollectionSchema，绑定字段和 BM25 函数
         schema = CollectionSchema(
             fields=fields,
-            description=(
-                f"Knowledge base collection for {kb_id}; "
-                f"embedding_model={model_name}; embedding_dim={embedding_dim}; schema=v1"
-            ),
+            description=(f"Knowledge base collection for {kb_id}; embedding_model={model_name}; embedding_dim={embedding_dim}; schema=v1"),
             functions=[bm25_function],
         )
 
@@ -497,7 +520,7 @@ class MilvusKB(KnowledgeBase):
 
         legacy_prefix = f"Knowledge base collection for {collection.name} using "
         if description.startswith(legacy_prefix):
-            return description[len(legacy_prefix):]
+            return description[len(legacy_prefix) :]
         return None
 
     def _collection_embedding_matches(self, collection: Collection, embedding_info: Any) -> bool:
@@ -531,28 +554,20 @@ class MilvusKB(KnowledgeBase):
             return False
 
         for function in collection.schema.functions:
-            if (
-                function.type == FunctionType.BM25
-                and function.input_field_names == ["content"]
-                and function.output_field_names == [CONTENT_SPARSE_FIELD]
-            ):
+            if function.type == FunctionType.BM25 and function.input_field_names == ["content"] and function.output_field_names == [CONTENT_SPARSE_FIELD]:
                 return True
         return False
 
     @classmethod
     def get_query_params_config(cls, kb_id: str, **kwargs) -> dict:
         """获取 Milvus 知识库的查询参数配置"""
-        return {"type": "milvus", "options": _retrieval_config_options(rerank_models= kwargs.get("rerank_models"))}
-    
+        return {"type": "milvus", "options": _retrieval_config_options(rerank_models=kwargs.get("rerank_models"))}
+
     @classmethod
     def get_default_query_params(cls, kb_id: str, **kwargs) -> dict[str, Any]:
         """从查询参数配置中提取默认值。"""
         config = cls.get_query_params_config(kb_id, **kwargs)
-        defaults = {
-            option["key"]: option["default"]
-            for option in config.get("options", [])
-            if "default" in option
-        }
+        defaults = {option["key"]: option["default"] for option in config.get("options", []) if "default" in option}
         return {"options": defaults}
 
     async def _initialize_kb_instance(self, instance: Any) -> None:
@@ -592,9 +607,7 @@ class MilvusKB(KnowledgeBase):
                 logger.error(f"Traceback: {traceback.format_exc()}")
                 raise
 
-    def _split_text_into_chunks(
-        self, text: str, file_id: str, filename: str, params: dict, embed_fn=None
-    ) -> list[dict]:
+    def _split_text_into_chunks(self, text: str, file_id: str, filename: str, params: dict, embed_fn=None) -> list[dict]:
         """将文本分割成块"""
         return chunk_markdown(text, file_id, filename, params, embed_fn=embed_fn)
 
@@ -723,6 +736,52 @@ class MilvusKB(KnowledgeBase):
         else:
             logger.info(f"File {file_id} not found in Milvus, skipping delete operation")
 
+    async def _hydrate_chunk_sources(self, kb_id: str, chunks: list[dict]) -> list[dict]:
+        """补充来源文件名，并过滤 PostgreSQL 中已不存在的孤儿向量。"""
+        file_ids = sorted({str(file_id) for chunk in chunks if (file_id := (chunk.get("metadata") or {}).get("file_id"))})
+        if not file_ids:
+            return chunks
+        filenames = await KnowledgeFilesMapper().get_filenames_by_file_ids(kb_id=kb_id, file_ids=file_ids)
+        live_chunks = []
+        for chunk in chunks:
+            metadata = chunk.get("metadata")
+            if not isinstance(metadata, dict):
+                continue
+            file_id = str(metadata.get("file_id") or "")
+            if file_id not in filenames:
+                continue
+            metadata["source"] = filenames[file_id]
+            live_chunks.append(chunk)
+        return live_chunks
+
+    async def _build_file_name_expr(self, kb_id: str, file_name: str | None) -> str | None:
+        if not file_name:
+            return None
+        matched_file_ids = await KnowledgeFilesMapper().list_file_ids_by_filename_contains(kb_id=kb_id, filename_pattern=file_name)
+        if not matched_file_ids:
+            return 'file_id == "__no_matching_file__"'
+        escaped_ids = [file_id.replace('"', '\\"') for file_id in matched_file_ids]
+        if len(escaped_ids) == 1:
+            return f'file_id == "{escaped_ids[0]}"'
+        joined_ids = '", "'.join(escaped_ids)
+        return f'file_id in ["{joined_ids}"]'
+
+    @staticmethod
+    def _build_chunk_from_hit(hit: Any, score: float, include_distances: bool, score_field: str | None = None) -> dict:
+        entity = hit.entity
+        metadata = {
+            "source": "未知来源",
+            "chunk_id": entity.get("chunk_id"),
+            "file_id": entity.get("file_id"),
+            "chunk_index": entity.get("chunk_index"),
+        }
+        chunk = {"content": entity.get("content", ""), "metadata": metadata, "score": float(score or 0.0)}
+        if score_field:
+            chunk[score_field] = float(score or 0.0)
+        if include_distances:
+            chunk["distance"] = hit.distance
+        return chunk
+
     async def index_file(
         self,
         kb_id: str,
@@ -771,15 +830,10 @@ class MilvusKB(KnowledgeBase):
             file_processing_params=file_meta.get("processing_params"),
             request_params=params,
         )
-        owner_filter = (
-            {"processing_task_id": processing_task_id, "processing_owner": processing_owner}
-            if processing_task_id is not None and processing_owner is not None
-            else {}
-        )
+        owner_filter = {"processing_task_id": processing_task_id, "processing_owner": processing_owner} if processing_task_id is not None and processing_owner is not None else {}
 
         claim_data = {
             "status": FileStatus.INDEXING,
-            "processing_params": params,
             "error_message": None,
             "processing_task_id": processing_task_id,
             "processing_owner": processing_owner,
@@ -796,10 +850,7 @@ class MilvusKB(KnowledgeBase):
         if claimed_record is None:
             current_meta = await self._load_file_meta(kb_id, file_id)
             current_status = current_meta.get("status")
-            raise ValueError(
-                f"Cannot index file with status '{current_status}'. "
-                f"File must be parsed first (status should be one of: {', '.join(allowed_statuses)})"
-            )
+            raise ValueError(f"Cannot index file with status '{current_status}'. File must be parsed first (status should be one of: {', '.join(allowed_statuses)})")
 
         file_meta = self._file_record_to_meta(claimed_record)
         if not file_meta.get("markdown_file"):
@@ -841,11 +892,7 @@ class MilvusKB(KnowledgeBase):
                 params,
                 self._get_embedding_function(embedding_model, sync=True),
             )
-            logger.info(
-                f"Split {filename} into {len(chunks)} chunks with params: "
-                f"chunk_preset_id={params.get('chunk_preset_id')}, "
-                f"chunk_parser_config={params.get('chunk_parser_config')}"
-            )
+            logger.info(f"Split {filename} into {len(chunks)} chunks with params: chunk_preset_id={params.get('chunk_preset_id')}, chunk_parser_config={params.get('chunk_parser_config')}")
 
             chunk_stats = self._calculate_chunk_stats(chunks)
 
@@ -869,6 +916,7 @@ class MilvusKB(KnowledgeBase):
             # Update status
             update_data = {
                 "status": FileStatus.INDEXED,
+                "processing_params": params,
                 "error_message": None,
                 "processing_task_id": None,
                 "processing_owner": None,
@@ -913,12 +961,378 @@ class MilvusKB(KnowledgeBase):
                 raise asyncio.CancelledError("File processing owner was lost")
             raise
 
+    async def aquery(
+        self,
+        query_text: str,
+        kb_id: str,
+        *,
+        config: Any,
+        agent_call: bool = False,
+        **kwargs,
+    ) -> list[dict]:
+        """按照知识库持久化参数和本次覆盖参数检索 Milvus。
+
+        本方法是知识库检索的主入口，支持三种检索模式（向量 / 关键词 / 混合），
+        可选叠加图检索召回与重排序精排，最终返回排序后的 chunk 列表。
+
+        Args:
+            query_text: 用户的查询文本，向量检索时会被编码为查询向量，
+                关键词检索时作为 BM25 的查询语句。
+            kb_id: 知识库 ID，同时作为 Milvus 集合名称。
+            config: 知识库持久化的检索配置对象，至少需包含
+                ``embedding_model_spec``（embedding 模型规格）和
+                ``query_options``（默认检索参数字典）。
+            agent_call: 是否为 Agent 调用场景（当前未影响逻辑，预留标识）。
+            **kwargs: 本次调用对检索参数的覆盖项，会与 ``config.query_options``
+                合并，后者的同名键覆盖前者，实现“请求级参数 > 知识库默认参数”。
+
+        Returns:
+            list[dict]: 检索到的 chunk 列表，每个元素结构为
+            ``{"content": str, "metadata": dict, "score": float, ...}``，
+            按 score 降序排列，最多返回 ``final_top_k`` 条。无结果时返回空列表。
+        """
+        # 从持久化配置中取出 embedding 模型规格（形如 "provider_id:model_id"），
+        # 用于获取/创建对应的 Milvus 集合（集合的向量维度必须与该模型匹配）
+        embedding_model_spec = config.embedding_model_spec
+        # 获取或创建（含加载到内存）该知识库对应的 Milvus 集合，内部有锁防并发重复创建
+        collection = await self._get_or_create_milvus_collection(kb_id, embedding_model_spec)
+        # 集合获取失败（如配置缺失或建库异常）则直接报错，无法继续检索
+        if not collection:
+            raise ValueError(f"Database {kb_id} not found")
+
+        # 参数合并：知识库级默认参数 query_options 作为底，本次 kwargs 覆盖其上，
+        # 形成“最终生效参数集”，后续所有检索行为均读取 merged_kwargs
+        merged_kwargs = {**config.query_options, **kwargs}
+        try:
+            # 最终返回给调用方的 chunk 数量，至少为 1，避免非法 0/负值
+            final_top_k = max(int(merged_kwargs.get("final_top_k", 10)), 1)
+            # 相似度阈值，低于该值的结果会被过滤（向量与混合检索生效）
+            similarity_threshold = float(merged_kwargs.get("similarity_threshold", 0.2))
+            # 是否在结果中附带原始 distance（Milvus 返回的距离/分数）
+            include_distances = bool(merged_kwargs.get("include_distances", True))
+            # 检索模式：vector(向量) / keyword(关键词/BM25) / hybrid(混合)
+            # 非法值统一回退为 vector，保证健壮性
+            search_mode = str(merged_kwargs.get("search_mode", "vector")).lower()
+            if search_mode not in {"vector", "keyword", "hybrid"}:
+                search_mode = "vector"
+
+            # 是否启用重排序精排
+            use_reranker = bool(merged_kwargs.get("use_reranker", False))
+            # 是否启用图检索（实体/三元组扩散召回）
+            use_graph_retrieval = bool(merged_kwargs.get("use_graph_retrieval", False))
+            # 召回阶段保留的候选数量：当启用重排序或图检索时，需要召回更多候选
+            # （recall_top_k >= final_top_k），以便精排/融合后仍能选出高质量结果；
+            # 否则召回数等于最终返回数，减少不必要的检索开销
+            recall_top_k = max(int(merged_kwargs.get("recall_top_k", 50)), final_top_k) if use_reranker or use_graph_retrieval else final_top_k
+            # 若调用方指定了 file_name 过滤，则按文件名模糊匹配出 file_id 列表，
+            # 构造 Milvus 的过滤表达式（如 'file_id in ["a","b"]'）；未指定时为 None（不过滤）
+            file_expr = await self._build_file_name_expr(kb_id, merged_kwargs.get("file_name"))
+            if file_expr:
+                logger.debug(f"Using filter expression: {file_expr}")
+            # 检索时从 Milvus 回传的字段：文本内容、chunk_id、file_id、chunk 在文件中的序号
+            output_fields = ["content", "chunk_id", "file_id", "chunk_index"]
+            # 累积本次检索召回的所有 chunk（含向量/关键词/混合/图检索各路结果）
+            retrieved_chunks: list[dict] = []
+
+            # embedding 模型信息与实例仅在需要向量化时加载（向量/混合模式），
+            # 关键词模式无需向量化，避免不必要的模型初始化开销
+            embedding_info = None
+            embedding_model = None
+            if search_mode in {"vector", "hybrid"}:
+                # 构建实际的 embedding 模型实例（封装调用远端/本地推理）
+                embedding_model = await select_embedding_model(embedding_info)
+                # 将查询文本编码为向量；返回 list[list[float]]，取第一条作为查询向量
+                query_embedding = await self._get_embedding_function(embedding_model)([query_text])
+
+            # ---------- 分支一：纯向量检索 ----------
+            if search_mode == "vector":
+                # 通过 _run_milvus_query_io 把同步的 collection.search 放到线程执行，
+                # 并用信号量限制并发查询数，避免阻塞事件循环或压垮 Milvus
+                results = await _run_milvus_query_io(
+                    collection.search,
+                    # 查询向量（一个列表，对应一个查询）
+                    data=query_embedding,
+                    # 指定在稠密向量字段 embedding 上做 ANN 检索
+                    anns_field="embedding",
+                    # 检索参数：余弦相似度 + IVF_FLAT 索引的 nprobe（探测聚类数，越大越准越慢）
+                    param={"metric_type": VECTOR_METRIC_TYPE, "params": {"nprobe": 10}},
+                    # 召回数量
+                    limit=recall_top_k,
+                    # 文件过滤表达式（可选）
+                    expr=file_expr,
+                    # 回传字段
+                    output_fields=output_fields,
+                )
+                # results 为按查询分组的二维结构，results[0] 即第一个查询的命中列表
+                if results and results[0]:
+                    for hit in results[0]:
+                        # Milvus 余弦度量下 distance 即相似度分数
+                        similarity = float(hit.distance or 0.0)
+                        # 低于阈值的命中被丢弃，保证结果质量
+                        if similarity >= similarity_threshold:
+                            retrieved_chunks.append(self._build_chunk_from_hit(hit, similarity, include_distances))
+            # ---------- 分支二：纯关键词检索（BM25） ----------
+            elif search_mode == "keyword":
+                # BM25 召回数量，默认与 recall_top_k 一致，至少为 1
+                bm25_top_k = max(int(merged_kwargs.get("bm25_top_k", recall_top_k)), 1)
+                results = await _run_milvus_query_io(
+                    collection.search,
+                    # 关键词模式直接传原始查询文本，Milvus 内置分词器处理
+                    data=[query_text],
+                    # 在稀疏向量字段 content_sparse 上做 BM25 检索
+                    anns_field=CONTENT_SPARSE_FIELD,
+                    param={
+                        "metric_type": "BM25",
+                        # drop_ratio_search：检索时丢弃低分稀疏项的比例，越大越快但召回略降
+                        "params": {"drop_ratio_search": float(merged_kwargs.get("bm25_drop_ratio_search", 0.0))},
+                    },
+                    limit=bm25_top_k,
+                    expr=file_expr,
+                    output_fields=output_fields,
+                )
+                if results and results[0]:
+                    for hit in results[0]:
+                        # 关键词模式不做相似度阈值过滤，全部保留，分数写入 bm25_score 字段
+                        retrieved_chunks.append(self._build_chunk_from_hit(hit, hit.distance, include_distances, score_field="bm25_score"))
+            # ---------- 分支三：混合检索（向量 + BM25 加权融合） ----------
+            else:
+                # 构造向量子检索请求：稠密向量 + 余弦度量，单独召回 recall_top_k 条
+                vector_request = AnnSearchRequest(
+                    data=query_embedding,
+                    anns_field="embedding",
+                    param={"metric_type": VECTOR_METRIC_TYPE, "params": {"nprobe": 10}},
+                    limit=recall_top_k,
+                    expr=file_expr,
+                )
+                # 构造 BM25 子检索请求：稀疏向量字段，单独召回指定数量
+                # 作用：使用 query_text 在 CONTENT_SPARSE_FIELD 字段上做 BM25 稀疏关键词召回。
+                # 参数说明：
+                # - data=[query_text]：BM25 检索输入文本列表；这里传入单条查询文本。
+                # - anns_field=CONTENT_SPARSE_FIELD：集合中稀疏向量字段名，指定 BM25 稀疏表示所在字段。
+                # - param：BM25 稀疏检索参数字典。metric_type="BM25" 指定使用 BM25 度量/检索方式；params.drop_ratio_search 表示搜索时丢弃低权重词的比例，从 merged_kwargs 读取，默认 0.0 表示不丢弃。
+                # - limit：BM25 子检索召回数量；优先读 bm25_top_k，否则用 recall_top_k；max(..., 1) 保证至少召回 1 条。
+                # - expr=file_expr：与向量检索相同的标量过滤条件，保证两路候选范围一致。
+                # 返回：AnnSearchRequest 实例，表示一路 BM25 稀疏检索请求。
+                bm25_request = AnnSearchRequest(
+                    data=[query_text],
+                    anns_field=CONTENT_SPARSE_FIELD,
+                    param={
+                        "metric_type": "BM25",
+                        "params": {"drop_ratio_search": float(merged_kwargs.get("bm25_drop_ratio_search", 0.0))},
+                    },
+                    limit=max(int(merged_kwargs.get("bm25_top_k", recall_top_k)), 1),
+                    expr=file_expr,
+                )
+                # 调用 hybrid_search，用 WeightedRanker 按权重融合两路结果排名
+                # 顺序对应 [vector_weight, bm25_weight]，权重越大该路结果对最终排序影响越大
+                results = await _run_milvus_query_io(
+                    collection.hybrid_search,
+                    reqs=[vector_request, bm25_request],
+                    rerank=WeightedRanker(
+                        float(merged_kwargs.get("vector_weight", 0.7)),
+                        float(merged_kwargs.get("bm25_weight", 0.3)),
+                    ),
+                    limit=recall_top_k,
+                    output_fields=output_fields,
+                )
+                if results and results[0]:
+                    for hit in results[0]:
+                        # 混合检索 distance 为加权融合后的综合分数
+                        score = float(hit.distance or 0.0)
+                        # 同样按相似度阈值过滤
+                        if score >= similarity_threshold:
+                            retrieved_chunks.append(self._build_chunk_from_hit(hit, score, include_distances, score_field="hybrid_score"))
+
+            # ---------- 可选：图检索召回与排名融合 ----------
+            # 图检索基于知识图谱的实体/三元组扩散（PPR），从语义关联角度补充召回
+            if use_graph_retrieval:
+                # 通过 Query 召回实体与三元组，构造 PPR 种子权重，扩散得到关联 chunk
+                graph_chunks = await self._retrieve_graph_chunks(query_text, kb_id, retrieved_chunks, merged_kwargs, embedding_model_spec)
+                if graph_chunks:
+                    # 用 RRF 思路将向量/关键词召回与图召回按权重融合排序
+                    retrieved_chunks = self._fuse_chunk_rankings(retrieved_chunks, graph_chunks, float(merged_kwargs.get("graph_weight", 1.0)))
+            # 召回为空则直接返回，避免后续无意义处理
+            if not retrieved_chunks:
+                return []
+
+            # 补充来源文件名，并过滤掉 PostgreSQL 中已不存在的“孤儿向量”
+            retrieved_chunks = await self._hydrate_chunk_sources(kb_id, retrieved_chunks)
+            # 未启用重排序时，直接截断到 final_top_k 返回（已按召回分数排序）
+            if not use_reranker:
+                return retrieved_chunks[:final_top_k]
+
+            # ---------- 可选：重排序精排 ----------
+            # 启用重排序时必须指定 reranker 模型（格式同 embedding spec）
+            reranker_model = merged_kwargs.get("reranker_model")
+            if not reranker_model:
+                raise ValueError("Reranker model must be specified when use_reranker=True")
+            try:
+                # 延迟导入，避免未使用重排时加载该模块的开销
+                from app.plugin.module_knowledge.models.rerank import get_reranker
+
+                # 获取重排序模型实例
+                reranker = await get_reranker(reranker_model)
+                try:
+                    rerank_start = time.time()
+                    # 计算 query 与每个 chunk 文本的语义相关性分数，normalize=True 归一化到 [0,1]
+                    scores = await reranker.acompute_score([query_text, [chunk["content"] for chunk in retrieved_chunks]], normalize=True)
+                    # 将重排分数回填到每个 chunk
+                    for chunk, rerank_score in zip(retrieved_chunks, scores):
+                        chunk["rerank_score"] = float(rerank_score)
+                    # 按重排分数降序排序（回退到原 score 兜底）
+                    retrieved_chunks.sort(key=lambda item: item.get("rerank_score", item.get("score", 0.0)), reverse=True)
+                    logger.info(f"Reranking completed for {kb_id} in {time.time() - rerank_start:.3f}s with model {reranker_model}")
+                finally:
+                    # 释放重排模型持有的资源（连接/会话等）
+                    await reranker.aclose()
+            except Exception as exc:
+                # 重排失败时降级：保留原召回分数排序，不中断检索流程
+                logger.error(f"Reranking failed: {exc}, falling back to retrieval scores")
+            # 截断到最终返回数量后返回
+            return retrieved_chunks[:final_top_k]
+        except Exception as exc:
+            # 兜底异常处理：记录错误与堆栈后向上抛出，由调用方决定如何响应
+            logger.error(f"Milvus query error: {exc}, {traceback.format_exc()}")
+            raise
+
+    async def _retrieve_graph_chunks(
+        self,
+        query_text: str,
+        kb_id: str,
+        base_chunks: list[dict],
+        query_params: dict[str, Any],
+        embedding_model_spec: str | None,
+    ) -> list[dict]:
+        """基于知识图谱补充召回与查询相关的文本分块。
+
+        检索分为三步：先在 Milvus 中分别召回相关实体和三元组，再结合普通
+        chunk 召回结果构造 PPR 种子，最后在 Neo4j 子图上执行个性化 PageRank，
+        将排名靠前的 Chunk 节点转换成与普通检索一致的结果结构。
+
+        图检索是增强链路：未配置 embedding 模型、没有可用种子或任一环节异常时
+        均返回空列表，由调用方继续使用普通向量/BM25 召回结果。
+        """
+        try:
+            # 延迟导入，避免未启用图检索时加载图服务及其相关依赖。
+            from app.plugin.module_knowledge.graphs.milvus_graph_service import MilvusGraphService
+            from app.plugin.module_knowledge.graphs.milvus_graph_vector_store import MilvusGraphVectorStore
+
+            # 实体、三元组向量检索均依赖与主检索相同的 embedding 模型。
+            if not embedding_model_spec:
+                return []
+
+            vector_store = MilvusGraphVectorStore()
+            # 两个集合互不依赖，并发查询可减少图召回阶段的整体延迟。
+            entity_hits, triple_hits = await asyncio.gather(
+                vector_store.search_entities(
+                    kb_id=kb_id,
+                    query_text=query_text,
+                    embedding_model_spec=embedding_model_spec,
+                    top_k=max(int(query_params.get("graph_entity_top_k", 10)), 1),
+                ),
+                vector_store.search_triples(
+                    kb_id=kb_id,
+                    query_text=query_text,
+                    embedding_model_spec=embedding_model_spec,
+                    top_k=max(int(query_params.get("graph_triple_top_k", 10)), 1),
+                ),
+            )
+            # 实体命中、三元组端点及普通召回 chunk 所关联的实体共同组成 PPR 重启种子。
+            seed_weights = await self._build_graph_seed_weights(kb_id, base_chunks, entity_hits, triple_hits)
+            if not seed_weights:
+                return []
+
+            # 从种子实体向邻接实体和 Chunk 节点扩散，返回按 PPR 分数降序排列的 chunk_id。
+            graph_scores = await MilvusGraphService().query_and_rank_chunks_by_ppr(
+                kb_id,
+                seed_weights,
+                max_nodes=max(int(query_params.get("graph_max_nodes", 10000)), 1),
+                top_k=max(int(query_params.get("graph_top_k", 20)), 1),
+                damping=float(query_params.get("ppr_damping", 0.85)),
+            )
+            # 图中仅保存检索所需标识，完整文本与文件元数据仍以 PostgreSQL 记录为准。
+            chunks = await KnowledgeChunkMapper().list_by_chunk_ids([chunk_id for chunk_id, _ in graph_scores])
+            score_by_chunk_id = dict(graph_scores)
+            # 转换成统一的 chunk 结构，供后续 RRF 与普通召回结果融合。
+            return [self._build_chunk_from_record(chunk, score_by_chunk_id[chunk.chunk_id], "graph_score") for chunk in chunks]
+        except Exception as exc:
+            # 图检索失败不应影响主检索链路，记录原因后降级为空结果。
+            logger.error(f"Graph retrieval failed for {kb_id}: {exc}")
+            return []
+
+    async def _build_graph_seed_weights(
+        self,
+        kb_id: str,
+        base_chunks: list[dict],
+        entity_hits: list[dict[str, Any]],
+        triple_hits: list[dict[str, Any]],
+    ) -> dict[str, float]:
+        seed_weights: dict[str, float] = {}
+
+        def add_seed(entity_id: str | None, score: float, weight: float) -> None:
+            if entity_id:
+                seed_weights[entity_id] = seed_weights.get(entity_id, 0.0) + max(float(score or 0.0), 0.0) * weight
+
+        for hit in entity_hits:
+            add_seed(hit.get("id"), hit.get("score", 0.0), 1.0)
+        for hit in triple_hits:
+            score = float(hit.get("score") or 0.0)
+            add_seed(hit.get("source_id"), score, 0.8)
+            add_seed(hit.get("target_id"), score, 0.8)
+
+        chunk_scores = {chunk.get("metadata", {}).get("chunk_id"): float(chunk.get("score") or 0.0) for chunk in base_chunks if chunk.get("metadata", {}).get("chunk_id")}
+        if chunk_scores:
+            chunks = await KnowledgeChunkMapper().list_by_chunk_ids(list(chunk_scores))
+            for chunk in chunks:
+                for entity_id in chunk.ent_ids or []:
+                    add_seed(entity_id, chunk_scores.get(chunk.chunk_id, 0.0), 0.3)
+        total = sum(seed_weights.values())
+        return {entity_id: weight / total for entity_id, weight in seed_weights.items()} if total > 0 else {}
+
+    @staticmethod
+    def _build_chunk_from_record(chunk: Any, score: float, score_field: str | None = None) -> dict:
+        result = {
+            "content": chunk.content,
+            "metadata": {
+                "source": "未知来源",
+                "chunk_id": chunk.chunk_id,
+                "file_id": chunk.file_id,
+                "chunk_index": chunk.chunk_index,
+            },
+            "score": float(score or 0.0),
+        }
+        if score_field:
+            result[score_field] = float(score or 0.0)
+        return result
+
+    @staticmethod
+    def _fuse_chunk_rankings(base_chunks: list[dict], graph_chunks: list[dict], graph_weight: float) -> list[dict]:
+        fused: dict[str, dict[str, Any]] = {}
+
+        def merge_chunk(chunk: dict, rank: int, weight: float, source: str) -> None:
+            chunk_id = chunk.get("metadata", {}).get("chunk_id")
+            if not chunk_id:
+                return
+            existing = fused.setdefault(chunk_id, {**chunk, "fusion_score": 0.0, "fusion_sources": []})
+            existing["fusion_score"] += weight / (60.0 + rank)
+            existing["score"] = existing["fusion_score"]
+            existing["fusion_sources"].append(source)
+            if source == "graph" and "graph_score" in chunk:
+                existing["graph_score"] = chunk["graph_score"]
+
+        for rank, chunk in enumerate(base_chunks, 1):
+            merge_chunk(chunk, rank, 1.0, "chunk")
+        for rank, chunk in enumerate(graph_chunks, 1):
+            merge_chunk(chunk, rank, max(graph_weight, 0.0), "graph")
+        return sorted(fused.values(), key=lambda item: item.get("fusion_score", 0.0), reverse=True)
+
     async def delete_file_chunks_only(self, kb_id: str, file_id: str) -> None:
         """仅删除文件的chunks数据，保留元数据（用于更新操作）"""
         chunk_repo = KnowledgeChunkMapper()
         if await chunk_repo.count_graph_indexed_by_file_id(file_id):
-
             try:
+                from app.plugin.module_knowledge.graphs.milvus_graph_service import MilvusGraphService
+
                 await MilvusGraphService().delete_file_graph(kb_id, file_id)
             except Exception as e:
                 logger.error(f"Failed to delete graph data for file {file_id}: {e}")

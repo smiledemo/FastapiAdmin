@@ -905,8 +905,15 @@ class MilvusGraphService:
         top_k: int,
         damping: float,
     ) -> list[tuple[str, float]]:
+        """查询种子实体附近的子图，并按个性化 PageRank 排序其中的 Chunk。
+
+        ``seed_weights`` 的键是实体 ID，值是归一化前后的种子权重；返回值为
+        ``(chunk_id, ppr_score)`` 列表，按分数降序排列并截断至 ``top_k``。
+        ``max_nodes`` 限制参与计算的子图规模，防止大知识库查询占用过多资源。
+        """
         if not seed_weights:
             return []
+        # 只拉取种子实体两跳范围内的相关节点，避免对完整知识图谱执行 PPR。
         subgraph = await self.query_seed_subgraph(
             kb_id,
             entity_ids=list(seed_weights.keys()),
@@ -922,6 +929,7 @@ class MilvusGraphService:
         top_k: int,
         damping: float,
     ) -> list[tuple[str, float]]:
+        """在内存子图上运行 PPR，并仅输出 Chunk 节点的得分。"""
         nodes = subgraph.get("nodes") or []
         edges = subgraph.get("edges") or []
         if not nodes:
@@ -947,9 +955,11 @@ class MilvusGraphService:
         chunk_node_indexes: list[tuple[int, str]] = []
         for index, node in enumerate(nodes):
             properties = node.get("properties") or {}
+            # Chunk 只作为最终候选，不作为随机游走的重启位置。
             if node.get("type") == "Chunk" and properties.get("chunk_id"):
                 chunk_node_indexes.append((index, properties["chunk_id"]))
                 continue
+            # 只有调用方提供权重的实体才获得 personalization 概率。
             entity_id = properties.get("entity_id")
             if entity_id in seed_weights:
                 reset[index] = seed_weights[entity_id]

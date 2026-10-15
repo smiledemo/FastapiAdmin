@@ -237,8 +237,44 @@ class KnowledgeFilesMapper:
 
     async def get_by_file_id(self, file_id: str) -> KnowledgeFilesModel | None:
         async with async_db_session() as session:
-            return await session.execute(select(KnowledgeFilesModel).where(KnowledgeFilesModel.file_id == file_id))
-        
+            result = await session.execute(
+                select(KnowledgeFilesModel).where(KnowledgeFilesModel.file_id == file_id)
+            )
+            return result.scalar_one_or_none()
+
+    async def get_filenames_by_file_ids(self, *, kb_id: str, file_ids: list[str]) -> dict[str, str]:
+        normalized_ids = [file_id for file_id in file_ids if file_id]
+        if not normalized_ids:
+            return {}
+        async with async_db_session() as session:
+            result = await session.execute(
+                select(KnowledgeFilesModel.file_id, KnowledgeFilesModel.filename).where(
+                    KnowledgeFilesModel.kb_id == kb_id,
+                    KnowledgeFilesModel.file_id.in_(normalized_ids),
+                )
+            )
+            return {str(file_id): str(filename or "") for file_id, filename in result.all()}
+
+    async def list_file_ids_by_filename_contains(
+        self, *, kb_id: str, filename_pattern: str, limit: int = 10_000
+    ) -> list[str]:
+        normalized_pattern = filename_pattern.replace("%", "").strip().lower()
+        if not normalized_pattern:
+            return []
+        escaped_pattern = normalized_pattern.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        async with async_db_session() as session:
+            result = await session.execute(
+                select(KnowledgeFilesModel.file_id)
+                .where(
+                    KnowledgeFilesModel.kb_id == kb_id,
+                    KnowledgeFilesModel.is_folder.is_(False),
+                    func.lower(KnowledgeFilesModel.filename).like(f"%{escaped_pattern}%", escape="\\"),
+                )
+                .order_by(KnowledgeFilesModel.file_id.asc())
+                .limit(min(max(int(limit or 100), 1), 10_000))
+            )
+            return [str(file_id) for file_id in result.scalars().all()]
+
     async def update_fields_if_status(
         self,
         *,

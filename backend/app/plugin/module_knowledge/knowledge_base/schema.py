@@ -1,11 +1,11 @@
-# -*- coding: utf-8 -*-
 
 from dataclasses import dataclass
-from typing import Any
-
-from pydantic import BaseModel, ConfigDict, Field
-from fastapi import Query
 from datetime import datetime
+from typing import Any, Literal
+
+from fastapi import Query
+from pydantic import BaseModel, ConfigDict, Field
+
 from app.common.enums import QueueEnum
 from app.core.base_schema import BaseSchema, UserBySchema
 from app.plugin.module_knowledge.permissions.resource_permission import ResourcePermission
@@ -49,6 +49,31 @@ class KnowledgeBasesUpdateSchema(BaseModel):
     mindmap_file_ids: dict | None = Field(default=None, description="")
     mindmap_metadata: dict | None = Field(default=None, description="")
     sample_questions: dict | None = Field(default=None, description="")
+
+
+class ChunkParserConfigSchema(BaseModel):
+    """用户可维护的分块参数。"""
+
+    chunk_token_num: int = Field(default=512, ge=50, le=4096)
+    overlapped_percent: int = Field(default=0, ge=0, le=30)
+    delimiter: str = Field(default="\\n", min_length=1, max_length=100)
+    language: Literal["Chinese", "English"] = "Chinese"
+
+
+class ManualIndexConfigSchema(BaseModel):
+    """知识库级手动入库配置。传 null 表示清空配置。"""
+
+    chunk_preset_id: Literal["general", "qa", "book", "laws", "semantic", "separator"] = "general"
+    chunk_parser_config: ChunkParserConfigSchema = Field(default_factory=ChunkParserConfigSchema)
+
+
+class ManualIndexConfigUpdateSchema(BaseModel):
+    manual_index_config: ManualIndexConfigSchema | None = None
+
+
+class KnowledgeQueryRequest(BaseModel):
+    query: str = Field(min_length=1, max_length=10_000)
+    meta: dict[str, Any] = Field(default_factory=dict)
 
 
 class KnowledgeBasesOutSchema(KnowledgeBasesCreateSchema, BaseSchema, UserBySchema):

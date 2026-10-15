@@ -53,8 +53,16 @@ def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]
     return result
 
 def get_default_chunk_parser_config(preset_id: str) -> dict[str, Any]:
-    normalize_chunk_preset_id(preset_id)
-    return {}
+    normalized = normalize_chunk_preset_id(preset_id)
+    if normalized == "qa":
+        return {"language": "Chinese"}
+    if normalized == "semantic":
+        return {"chunk_token_num": 512}
+    return {
+        "chunk_token_num": 512,
+        "overlapped_percent": 0,
+        "delimiter": "\\n",
+    }
 
 def ensure_chunk_defaults_in_additidional_params(additidional_params: dict[str, Any] | None) -> dict[str, Any]:
     # 避免None

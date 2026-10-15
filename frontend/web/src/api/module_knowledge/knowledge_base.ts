@@ -85,6 +85,29 @@ const KnowledgeBaseAPI = {
     });
   },
 
+  updateManualIndexConfig(kbId: string, config: ChunkingConfig | null) {
+    return request<ApiResponse<ChunkingConfig | null>>({
+      url: `${API_PATH}/databases/${kbId}/manual-index-config`,
+      method: "put",
+      data: { manual_index_config: config },
+    });
+  },
+
+  queryTest(kbId: string, query: string, meta: Record<string, unknown> = {}) {
+    return request<ApiResponse<KnowledgeQueryResult[]>>({
+      url: `${API_PATH}/databases/${kbId}/query-test`,
+      method: "post",
+      data: { query, meta },
+    });
+  },
+
+  getSampleQuestions(kbId: string) {
+    return request<ApiResponse<SampleQuestionsResult>>({
+      url: `${API_PATH}/databases/${kbId}/sample-questions`,
+      method: "get",
+    });
+  },
+
   getDocuments(kbId: string, query: KnowledgeDocumentQuery) {
     return request<ApiResponse<PageResult<KnowledgeDocument>>>({
       url: `${API_PATH}/databases/${kbId}/documents`,
@@ -143,6 +166,15 @@ const KnowledgeBaseAPI = {
     });
   },
 
+  /** 手动触发指定文档入库。 */
+  indexDocuments(kbId: string, fileIds: string[], params: Record<string, unknown> = {}) {
+    return request<ApiResponse<AddKnowledgeDocumentsResult>>({
+      url: `${API_PATH}/databases/${kbId}/documents/index`,
+      method: "post",
+      data: { file_ids: fileIds, params },
+    });
+  },
+
   /** 查询知识库文档处理任务状态。 */
   getDocumentTask(kbId: string, taskId: string) {
     return request<ApiResponse<KnowledgeDocumentTask>>({
@@ -175,6 +207,38 @@ export interface ChunkPreset {
   value: string;
   label: string;
   description: string;
+}
+
+export interface ChunkParserConfig {
+  chunk_token_num: number;
+  overlapped_percent: number;
+  delimiter: string;
+  language: "Chinese" | "English";
+}
+
+export interface ChunkingConfig {
+  chunk_preset_id: string;
+  chunk_parser_config: ChunkParserConfig;
+}
+
+export interface KnowledgeQueryResult {
+  content: string;
+  score?: number;
+  rerank_score?: number;
+  distance?: number;
+  metadata?: {
+    source?: string;
+    file_id?: string;
+    chunk_id?: string;
+    chunk_index?: number;
+  };
+  [key: string]: unknown;
+}
+
+export interface SampleQuestionsResult {
+  questions: string[];
+  count: number;
+  kb_id: string;
 }
 
 /** 列表展示项 */
@@ -223,6 +287,7 @@ export interface KnowledgeBaseDatabaseInfo {
   name?: string;
   description?: string;
   embedding_model_spec?: string;
+  additional_params?: Record<string, unknown> & { manual_index_config?: ChunkingConfig };
   stats?: KnowledgeBaseFileStats;
 }
 
@@ -276,6 +341,8 @@ export interface AddKnowledgeDocumentsBody {
     file_sizes: Record<string, number>;
     ocr_engine?: string;
     auto_index: boolean;
+    chunk_preset_id?: string;
+    chunk_parser_config?: ChunkParserConfig;
   };
 }
 

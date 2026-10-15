@@ -1,15 +1,17 @@
 
 import asyncio
-import aiohttp
-import aiohttp
-import numpy as np
-from typing import Any
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Sequence
+from typing import Any
+
+import aiohttp
+import numpy as np
+
+from app.core.exceptions import CustomException
 from app.core.logger import logger
 from app.plugin.module_model_provider.model_provider.crud import ModelProviderMapper
 from app.utils import get_docker_safe_url
-from app.core.exceptions import CustomException
+
 
 def sigmoid(x):
     return 1 / (1 + np.exp(-x))
@@ -263,12 +265,11 @@ class DashscopeReranker(BaseReranker):
     def _extract_results(self, result: dict[str, Any]) -> list[dict[str, Any]]:
         return list(result.get("output", {}).get("results", []))
 
-def get_reranker(spec: str, **kwargs):
-    info = ModelProviderMapper.get_model_info(spec)
+def build_reranker(info, **kwargs):
     if not info:
-        raise ValueError(f"Unknown reranker model spec: {spec}")
+        raise ValueError("Unknown reranker model")
     if info.model_type != "rerank":
-        raise ValueError(f"Model {spec} is not a rerank model (type={info.model_type})")
+        raise ValueError(f"Model {info.spec} is not a rerank model (type={info.model_type})")
     if not info.api_key:
         raise ValueError(f"{info.display_name} api_key is required")
 
@@ -290,4 +291,11 @@ def get_reranker(spec: str, **kwargs):
         base_url=info.base_url,
         **reranker_kwargs,
     )
-    
+
+
+async def get_reranker(spec: str, **kwargs):
+    info = await ModelProviderMapper.get_model_info(spec)
+    if not info:
+        raise ValueError(f"Unknown reranker model spec: {spec}")
+    return build_reranker(info, **kwargs)
+
