@@ -54,8 +54,16 @@
               <span v-if="chunk.rerank_score !== undefined"
                 >重排序分数：{{ formatPercent(chunk.rerank_score) }}</span
               >
+              <ElButton link type="primary" @click="toggleResultExpanded(index)">
+                {{ expandedResults.has(index) ? "收起" : "展开" }}
+              </ElButton>
             </div>
-            <div class="result-content">{{ chunk.content }}</div>
+            <div
+              class="result-content"
+              :class="{ 'is-expanded': expandedResults.has(index) }"
+            >
+              {{ chunk.content }}
+            </div>
             <div class="result-metadata">
               <span v-if="chunk.metadata?.source"
                 ><strong>来源：</strong>{{ chunk.metadata.source }}</span
@@ -106,6 +114,7 @@ const showRawData = ref(false);
 const searchLoading = ref(false);
 const questionsLoading = ref(false);
 const questions = ref<string[]>([]);
+const expandedResults = ref(new Set<number>());
 const visibleQuestions = computed(() => questions.value.slice(0, 10));
 
 function formatPercent(value: number) {
@@ -129,6 +138,7 @@ async function runQuery() {
   const query = queryText.value.trim();
   if (!query || searchLoading.value) return;
   searchLoading.value = true;
+  expandedResults.value = new Set();
   try {
     const response = await KnowledgeBaseAPI.queryTest(props.kbId, query);
     queryResult.value = response.data.data || [];
@@ -138,6 +148,13 @@ async function runQuery() {
   } finally {
     searchLoading.value = false;
   }
+}
+
+function toggleResultExpanded(index: number) {
+  const next = new Set(expandedResults.value);
+  if (next.has(index)) next.delete(index);
+  else next.add(index);
+  expandedResults.value = next;
 }
 
 function useQuestion(question: string) {
@@ -158,9 +175,10 @@ onMounted(loadQuestions);
 <style scoped lang="scss">
 .query-section {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 16px;
-  min-height: 520px;
+  min-height: 0;
   padding: 20px 2px;
 }
 .search-box {
@@ -194,8 +212,12 @@ onMounted(loadQuestions);
 }
 .query-results {
   display: flex;
+  flex: 1;
   flex-direction: column;
+  min-height: 0;
   gap: 12px;
+  overflow-y: auto;
+  padding-right: 6px;
 }
 .result-raw {
   overflow: auto;
@@ -206,11 +228,13 @@ onMounted(loadQuestions);
   word-break: break-word;
 }
 .result-summary {
+  flex-shrink: 0;
   padding: 10px 14px;
   border-radius: 8px;
   background: var(--el-color-primary-light-9);
 }
 .result-item {
+  flex-shrink: 0;
   border-radius: 10px;
 }
 .result-header {
@@ -218,12 +242,21 @@ onMounted(loadQuestions);
   color: var(--el-text-color-secondary);
   font-size: 12px;
 }
+.result-header .el-button {
+  margin-left: auto;
+}
 .result-content {
+  height: 220px;
   margin: 14px 0;
+  overflow: auto;
   color: var(--el-text-color-primary);
   line-height: 1.7;
   white-space: pre-wrap;
   word-break: break-word;
+}
+.result-content.is-expanded {
+  height: auto;
+  overflow: visible;
 }
 .result-metadata {
   display: flex;

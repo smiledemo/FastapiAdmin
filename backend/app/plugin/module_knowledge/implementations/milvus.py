@@ -1040,7 +1040,7 @@ class MilvusKB(KnowledgeBase):
             embedding_model = None
             if search_mode in {"vector", "hybrid"}:
                 # 构建实际的 embedding 模型实例（封装调用远端/本地推理）
-                embedding_model = await select_embedding_model(embedding_info)
+                embedding_model = await select_embedding_model(embedding_model_spec)
                 # 将查询文本编码为向量；返回 list[list[float]]，取第一条作为查询向量
                 query_embedding = await self._get_embedding_function(embedding_model)([query_text])
 
