@@ -169,9 +169,6 @@ class ModelProviderMapper:
     async def get_model_info(cls, spec: str) -> ModelInfo | None:
         """ 根据spec获取模型信息 """
         provider_id, model_id = spec.split(":", 1)
-        print("spec", spec)
-        print("provider_id", provider_id)
-        print("model_id", model_id)
         async with async_db_session() as session:
             p_result = await session.execute(select(ModelProviderModel).where(ModelProviderModel.provider_id == provider_id))
             p_info = p_result.scalars().one_or_none()

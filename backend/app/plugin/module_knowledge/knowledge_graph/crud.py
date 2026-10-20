@@ -49,6 +49,27 @@ class KnowledgeGraphMapper:
         limit: int,
         lease_seconds: int,
     ) -> tuple[str, list[dict[str, Any]]]:
+        """
+            认领一批待索引的向量记录，返回本次批次的锁令牌与记录载荷。
+
+            用于向量索引 worker 的"抢占式"批处理：
+                1. 按类型拿到对应的 ORM 模型与主键字段名；
+                2. 构造可认领条件（pending 且到期，或 processing 且锁已过期）；
+                3. 用行锁 + skip_locked 避免多 worker 重复认领同一批记录；
+                4. 把认领到的记录标记为 processing，写入锁过期时间与批次 token；
+                5. 序列化为载荷返回，供后续写入向量库使用。
+
+            Args:
+                kb_id: 知识库 ID。
+                record_type: 记录类型（如 "entity" / "triple"）。
+                limit: 本批最多认领的记录数。
+                lease_seconds: 锁租约时长（秒），超时后可被其他 worker 重新认领。
+
+            Returns:
+                (token, payloads)：
+                    token: 本次批次的锁令牌，用于后续标记成功/失败时校验归属；
+                    payloads: 认领到的记录载荷列表。
+            """
         model, id_field = self._vector_model(record_type)
         now = datetime.now(UTC)
         claimable = or_(
@@ -59,7 +80,7 @@ class KnowledgeGraphMapper:
             ((model.vector_status == "processing") & (model.vector_locked_until < now)),
         )
         token = uuid.uuid4().hex
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             records = list(
                 (
                     await session.execute(
@@ -92,7 +113,7 @@ class KnowledgeGraphMapper:
         if not record_ids:
             return
         model, id_field = self._vector_model(record_type)
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             await session.execute(
                 update(model)
                 .where(id_field.in_(record_ids), model.vector_lock_token == lock_token)
@@ -117,7 +138,7 @@ class KnowledgeGraphMapper:
             return
         model, id_field = self._vector_model(record_type)
         now = datetime.now(UTC)
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             await session.execute(
                 update(model)
                 .where(id_field.in_(record_ids), model.vector_lock_token == lock_token)
@@ -148,7 +169,7 @@ class KnowledgeGraphMapper:
             KnowledgeGraphTriple.triple_id == KnowledgeGraphTripleMention.triple_id,
             KnowledgeGraphTriple.vector_status != "indexed",
         )
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             result = await session.execute(
                 update(KnowledgeChunk)
                 .where(
@@ -163,9 +184,23 @@ class KnowledgeGraphMapper:
             return int(result.rowcount or 0)
 
     async def reconcile_vector_records(self, kb_id: str, *, all_vectors: bool) -> int:
+        """重置指定知识库中需要重新向量化的记录状态。
+
+            将匹配记录的向量状态统一重置为 pending，并清空重试次数、
+            错误信息、下次重试时间、锁过期时间与锁令牌等字段。
+
+            Args:
+                kb_id: 知识库 ID。
+                all_vectors: 是否全量处理。True 表示处理该知识库下所有
+                    实体/三元组记录；False 表示仅处理失败或锁已过期的
+                    processing 记录。
+
+            Returns:
+                被重置的记录总数（实体 + 三元组）。
+        """
         now = datetime.now(UTC)
         total = 0
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             for model in (KnowledgeGraphEntity, KnowledgeGraphTriple):
                 condition = model.kb_id == kb_id
                 if not all_vectors:
@@ -219,7 +254,7 @@ class KnowledgeGraphMapper:
         entities: list[dict[str, Any]],
         triples: list[dict[str, Any]],
     ) -> None:
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             if entities:
                 entity_rows = [{key: value for key, value in entity.items() if key != "content"} for entity in entities]
                 entity_stmt = insert(KnowledgeGraphEntity).values(entity_rows)
@@ -284,7 +319,7 @@ class KnowledgeGraphMapper:
                 )
 
     async def delete_file_references(self, file_id: str) -> tuple[list[str], list[str]]:
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             affected_entity_ids = list(
                 (
                     await session.execute(
@@ -369,7 +404,7 @@ class KnowledgeGraphMapper:
             return orphan_entity_ids, orphan_triple_ids
 
     async def delete_by_kb_id(self, kb_id: str) -> None:
-        async with async_db_session() as session:
+        async with async_db_session.begin() as session:
             await session.execute(delete(KnowledgeGraphTripleMention).where(KnowledgeGraphTripleMention.kb_id == kb_id))
             await session.execute(delete(KnowledgeGraphEntityMention).where(KnowledgeGraphEntityMention.kb_id == kb_id))
             await session.execute(delete(KnowledgeGraphTriple).where(KnowledgeGraphTriple.kb_id == kb_id))

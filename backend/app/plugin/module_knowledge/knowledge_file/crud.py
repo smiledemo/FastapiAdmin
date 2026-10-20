@@ -1,6 +1,7 @@
 from typing import Any
 
-from sqlalchemy import case, func, or_, select, update
+from types import SimpleNamespace
+from sqlalchemy import DateTime, String, case, func, or_, select, update, literal, cast, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai_services.model.models_business import TaskRecord
@@ -411,3 +412,213 @@ class KnowledgeFilesMapper:
             "file_count": count,
             "remaining_steps": int(remaining_steps or 0),
         }
+
+    @staticmethod
+    def _status_condition(status: str | None):
+        # 构造状态对应的数据库过滤条件
+        if not status or status == "all":
+            return None
+        if status == "indexed":
+            return KnowledgeFilesModel.status.in_(["indexed", "done"])
+        if status == "error_indexing":
+            return KnowledgeFilesModel.status.in_(["error_indexing", "failed"])
+        return KnowledgeFilesModel.status == status
+
+    @staticmethod
+    def _normalize_path_prefix(path_prefix: str | None) -> str:
+        # 规范化路径前缀，返回以 "/" 结尾的相对路径字符串（根目录返回空字符串）
+        if not path_prefix:
+            return ""
+        normalized = path_prefix.strip().replace("\\", "/")
+        while normalized.startswith("./"):
+            normalized = normalized[2:]
+        if normalized.startswith("/"):
+            raise ValueError("path_prefix must be relative")
+
+        parts = [part for part in normalized.split("/") if part and part != "."]
+        if any(part == ".." for part in parts):
+            raise ValueError("path_prefix must not contain parent directory references")
+        if not parts:
+            return ""
+        return "/".join(parts) + "/"
+
+    @staticmethod
+    def _parent_condition(parent_id: str | None):
+        # 构造父目录过滤条件
+        if parent_id:
+            return KnowledgeFilesModel.parent_id == parent_id
+        return KnowledgeFilesModel.parent_id.is_(None)
+
+    def _document_filters(
+        self,
+        *,
+        kb_id: str,
+        parent_id: str | None,
+        status: str | None,
+        recursive: bool,
+        files_only: bool,
+    ) -> list:
+    # 根据各种参数构造文档查询的过滤条件列表
+        filters = [KnowledgeFilesModel.kb_id == kb_id]
+        if not recursive:
+            filters.append(self._parent_condition(parent_id))
+        if files_only:
+            filters.append(KnowledgeFilesModel.is_folder.is_(False))
+
+        status_condition = self._status_condition(status)
+        if status_condition is not None:
+            filters.append(KnowledgeFilesModel.is_folder.is_(False))
+            filters.append(status_condition)
+
+        return filters
+
+    async def _list_directory_documents(
+        self,
+        *,
+        kb_id: str,
+        parent_id: str | None,
+        path_prefix: str,
+        page: int,
+        page_size: int,
+        files_only: bool,
+    ) -> tuple[list[Any], int]:
+    # 异步实例方法：列出某个目录下的文档（含虚拟文件夹），支持分页
+        offset = (page - 1) * page_size
+        parent_condition = self._parent_condition(parent_id)
+        base_filters = [KnowledgeFilesModel.kb_id == kb_id, parent_condition, KnowledgeFilesModel.filename.is_not(None)]
+        if path_prefix:
+            base_filters.append(KnowledgeFilesModel.filename.like(self._like_prefix(path_prefix), escape="\\"))
+            remainder = func.substr(KnowledgeFilesModel.filename, len(path_prefix) + 1)
+        else:
+            # 根目录直接使用 filename 表达式，匹配部分索引 idx_kf_kb_parent_segment/idx_kf_kb_parent_flat
+            remainder = KnowledgeFilesModel.filename
+        immediate_name = remainder.label("filename")
+        segment = func.split_part(remainder, "/", 1)
+        virtual_path_prefix = (literal(path_prefix) + segment + literal("/")).label("path_prefix")
+        virtual_file_id = (
+            literal("__virtual_folder__:") + literal(parent_id or "root") + literal(":") + virtual_path_prefix
+        ).label(
+            "file_id",
+        )
+
+        real_select = select(
+            KnowledgeFilesModel.file_id.label("file_id"),
+            immediate_name,
+            KnowledgeFilesModel.file_type.label("file_type"),
+            KnowledgeFilesModel.status.label("status"),
+            KnowledgeFilesModel.created_at.label("created_at"),
+            KnowledgeFilesModel.updated_at.label("updated_at"),
+            KnowledgeFilesModel.file_size.label("file_size"),
+            KnowledgeFilesModel.chunk_count.label("chunk_count"),
+            KnowledgeFilesModel.token_count.label("token_count"),
+            KnowledgeFilesModel.created_by.label("created_by"),
+            KnowledgeFilesModel.is_folder.label("is_folder"),
+            KnowledgeFilesModel.parent_id.label("parent_id"),
+            KnowledgeFilesModel.path.label("path"),
+            KnowledgeFilesModel.minio_url.label("minio_url"),
+            KnowledgeFilesModel.markdown_file.label("markdown_file"),
+            literal(False).label("is_virtual_folder"),
+            cast(literal(None), String).label("path_prefix"),
+            literal(0).label("virtual_children_count"),
+        ).where(*base_filters, remainder != "", func.strpos(remainder, "/") == 0)
+
+        virtual_select = (
+            select(
+                virtual_file_id,
+                segment.label("filename"),
+                literal("folder").label("file_type"),
+                literal("done").label("status"),
+                cast(literal(None), DateTime).label("created_at"),
+                cast(literal(None), DateTime).label("updated_at"),
+                literal(0).label("file_size"),
+                literal(0).label("chunk_count"),
+                literal(0).label("token_count"),
+                cast(literal(None), String).label("created_by"),
+                literal(True).label("is_folder"),
+                cast(literal(parent_id), String).label("parent_id"),
+                cast(literal(None), String).label("path"),
+                cast(literal(None), String).label("minio_url"),
+                cast(literal(None), String).label("markdown_file"),
+                literal(True).label("is_virtual_folder"),
+                virtual_path_prefix,
+                func.count().label("virtual_children_count"),
+            )
+            .where(*base_filters, remainder != "", func.strpos(remainder, "/") > 0)
+            .group_by(segment)
+        )
+
+        if files_only:
+            directory_query = real_select.where(KnowledgeFilesModel.is_folder.is_(False)).subquery()
+        else:
+            directory_query = union_all(real_select, virtual_select).subquery()
+
+        async with async_db_session() as session:
+            total_result = await session.execute(select(func.count()).select_from(directory_query))
+            total = int(total_result.scalar_one() or 0)
+            result = await session.execute(
+                select(directory_query)
+                .order_by(
+                    directory_query.c.is_folder.desc(),
+                    func.lower(directory_query.c.filename).asc(),
+                    directory_query.c.created_at.desc().nullslast(),
+                    directory_query.c.file_id.asc(),
+                )
+                .offset(offset)
+                .limit(page_size)
+            )
+            return [SimpleNamespace(**dict(row)) for row in result.mappings().all()], total
+
+    async def list_documents(
+        self,
+        *,
+        kb_id: str,
+        parent_id: str | None = None,
+        path_prefix: str | None = None,
+        status: str | None = None,
+        page: int = 1,
+        page_size: int = 100,
+        recursive: bool = False,
+        files_only: bool = False,
+    ) -> tuple[list[KnowledgeFilesModel], int]:
+        #文档列表查询接口，支持分页、路径前缀、状态过滤、递归等
+        page = max(int(page or 1), 1)
+        page_size = min(max(int(page_size or 100), 1), 500)
+        offset = (page - 1) * page_size
+        normalized_path_prefix = self._normalize_path_prefix(path_prefix)
+        has_status_filter = self._status_condition(status) is not None
+        effective_recursive = recursive and has_status_filter
+        if not effective_recursive and not has_status_filter:
+            return await self._list_directory_documents(
+                kb_id=kb_id,
+                parent_id=parent_id,
+                path_prefix=normalized_path_prefix,
+                page=page,
+                page_size=page_size,
+                files_only=files_only,
+            )
+
+        filters = self._document_filters(
+            kb_id=kb_id,
+            parent_id=parent_id,
+            status=status,
+            recursive=effective_recursive,
+            files_only=files_only,
+        )
+
+        async with async_db_session() as session:
+            total_result = await session.execute(select(func.count()).select_from(KnowledgeFilesModel).where(*filters))
+            total = int(total_result.scalar_one() or 0)
+
+            result = await session.execute(
+                select(KnowledgeFilesModel)
+                .where(*filters)
+                .order_by(
+                    KnowledgeFilesModel.is_folder.desc(),
+                    func.lower(KnowledgeFilesModel.filename).asc(),
+                    KnowledgeFilesModel.created_at.desc(),
+                    KnowledgeFilesModel.file_id.asc(),
+                )
+                .offset(offset)
+                .limit(page_size)
+            )
+            return list(result.scalars().all()), total

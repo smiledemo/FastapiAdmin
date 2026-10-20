@@ -12,7 +12,13 @@ class KnowledgeGraphEntity(ModelMixin, UserMixin, TenantMixin):
     """
 
     __tablename__: str = "knowledge_graph_entities"
-    __table_args__: dict[str, str] = {"comment": "知识图谱实体表"}
+    __table_args__ = (
+        UniqueConstraint("entity_id", name="uq_knowledge_graph_entities_entity_id"),
+        UniqueConstraint("kb_id", "normalized_name", "label", name="uq_knowledge_graph_entities_identity"),
+        Index("ix_knowledge_graph_entities_kb_id", "kb_id"),
+        Index("ix_knowledge_graph_entities_vector_pending", "kb_id", "vector_status", "vector_next_retry_at"),
+        {"comment": "知识图谱实体表"},
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True, comment="主键 ID")
     entity_id: Mapped[str | None] = mapped_column(String(64), nullable=False, comment="实体唯一 ID 编码")
@@ -47,7 +53,13 @@ class KnowledgeGraphEntityMention(ModelMixin, UserMixin, TenantMixin):
     """
 
     __tablename__: str = "knowledge_graph_entity_mentions"
-    __table_args__: dict[str, str] = {"comment": "知识图谱实体在 chunk 中的引用表"}
+    __table_args__ = (
+        UniqueConstraint("entity_id", "chunk_id", name="uq_knowledge_graph_entity_mentions_entity_chunk"),
+        Index("ix_knowledge_graph_entity_mentions_kb_id", "kb_id"),
+        Index("ix_knowledge_graph_entity_mentions_file_id", "file_id"),
+        Index("ix_knowledge_graph_entity_mentions_chunk_id", "chunk_id"),
+        {"comment": "知识图谱实体在 chunk 中的引用表"},
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True, comment="主键 ID")
     entity_id: Mapped[str | None] = mapped_column(
@@ -75,7 +87,12 @@ class KnowledgeGraphTriple(ModelMixin, UserMixin, TenantMixin):
     """
 
     __tablename__: str = "knowledge_graph_triples"
-    __table_args__: dict[str, str] = {"comment": "知识图谱三元组表"}
+    __table_args__ = (
+        UniqueConstraint("triple_id", name="uq_knowledge_graph_triples_triple_id"),
+        Index("ix_knowledge_graph_triples_kb_id", "kb_id"),
+        Index("ix_knowledge_graph_triples_vector_pending", "kb_id", "vector_status", "vector_next_retry_at"),
+        {"comment": "知识图谱三元组表"},
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True, comment="主键 ID")
     triple_id: Mapped[str | None] = mapped_column(String(64), nullable=False, comment="三元组唯一 ID 编码")
@@ -120,7 +137,13 @@ class KnowledgeGraphTripleMention(ModelMixin, UserMixin, TenantMixin):
     """
 
     __tablename__: str = "knowledge_graph_triple_mentions"
-    __table_args__: dict[str, str] = {"comment": "知识图谱三元组在 chunk 中的引用表"}
+    __table_args__ = (
+        UniqueConstraint("triple_id", "chunk_id", name="uq_knowledge_graph_triple_mentions_triple_chunk"),
+        Index("ix_knowledge_graph_triple_mentions_kb_id", "kb_id"),
+        Index("ix_knowledge_graph_triple_mentions_file_id", "file_id"),
+        Index("ix_knowledge_graph_triple_mentions_chunk_id", "chunk_id"),
+        {"comment": "知识图谱三元组在 chunk 中的引用表"},
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True, comment="主键 ID")
     triple_id: Mapped[str | None] = mapped_column(

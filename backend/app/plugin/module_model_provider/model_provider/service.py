@@ -377,7 +377,7 @@ class ModelProviderService:
                     "model_type": "rerank",
                 }
 
-            model = select_model(model_spec=spec)
+            model = await select_model(model_spec=spec)
             test_messages = [{"role": "user", "content": "Say 1"}]
             response = await model.call(test_messages, stream=False)
             if response and response.content:

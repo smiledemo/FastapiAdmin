@@ -16,6 +16,23 @@ from app.core.exceptions import CustomException
 from app.core.logger import logger
 
 
+class AutoCommitAsyncSession(AsyncSession):
+    """在上下文退出时自动提交或回滚的异步 Session。"""
+
+    async def __aexit__(self, type_, value, traceback) -> None:
+        try:
+            if type_ is None:
+                try:
+                    await self.commit()
+                except BaseException:
+                    await self.rollback()
+                    raise
+            else:
+                await self.rollback()
+        finally:
+            await self.close()
+
+
 def create_engine_and_session(
     db_url: str = settings.DB_URI,
 ) -> tuple[Engine, sessionmaker]:
@@ -52,7 +69,7 @@ def create_engine_and_session(
 
 def create_async_engine_and_session(
     db_url: str = settings.ASYNC_DB_URI,
-) -> tuple[AsyncEngine, async_sessionmaker[AsyncSession]]:
+) -> tuple[AsyncEngine, async_sessionmaker[AutoCommitAsyncSession]]:
     """
     获取异步数据库会话连接。
 
@@ -96,12 +113,12 @@ def create_async_engine_and_session(
         raise
     else:
         # 异步数据库会话工厂
-        AsyncSessionLocal = async_sessionmaker[AsyncSession](
+        AsyncSessionLocal = async_sessionmaker[AutoCommitAsyncSession](
             bind=async_engine,
             autocommit=settings.AUTOCOMMIT,
             autoflush=settings.AUTOFLUSH if settings.AUTOFETCH is None else settings.AUTOFETCH,
             expire_on_commit=settings.EXPIRE_ON_COMMIT,
-            class_=AsyncSession,
+            class_=AutoCommitAsyncSession,
         )
         return async_engine, AsyncSessionLocal
 

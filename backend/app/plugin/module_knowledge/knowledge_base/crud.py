@@ -1,5 +1,6 @@
 
 from collections.abc import Sequence
+from typing import Any
 
 from sqlalchemy import or_, select
 
@@ -263,6 +264,33 @@ class KnowledgeBasesMapper:
                 )
             )
             return result.scalar_one_or_none()
+
+    async def get_by_kb_id(self, kb_id: str) -> KnowledgeBasesModel | None:
+        async with async_db_session() as session:
+            result = await session.execute(
+                select(KnowledgeBasesModel).where(
+                    KnowledgeBasesModel.kb_id == kb_id,
+                    KnowledgeBasesModel.is_deleted.is_(False),
+                )
+            )
+            return result.scalar_one_or_none()
+
+    async def update(self, kb_id: str, data: dict[str, Any]) -> KnowledgeBasesModel | None:
+        """按知识库业务 ID 更新字段并返回更新后的知识库。"""
+        async with async_db_session() as session:
+            async with session.begin():
+                result = await session.execute(
+                    select(KnowledgeBasesModel).where(
+                        KnowledgeBasesModel.kb_id == kb_id,
+                        KnowledgeBasesModel.is_deleted.is_(False),
+                    )
+                )
+                kb = result.scalar_one_or_none()
+                if kb is None:
+                    return None
+                for key, value in data.items():
+                    setattr(kb, key, value)
+            return kb
 
     async def refresh_stats(self, kb_id: str) -> KnowledgeBasesModel | None:
         """在行锁内从文件聚合刷新统计，保留其他附加参数。"""

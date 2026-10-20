@@ -46,3 +46,6 @@ yuxi中docker改动，删除build
       dockerfile: docker/api.Dockerfile
     image: yuxi-api:${YUXI_VERSION:-0.7.1.dev1}
     container_name: worker-dev
+
+- neo4j
+http://localhost:7474

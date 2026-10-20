@@ -2,6 +2,7 @@ import { request } from "@utils";
 
 // 后端模块 module_knowledge → 容器前缀 /knowledge；路由前缀 /knowledge_bases
 const API_PATH = "/knowledge/knowledge_bases";
+const GRAPH_API_PATH = "/knowledge/knowledge_graph";
 
 const KnowledgeBaseAPI = {
   getKnowledgeBaseList(query: KnowledgeBasePageQuery) {
@@ -180,6 +181,60 @@ const KnowledgeBaseAPI = {
     return request<ApiResponse<KnowledgeDocumentTask>>({
       url: `${API_PATH}/databases/${kbId}/tasks/${taskId}`,
       method: "get",
+    });
+  },
+
+  getGraphSubgraph(kbId: string, params: GraphQueryParams) {
+    return request<ApiResponse<KnowledgeGraphData>>({
+      url: `${GRAPH_API_PATH}/subgraph`,
+      method: "get",
+      params: { kb_id: kbId, ...params },
+    });
+  },
+
+  getGraphBuildStatus(kbId: string) {
+    return request<ApiResponse<GraphBuildStatus>>({
+      url: `${GRAPH_API_PATH}/databases/${kbId}/graph-build/status`,
+      method: "get",
+    });
+  },
+
+  configureGraphBuild(kbId: string, body: GraphBuildConfigBody) {
+    return request<ApiResponse>({
+      url: `${GRAPH_API_PATH}/databases/${kbId}/graph-build/config`,
+      method: "post",
+      data: body,
+    });
+  },
+
+  startGraphBuild(kbId: string) {
+    return request<ApiResponse<{ task_id?: string; status?: string }>>({
+      url: `${GRAPH_API_PATH}/databases/${kbId}/graph-build/index`,
+      method: "post",
+    });
+  },
+
+  getGraphFailedChunks(kbId: string, limit = 10) {
+    return request<ApiResponse<GraphFailedChunksResult>>({
+      url: `${GRAPH_API_PATH}/databases/${kbId}/graph-build/failed-chunks`,
+      method: "get",
+      params: { limit },
+    });
+  },
+
+  resetGraphBuild(kbId: string) {
+    return request<ApiResponse>({
+      url: `${GRAPH_API_PATH}/databases/${kbId}/graph-build/reset`,
+      method: "post",
+      data: { clear_extraction_result: true, clear_config: true },
+    });
+  },
+
+  reconcileGraphBuild(kbId: string, mode: "failed" | "all_vectors" = "failed") {
+    return request<ApiResponse<{ task_id?: string; status?: string }>>({
+      url: `${GRAPH_API_PATH}/databases/${kbId}/graph-build/reconcile`,
+      method: "post",
+      data: { mode },
     });
   },
 };
@@ -367,6 +422,75 @@ export interface KnowledgeDocumentTask {
   };
   created_at?: string;
   updated_at?: string;
+}
+
+export interface GraphQueryParams {
+  node_label?: string;
+  max_depth?: number;
+  max_nodes?: number;
+  exclude_chunk?: boolean;
+}
+
+export interface KnowledgeGraphNode {
+  id: string;
+  name: string;
+  type?: string;
+  labels?: string[];
+  properties?: Record<string, unknown>;
+}
+
+export interface KnowledgeGraphEdge {
+  id?: string;
+  source_id: string;
+  target_id: string;
+  type?: string;
+  properties?: Record<string, unknown>;
+}
+
+export interface KnowledgeGraphData {
+  nodes: KnowledgeGraphNode[];
+  edges: KnowledgeGraphEdge[];
+}
+
+export interface GraphBuildStatus {
+  locked?: boolean;
+  config?: {
+    extractor_type?: string;
+    extractor_options?: Record<string, unknown>;
+  };
+  total_chunks?: number;
+  pending_chunks?: number;
+  indexed_chunks?: number;
+  structured_chunks?: number;
+  extraction_counts?: Record<string, number>;
+  vector_counts?: Record<string, number>;
+  entity_count?: number;
+  relationship_count?: number;
+  build_task_status?: string;
+  build_task_progress?: number;
+}
+
+export interface GraphBuildConfigBody {
+  extractor_type: "llm";
+  extractor_options: {
+    model_spec: string;
+    schema: string;
+    concurrency_count: number;
+    timeout_seconds: number;
+    model_params: Record<string, unknown>;
+  };
+}
+
+export interface GraphFailedChunk {
+  chunk_id: string;
+  chunk_index?: number;
+  file_id?: string;
+  content?: string;
+  details?: { attempt_count?: number; last_error?: string };
+}
+
+export interface GraphFailedChunksResult {
+  samples: GraphFailedChunk[];
 }
 
 export interface OcrEngineOption {

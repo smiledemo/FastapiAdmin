@@ -75,14 +75,16 @@ class ModelsManagerOutSchema(ModelsManagerCreateSchema, BaseSchema):
     provider_type: str | None = Field(default=None, description="供应商类型")
     base_url: str | None = Field(default=None, description="base_url")
     api_key: str | None = Field(default=None, description="api_key")
-    request_body_overrides: str | None = Field(default=None, description="request_body_overrides")
+    request_body_overrides: dict | None = Field(default=None, description="request_body_overrides")
     model_config = ConfigDict(from_attributes=True)
 
 class ModelsManagerQueryParam:
     """模型供应商对应的模型管理查询参数"""
     def __init__(
             self,
+            model_provider_id: str | None = Query(None, description="模型供应商id"),
             display_name: str | None = Query(None, description="模型供应商对应的模型展示名称")
     ) -> None:
+        self.model_provider_id = (QueueEnum.eq.value, model_provider_id)
         # 模糊查询字段
         self.display_name = (QueueEnum.like.value, display_name)

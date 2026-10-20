@@ -74,7 +74,7 @@ class LLMGraphExtractor(GraphExtractor):
 
     async def extract(self, text: str, *, chunk_metadata: dict[str, Any] | None = None) -> dict[str, Any]:
         self.validate_options()
-        model = select_model(
+        model = await select_model(
             model_spec=self.options["model_spec"],
             timeout=self._resolve_timeout_seconds(),
             model_params=self.options.get("model_params") or {},

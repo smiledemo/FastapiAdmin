@@ -123,10 +123,10 @@
       <ElTabPane label="检索测试" name="retrieval" lazy>
         <QueryTestSection :kb-id="kbId" />
       </ElTabPane>
-      <ElTabPane label="知识图谱" name="graph" />
-      <ElTabPane label="知识导图" name="mindmap" />
-      <ElTabPane label="RAG 评估" name="rag-evaluation" />
-      <ElTabPane label="评估基准" name="benchmark" />
+      <ElTabPane label="知识图谱" name="graph" lazy>
+        <KnowledgeGraphSection :kb-id="kbId" :active="activeTab === 'graph'" />
+      </ElTabPane>
+      <ElTabPane label="评估" name="evaluation" />
     </ElTabs>
   </div>
 </template>
@@ -150,6 +150,7 @@ import KnowledgeBaseAPI, {
 import FileUploadDialog from "./components/FileUploadDialog.vue";
 import ChunkConfigFields from "./components/ChunkConfigFields.vue";
 import QueryTestSection from "./components/QueryTestSection.vue";
+import KnowledgeGraphSection from "./components/KnowledgeGraphSection.vue";
 
 defineOptions({
   name: "KnowledgeBaseConfigure",

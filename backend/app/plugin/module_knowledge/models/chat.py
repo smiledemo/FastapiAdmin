@@ -77,13 +77,13 @@ def _langchain_kwargs(provider_type: str, kwargs: dict) -> dict:
         langchain_kwargs.setdefault("max_tokens", langchain_kwargs.pop("max_completion_tokens"))
     return langchain_kwargs
 
-def select_model(model_spec: str, **kwargs) -> LangChainChatAdapter:
+async def select_model(model_spec: str, **kwargs) -> LangChainChatAdapter:
     if not model_spec:
         raise ValueError("model_spec 不能为空")
 
-    info = ModelProviderMapper.get_model_info(model_spec)
+    info = await ModelProviderMapper.get_model_info(model_spec)
     if not info:
-        available = ModelProviderMapper.get_all_specs("chat")
+        available = await ModelProviderMapper.get_all_specs("chat")
         available_ids = [item.spec for item in available[:10]]
         raise ValueError(f"未找到模型: '{model_spec}'。可用聊天模型 ({len(available)}): {available_ids}")
 
@@ -93,7 +93,7 @@ def select_model(model_spec: str, **kwargs) -> LangChainChatAdapter:
     logger.info(f"Selecting model: {model_spec} (provider_type={info.provider_type})")
 
     model = load_chat_model(
-        model_spec,
+        info,
         **_langchain_kwargs(info.provider_type, kwargs),
     )
     return LangChainChatAdapter(
@@ -107,7 +107,7 @@ def select_model(model_spec: str, **kwargs) -> LangChainChatAdapter:
 async def test_chat_model_status_by_spec(spec: str) -> dict:
     try:
         logger.debug(f"Testing model status by spec: {spec}")
-        model = select_model(model_spec=spec)
+        model = await select_model(model_spec=spec)
 
         test_messages = [{"role": "user", "content": "Say 1"}]
         response = await model.call(test_messages, stream=False)

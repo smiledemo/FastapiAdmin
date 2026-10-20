@@ -357,6 +357,7 @@ async def run_knowledge_graph(context: TaskContext) -> dict:
     if payload.get("action") == "reconcile":
         mode = payload.get("reconcile_mode") or "failed"
         await context.set_progress(5.0, "准备修复图谱向量索引")
+        # 对账/校准指定知识库的向量数据
         reconcile_result = await service.reconcile_vectors(kb_id, all_vectors=mode == "all_vectors")
         result = await service.build_pending_chunks(kb_id, context=context)
         await context.raise_if_cancelled()
