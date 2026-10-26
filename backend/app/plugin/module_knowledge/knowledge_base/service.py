@@ -46,6 +46,17 @@ class KnowledgeBasesService:
         return MilvusKB(work_dir=str(BASE_DIR / "saves" / "knowledge_base_data" / "milvus_data"))
 
     @classmethod
+    async def aquery(cls, query_text: str, kb_id: str, **kwargs) -> str:
+        """异步查询知识库"""
+        config = await cls.get_kb_config(kb_id)
+        return await cls._milvus_kb().aquery(
+            query_text,
+            kb_id,
+            config=config,
+            **kwargs,
+        )
+
+    @classmethod
     async def parse_file(
         cls,
         kb_id: str,

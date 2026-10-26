@@ -126,7 +126,9 @@
       <ElTabPane label="知识图谱" name="graph" lazy>
         <KnowledgeGraphSection :kb-id="kbId" :active="activeTab === 'graph'" />
       </ElTabPane>
-      <ElTabPane label="评估" name="evaluation" />
+      <ElTabPane label="评估" name="evaluation" lazy>
+        <KnowledgeEvaluationSection :kb-id="kbId" />
+      </ElTabPane>
     </ElTabs>
   </div>
 </template>
@@ -151,6 +153,7 @@ import FileUploadDialog from "./components/FileUploadDialog.vue";
 import ChunkConfigFields from "./components/ChunkConfigFields.vue";
 import QueryTestSection from "./components/QueryTestSection.vue";
 import KnowledgeGraphSection from "./components/KnowledgeGraphSection.vue";
+import KnowledgeEvaluationSection from "./components/KnowledgeEvaluationSection.vue";
 
 defineOptions({
   name: "KnowledgeBaseConfigure",

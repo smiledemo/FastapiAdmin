@@ -3,6 +3,7 @@ import { request } from "@utils";
 // 后端模块 module_knowledge → 容器前缀 /knowledge；路由前缀 /knowledge_bases
 const API_PATH = "/knowledge/knowledge_bases";
 const GRAPH_API_PATH = "/knowledge/knowledge_graph";
+const EVALUATION_API_PATH = "/knowledge/knowledge_evaluation";
 
 const KnowledgeBaseAPI = {
   getKnowledgeBaseList(query: KnowledgeBasePageQuery) {
@@ -237,9 +238,151 @@ const KnowledgeBaseAPI = {
       data: { mode },
     });
   },
+
+  listEvaluationDatasets(kbId: string) {
+    return request<ApiResponse<EvaluationDataset[]>>({
+      url: `${EVALUATION_API_PATH}/databases/${kbId}/datasets`,
+      method: "get",
+    });
+  },
+  getEvaluationDataset(kbId: string, datasetId: string, page = 1, pageSize = 50) {
+    return request<ApiResponse<EvaluationDatasetDetail>>({
+      url: `${EVALUATION_API_PATH}/databases/${kbId}/datasets/${datasetId}`,
+      method: "get",
+      params: { page, page_size: pageSize },
+    });
+  },
+  uploadEvaluationDataset(kbId: string, body: FormData) {
+    return request<ApiResponse<EvaluationDataset>>({
+      url: `${EVALUATION_API_PATH}/databases/${kbId}/datasets/upload`,
+      method: "post",
+      data: body,
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+  },
+  generateEvaluationDataset(kbId: string, body: EvaluationGenerateBody) {
+    return request<ApiResponse<{ dataset_id: string; task_id: string }>>({
+      url: `${EVALUATION_API_PATH}/databases/${kbId}/datasets/generate`,
+      method: "post",
+      data: body,
+    });
+  },
+  resumeEvaluationDataset(kbId: string, datasetId: string) {
+    return request<ApiResponse>({
+      url: `${EVALUATION_API_PATH}/databases/${kbId}/datasets/${datasetId}/resume`,
+      method: "post",
+    });
+  },
+  downloadEvaluationDataset(datasetId: string) {
+    return request<Blob>({
+      url: `${EVALUATION_API_PATH}/datasets/${datasetId}/download`,
+      method: "get",
+      responseType: "blob",
+    });
+  },
+  deleteEvaluationDataset(datasetId: string) {
+    return request<ApiResponse>({
+      url: `${EVALUATION_API_PATH}/datasets/${datasetId}`,
+      method: "delete",
+    });
+  },
+  listEvaluationRuns(kbId: string) {
+    return request<ApiResponse<EvaluationRun[]>>({
+      url: `${EVALUATION_API_PATH}/databases/${kbId}/runs`,
+      method: "get",
+    });
+  },
+  runEvaluation(kbId: string, body: EvaluationRunBody) {
+    return request<ApiResponse<{ run_id: string }>>({
+      url: `${EVALUATION_API_PATH}/databases/${kbId}/runs`,
+      method: "post",
+      data: body,
+    });
+  },
+  getEvaluationRunResults(kbId: string, runId: string, params: EvaluationResultsQuery) {
+    return request<ApiResponse<EvaluationRunResults>>({
+      url: `${EVALUATION_API_PATH}/databases/${kbId}/runs/${runId}`,
+      method: "get",
+      params: { page: params.page, page_size: params.pageSize, result_filter: params.resultFilter },
+    });
+  },
+  deleteEvaluationRun(kbId: string, runId: string) {
+    return request<ApiResponse>({
+      url: `${EVALUATION_API_PATH}/databases/${kbId}/runs/${runId}`,
+      method: "delete",
+    });
+  },
 };
 
 export default KnowledgeBaseAPI;
+
+export interface EvaluationDataset {
+  dataset_id: string;
+  name: string;
+  description?: string;
+  item_count?: number;
+  has_gold_chunks?: boolean;
+  has_gold_answers?: boolean;
+  created_at?: string;
+  build_metadata?: { status?: string; progress?: number; message?: string; error_message?: string };
+}
+export interface EvaluationDatasetItem {
+  item_id?: string;
+  item_index: number;
+  query: string;
+  gold_chunk_ids?: string[];
+  gold_answer?: string;
+}
+export interface EvaluationDatasetDetail extends EvaluationDataset {
+  items: EvaluationDatasetItem[];
+  pagination: { current_page: number; page_size: number; total_items: number; total_pages: number };
+}
+export interface EvaluationRun {
+  run_id: string;
+  name?: string;
+  dataset_id?: string;
+  status: string;
+  started_at?: string;
+  completed_at?: string;
+  total_items?: number;
+  completed_items?: number;
+  progress?: number;
+  message?: string;
+  overall_score?: number;
+  metrics?: Record<string, number>;
+}
+export interface EvaluationRunItem {
+  item_index: number;
+  query: string;
+  gold_answer?: string;
+  generated_answer?: string;
+  retrieved_chunks?: unknown[];
+  metrics?: Record<string, number | string>;
+}
+export interface EvaluationRunResults extends EvaluationRun {
+  items: EvaluationRunItem[];
+  pagination: { current_page: number; page_size: number; total: number; total_pages: number };
+}
+export interface EvaluationGenerateBody {
+  name: string;
+  description: string;
+  count: number;
+  neighbors_count: number;
+  concurrency_count: number;
+  llm_model_spec: string;
+  generation_mode: "vector" | "graph_enhanced";
+  graph_expand_top_k: number;
+}
+export interface EvaluationRunBody {
+  dataset_id: string;
+  name: string;
+  model_config: { answer_llm: string; judge_llm: string };
+}
+export interface EvaluationResultsQuery {
+  page: number;
+  pageSize: number;
+  resultFilter: string;
+}
 
 // ------------------------------
 // TS 类型声明

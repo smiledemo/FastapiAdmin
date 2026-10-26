@@ -91,6 +91,26 @@ class TaskCRUD:
             )
             return list(result.scalars().all())
 
+    async def list_by_payload_values(
+        self,
+        *,
+        task_type: str,
+        payload_key: str,
+        payload_values: set[str],
+    ) -> list[TaskRecord]:
+        if not payload_values:
+            return []
+        async with async_db_session() as session:
+            result = await session.execute(
+                select(TaskRecord)
+                .where(
+                    TaskRecord.type == task_type,
+                    TaskRecord.payload[payload_key].as_string().in_(payload_values),
+                )
+                .order_by(TaskRecord.created_at.desc(), TaskRecord.id.desc())
+            )
+            return list(result.scalars().all())
+
     @staticmethod
     async def create_in_session(session, task_id: str, data: dict[str, Any]) -> TaskRecord:
         """在调用方拥有的事务中创建尚未发布的 Task intent。"""
