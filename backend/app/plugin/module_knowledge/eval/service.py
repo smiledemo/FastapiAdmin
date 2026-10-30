@@ -10,6 +10,9 @@ from sqlalchemy import select
 
 from app.ai_services.crud.task_curd import TaskCRUD
 from app.ai_services.task_service import TaskContext, tasker
+from app.core.database import async_db_session
+from app.core.logger import logger
+from app.models.chat import select_model
 from app.plugin.module_knowledge.eval.benchmark_generation import (
     dump_benchmark_item,
     iter_generated_benchmark_items,
@@ -20,10 +23,7 @@ from app.plugin.module_knowledge.knowledge_base.crud import KnowledgeBasesMapper
 from app.plugin.module_knowledge.knowledge_base.service import KnowledgeBasesService
 from app.plugin.module_knowledge.knowledge_chunk.crud import KnowledgeChunkMapper
 from app.plugin.module_knowledge.knowledge_eval.crud import EvaluationMapper
-from app.plugin.module_knowledge.models.chat import select_model
-from app.core.database import async_db_session
 from app.plugin.module_knowledge.knowledge_eval.model import EvaluationDataset, EvaluationRun
-from app.core.logger import logger
 from app.utils.datetime_utils import coerce_any_to_utc_datetime, format_utc_datetime, utc_now, utc_now_naive
 
 DATASET_PERSIST_BATCH_SIZE = max(1, int(os.getenv("YUXI_DATASET_PERSIST_BATCH_SIZE") or 1))

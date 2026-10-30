@@ -25,12 +25,12 @@ from pymilvus import (
 
 from app.ai_services.config.options import system_options
 from app.core.logger import logger
+from app.models.embed import build_embedding_model, select_embedding_model
 from app.plugin.module_knowledge.base import FileStatus, KnowledgeBase
 from app.plugin.module_knowledge.chunking.ragflow_like.dispatcher import chunk_markdown
 from app.plugin.module_knowledge.chunking.ragflow_like.nlp import count_tokens
 from app.plugin.module_knowledge.knowledge_chunk.crud import KnowledgeChunkMapper
 from app.plugin.module_knowledge.knowledge_file.crud import KnowledgeFilesMapper
-from app.plugin.module_knowledge.models.embed import build_embedding_model, select_embedding_model
 from app.plugin.module_knowledge.utils.kb_utils import resolve_processing_params
 from app.plugin.module_model_provider.model_provider.crud import ModelProviderMapper
 from app.utils import hashstr
@@ -1168,7 +1168,7 @@ class MilvusKB(KnowledgeBase):
                 raise ValueError("Reranker model must be specified when use_reranker=True")
             try:
                 # 延迟导入，避免未使用重排时加载该模块的开销
-                from app.plugin.module_knowledge.models.rerank import get_reranker
+                from app.models.rerank import get_reranker
 
                 # 获取重排序模型实例
                 reranker = await get_reranker(reranker_model)

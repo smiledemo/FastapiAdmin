@@ -5,14 +5,18 @@ import os
 import secrets
 import string
 from collections.abc import Awaitable
+from dataclasses import replace
 from typing import Any
 
 import pandas as pd
 from fastapi import UploadFile
 from redis.asyncio.client import Redis
+from sqlalchemy import or_, select
 
+from app.api.v1.module_system.user.model import UserModel
 from app.config.path_conf import BASE_DIR
 from app.core.base_schema import AuthSchema, BatchSetAvailable
+from app.core.database import async_db_session
 from app.core.exceptions import CustomException
 from app.core.logger import logger
 from app.plugin.module_knowledge.chunking.ragflow_like.presets import CHUNK_PRESETS, ensure_chunk_defaults_in_additidional_params
@@ -20,14 +24,17 @@ from app.plugin.module_knowledge.constants.knowledge_constants import KB_TYPES
 from app.plugin.module_knowledge.implementations.milvus import MilvusKB
 from app.plugin.module_knowledge.knowledge_file.crud import KnowledgeFilesMapper
 from app.plugin.module_knowledge.knowledge_file.service import KnowledgeFilesService
-from app.plugin.module_knowledge.permissions.resource_permission import normalize_permission_config
-from app.plugin.module_knowledge.read_models import KnowledgeBaseConfig
+from app.plugin.module_knowledge.knowledge_share.model import KnowledgeShareModel
+from app.plugin.module_knowledge.permissions.resource_permission import ResourcePermission, normalize_permission_config
+from app.plugin.module_knowledge.read_models import KnowledgeBaseConfig, KnowledgeBaseSummary
 from app.plugin.module_knowledge.utils.knowledge_response import serialize_kb_config
+from app.plugin.module_knowledge.utils.security import redact_sensitive_params
 from app.plugin.module_model_provider.model_provider.crud import ModelsManagerCRUD
 from app.utils.excel_util import ExcelUtil
 
 from ..knowledge_share.crud import KnowledgeShareCRUD
 from .crud import KnowledgeBasesCRUD, KnowledgeBasesMapper
+from .model import KnowledgeBasesModel
 from .schema import KnowledgeBaseDetail, KnowledgeBasesCreateSchema, KnowledgeBasesOutSchema, KnowledgeBasesQueryParam, KnowledgeBasesUpdateSchema
 
 
@@ -44,6 +51,97 @@ class KnowledgeBasesService:
         ``work_dir``，也确保连接 alias 的生成依据保持一致。
         """
         return MilvusKB(work_dir=str(BASE_DIR / "saves" / "knowledge_base_data" / "milvus_data"))
+
+    @classmethod
+    async def get_databases_by_uid(cls, uid: str) -> list[KnowledgeBaseSummary]:
+        """按用户标识查询当前租户中有权访问的知识库摘要。"""
+        normalized_uid = str(uid or "").strip()
+        if not normalized_uid:
+            return []
+
+        user_condition = UserModel.uuid == normalized_uid
+        if normalized_uid.isdecimal():
+            user_condition = or_(user_condition, UserModel.id == int(normalized_uid))
+
+        async with async_db_session() as session:
+            user = (await session.execute(
+                select(UserModel).where(user_condition, UserModel.is_deleted.is_(False))
+            )).scalar_one_or_none()
+            if user is None:
+                logger.warning(f"User not found: {normalized_uid}")
+                return []
+
+            all_tenants = user.is_superuser and user.tenant_id == 1
+            kb_query = select(KnowledgeBasesModel).where(KnowledgeBasesModel.is_deleted.is_(False))
+            if not all_tenants:
+                kb_query = kb_query.where(KnowledgeBasesModel.tenant_id == user.tenant_id)
+            rows = (await session.execute(kb_query.order_by(KnowledgeBasesModel.id))).scalars().all()
+            if not rows:
+                return []
+
+            shares = (await session.execute(
+                select(KnowledgeShareModel).where(
+                    KnowledgeShareModel.kb_id.in_([row.id for row in rows]),
+                    KnowledgeShareModel.is_deleted.is_(False),
+                )
+            )).scalars().all()
+            shares_by_kb: dict[int, list[KnowledgeShareModel]] = {}
+            for share in shares:
+                shares_by_kb.setdefault(share.kb_id, []).append(share)
+
+            is_admin = user.is_superuser or any(role.code == "admin" for role in user.roles)
+            visible: list[KnowledgeBaseSummary] = []
+            for row in rows:
+                if (row.kb_type or "milvus") not in KB_TYPES:
+                    logger.warning(f"Skip unsupported database: kb_id={row.kb_id}, kb_type={row.kb_type}")
+                    continue
+
+                permission = ResourcePermission.NONE
+                if user.is_superuser or row.created_id == user.id:
+                    permission = ResourcePermission.MANAGE
+                else:
+                    for share in shares_by_kb.get(row.id, []):
+                        if share.tenant_id != row.tenant_id:
+                            continue
+                        matches = (
+                            share.access_level == "global"
+                            or (share.access_level == "department" and share.dept_id == user.dept_id)
+                            or (share.access_level == "user" and share.user_uid in {user.uuid, str(user.id)})
+                        )
+                        if matches and share.scope == "manage" and is_admin:
+                            permission = ResourcePermission.MANAGE
+                            break
+                        if matches and share.scope in {"read", "manage"}:
+                            permission = ResourcePermission.READ
+                if permission == ResourcePermission.NONE:
+                    continue
+
+                try:
+                    fields = cls._database_read_fields(row)
+                    fields["created_by"] = str(row.created_id) if row.created_id is not None else None
+                    fields["created_at"] = fields.pop("created_time")
+                    fields["share_config"] = {}
+                    database = KnowledgeBaseSummary(**fields, effective_permission=permission)
+                except Exception as exc:
+                    logger.warning(f"Skip database with invalid metadata: kb_id={row.kb_id}: {exc}")
+                    continue
+                if permission == ResourcePermission.READ:
+                    database = replace(database, additional_params=redact_sensitive_params(database.additional_params))
+                visible.append(database)
+            return visible
+
+    @classmethod
+    async def get_accessible_database_info_by_uid(cls, uid: str, kb_id: str) -> KnowledgeBaseSummary | None:
+        """按 UID 获取可访问的知识库摘要，未找到或无权访问时返回 None。"""
+        normalized_kb_id = str(kb_id or "").strip()
+        if not normalized_kb_id:
+            return None
+
+        databases = await cls.get_databases_by_uid(uid)
+        for database in databases:
+            if database.kb_id == normalized_kb_id:
+                return database
+        return None
 
     @classmethod
     async def aquery(cls, query_text: str, kb_id: str, **kwargs) -> str:

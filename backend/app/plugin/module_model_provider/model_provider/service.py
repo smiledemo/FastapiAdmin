@@ -3,9 +3,9 @@ from collections import defaultdict
 
 from app.core.base_schema import AuthSchema
 from app.core.exceptions import CustomException
-from app.plugin.module_knowledge.models.chat import select_model
-from app.plugin.module_knowledge.models.embed import select_embedding_model
-from app.plugin.module_knowledge.models.rerank import get_reranker
+from app.models.chat import select_model
+from app.models.embed import select_embedding_model
+from app.models.rerank import get_reranker
 from app.plugin.module_model_provider.model_provider.crud import ModelProviderCRUD, ModelProviderMapper, ModelsManagerCRUD
 from app.plugin.module_model_provider.model_provider.schema import (
     ModelProViderCreateSchema,

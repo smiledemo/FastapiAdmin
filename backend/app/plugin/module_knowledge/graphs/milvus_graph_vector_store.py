@@ -18,9 +18,9 @@ from pymilvus import (
 )
 
 from app.core.logger import logger
+from app.models.embed import select_embedding_model
 from app.plugin.module_knowledge.graphs.graph_utils import graph_entity_collection_name, graph_triple_collection_name
 from app.plugin.module_knowledge.implementations.milvus import CONTENT_ANALYZER_PARAMS, CONTENT_SPARSE_FIELD, VECTOR_METRIC_TYPE, _run_milvus_query_io
-from app.plugin.module_knowledge.models.embed import select_embedding_model
 from app.plugin.module_model_provider.model_provider.crud import ModelProviderMapper
 from app.utils import hashstr
 

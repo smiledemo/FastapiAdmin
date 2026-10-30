@@ -65,6 +65,10 @@ dependencies = [
     "scikit-learn>=1.9.1",
     "json-repair>=0.63.5",
     "onnxruntime>=1.31.0",
+    "langchain-mcp-adapters>=0.3.2",
+    "deepagents>=0.7.32",
+    "agent-sandbox>=0.0.30",
+    "langchain-tavily>=0.2.18",
 ]
 
 [dependency-groups]

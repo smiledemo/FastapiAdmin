@@ -291,7 +291,7 @@ class OtherEmbedding(BaseEmbeddingModel):
         error: 异常对象（如果请求因异常失败）
     
         返回：
-        tuple[int, float] | None: 
+        tuple[int, float] | None:
             - 如果应该重试，返回 (下一次重试索引, 延迟秒数)
             - 如果不应该重试，返回 None
         """
@@ -408,6 +408,26 @@ class OtherEmbedding(BaseEmbeddingModel):
                         await asyncio.sleep(delay)
                         continue
                     raise CustomException(msg=f"Embedding async request failed: {e}, {payload}, {self.base_url=}")
+
+async def get_embedding_model_info_by_id(model_id: str) -> dict:
+    """从数据库读取向量模型配置。"""
+    info = await ModelProviderMapper.get_model_info(model_id)
+    if not info:
+        raise ValueError(f"Unknown embedding model spec: {model_id}")
+    if info.model_type != "embedding":
+        raise ValueError(f"Model {model_id} is not an embedding model (type={info.model_type})")
+
+    logger.info(f"Loaded embedding model info for {model_id}")
+    return {
+        "name": info.model_id,
+        "display_name": info.display_name,
+        "dimension": info.dimension,
+        "base_url": info.base_url,
+        "api_key": info.api_key,
+        "model_id": info.spec,
+        "batch_size": info.batch_size,
+    }
+
 
 def build_embedding_model(info):
     """根据已查询的模型元数据创建 embedding 客户端。

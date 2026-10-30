@@ -7,11 +7,10 @@ from typing import Any
 import json_repair
 
 from app.core.logger import logger
+from app.models.chat import select_model
 from app.plugin.module_knowledge.graphs.milvus_graph_service import MilvusGraphService
 from app.plugin.module_knowledge.knowledge_base.service import KnowledgeBasesService
 from app.plugin.module_knowledge.knowledge_chunk.crud import KnowledgeChunkMapper
-from app.plugin.module_knowledge.models.chat import select_model
-
 
 DEFAULT_BENCHMARK_GENERATION_CONCURRENCY = 10
 MAX_BENCHMARK_GENERATION_CONCURRENCY = 20

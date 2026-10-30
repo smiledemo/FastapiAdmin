@@ -4,6 +4,7 @@ MinIO Python SDK 是同步库；本模块通过 ``asyncio.to_thread`` 调用，�
 FastAPI 的事件循环中执行阻塞网络 I/O。对象默认保持私有，读取通过预签名 URL 完成。
 """
 
+import os
 import asyncio
 import io
 from io import BytesIO
@@ -11,7 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 import mimetypes
 from pathlib import Path
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, urlparse, urlsplit
 
 from fastapi import UploadFile
 from minio import Minio
@@ -40,6 +41,22 @@ class MinioUploadResult:
         """稳定的内部对象引用，供下载、删除和数据库持久化使用。"""
         return f"minio://{self.bucket_name}/{self.object_name}"
 
+def normalize_public_minio_url(value: str | None) -> str | None:
+    if not value or value.startswith("/minio/public/"):
+        return value
+    try:
+        parsed = urlsplit(value)
+        if parsed.port != 9000 or not parsed.path.startswith("/public/"):
+            return value
+    except ValueError:
+        return value
+    public_base_url = (os.getenv("MINIO_PUBLIC_URL") or "/minio").rstrip("/")
+    normalized = f"{public_base_url}{parsed.path}"
+    if parsed.query:
+        normalized = f"{normalized}?{parsed.query}"
+    if parsed.fragment:
+        normalized = f"{normalized}#{parsed.fragment}"
+    return normalized
 
 class MinioClient:
     """项目级 MinIO 异步门面。"""

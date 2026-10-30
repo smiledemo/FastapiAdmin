@@ -3,9 +3,9 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from app.plugin.module_knowledge.models.chat import select_model
 import json_repair
 
+from app.models.chat import select_model
 
 from .base import GraphExtractor
 

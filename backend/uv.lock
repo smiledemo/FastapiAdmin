@@ -32,6 +32,20 @@ wheels = [
 ]
 
 [[package]]
+name = "agent-sandbox"
+version = "0.0.30"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "httpx", extra = ["socks"] },
+    { name = "pydantic" },
+    { name = "volcengine-python-sdk" },
+]
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/32/5c/94d924db07da1e4f0925dd593939e652bb45d60cc749756bcce2d302817d/agent_sandbox-0.0.30.tar.gz", hash = "sha256:29677beca8fabf9ee1ec7c0e5637d15ba37a7e1f58cc8deb82611772fdec43bb", size = 111818, upload-time = "2026-03-24T09:38:19.299Z" }
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/5b/bc/b83d625cf8cb9611c379b452d60da47a26fb7ccfa6c56c63cde4e45214c2/agent_sandbox-0.0.30-py2.py3-none-any.whl", hash = "sha256:bbcca45a202abb7cd01162473f01f3218de5037745ef4fa539e617a3cc973896", size = 243633, upload-time = "2026-03-24T09:38:17.8Z" },
+]
+
+[[package]]
 name = "agno"
 version = "2.5.8"
 source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
@@ -454,6 +468,7 @@ name = "backend"
 version = "2.0.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "agent-sandbox" },
     { name = "agno" },
     { name = "aiofiles" },
     { name = "aiohttp" },
@@ -468,6 +483,7 @@ dependencies = [
     { name = "click" },
     { name = "croniter" },
     { name = "cryptography" },
+    { name = "deepagents" },
     { name = "docling" },
     { name = "fastapi" },
     { name = "fastapi-cache2", extra = ["redis"] },
@@ -481,7 +497,9 @@ dependencies = [
     { name = "langchain-anthropic" },
     { name = "langchain-core" },
     { name = "langchain-google-genai" },
+    { name = "langchain-mcp-adapters" },
     { name = "langchain-openai" },
+    { name = "langchain-tavily" },
     { name = "loguru" },
     { name = "markdownify" },
     { name = "mdit-py-plugins" },
@@ -526,6 +544,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "agent-sandbox", specifier = ">=0.0.30" },
     { name = "agno", specifier = "==2.5.8" },
     { name = "aiofiles", specifier = "==24.1.0" },
     { name = "aiohttp", specifier = ">=3.14.3" },
@@ -540,6 +559,7 @@ requires-dist = [
     { name = "click", specifier = "==8.1.7" },
     { name = "croniter", specifier = ">=1.0.12,<5.0.0" },
     { name = "cryptography", specifier = "==49.0.0" },
+    { name = "deepagents", specifier = ">=0.7.32" },
     { name = "docling", specifier = ">=2.130.0" },
     { name = "fastapi", specifier = "==0.115.2" },
     { name = "fastapi-cache2", extras = ["redis"], specifier = ">=0.1.8" },
@@ -553,7 +573,9 @@ requires-dist = [
     { name = "langchain-anthropic", specifier = ">=1.5.6" },
     { name = "langchain-core", specifier = ">=1.5.4" },
     { name = "langchain-google-genai", specifier = ">=4.3.3" },
+    { name = "langchain-mcp-adapters", specifier = ">=0.3.2" },
     { name = "langchain-openai", specifier = ">=1.3.4" },
+    { name = "langchain-tavily", specifier = ">=0.2.18" },
     { name = "loguru", specifier = "==0.7.3" },
     { name = "markdownify", specifier = ">=1.2.3" },
     { name = "mdit-py-plugins", specifier = ">=0.6.1" },
@@ -628,6 +650,15 @@ source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
 sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/21/28/9b3f50ce0e048515135495f198351908d99540d69bfdc8c1d15b73dc55ce/blinker-1.9.0.tar.gz", hash = "sha256:b4ce2265a7abece45e7cc896e98dbebe6cead56bcf805a3d23136d145f5445bf", size = 22460, upload-time = "2024-11-08T17:25:47.436Z" }
 wheels = [
     { url = "https://pypi.tuna.tsinghua.edu.cn/packages/10/cb/f2ad4230dc2eb1a74edf38f1a38b9b52277f75bef262d8908e60d957e13c/blinker-1.9.0-py3-none-any.whl", hash = "sha256:ba0efaa9080b619ff2f3459d1d500c57bddea4a6b424b60a91141db6fd2f08bc", size = 8458, upload-time = "2024-11-08T17:25:46.184Z" },
+]
+
+[[package]]
+name = "bracex"
+version = "3.2"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/fb/37/adf8dd2cde958c2d086bdd87fc36b532fd824bf38f10be6348d65da0c8f9/bracex-3.2.tar.gz", hash = "sha256:0a3d40bfae4caae4d3bfd0ea715874799fab711c38fd4012cc35343e815405cd", size = 29771, upload-time = "2026-10-22T00:28:49.508Z" }
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/42/65/8030b03de8137d1aab7dd6ecfecdba2fc22fc849fa35959b024f62293a99/bracex-3.2-py3-none-any.whl", hash = "sha256:8f3e908a452f66707e1d6d91b3d7d7d4c649d248df18537c0dc710aeb9c30d87", size = 12019, upload-time = "2026-10-22T00:28:48.233Z" },
 ]
 
 [[package]]
@@ -1016,6 +1047,24 @@ nvrtc = [
 ]
 nvtx = [
     { name = "nvidia-nvtx", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
+]
+
+[[package]]
+name = "deepagents"
+version = "0.7.32"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "langchain" },
+    { name = "langchain-anthropic" },
+    { name = "langchain-core" },
+    { name = "langchain-google-genai" },
+    { name = "langsmith" },
+    { name = "packaging" },
+    { name = "wcmatch" },
+]
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/92/89/5da9546d5e57a4f815d2cc919bd49ed2a62b25816ebd49ce6dca1919bdd8/deepagents-0.7.32.tar.gz", hash = "sha256:f4154281b04a499015e48c24edf11f59f833fbabd3d87e0898832e8db954aac4", size = 343996, upload-time = "2026-10-23T21:30:24.677Z" }
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/5d/db/ca785ad20bf1c1255856575d9c31f201abd02bb4fd3a76a8b586d938d7e2/deepagents-0.7.32-py3-none-any.whl", hash = "sha256:366bd66c786a66c8d639e40f99614d9e5d37236adf4c5b158f0b2cb27956e28b", size = 374569, upload-time = "2026-10-23T21:30:23.235Z" },
 ]
 
 [[package]]
@@ -1550,7 +1599,7 @@ requests = [
 
 [[package]]
 name = "google-genai"
-version = "2.18.0"
+version = "2.33.0"
 source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
 dependencies = [
     { name = "anyio" },
@@ -1564,9 +1613,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "websockets" },
 ]
-sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/5f/2f/f8839312750ca9633606f187943eb9f73e6c44729d8fb67783c039f1680b/google_genai-2.18.0.tar.gz", hash = "sha256:836635534711dc358d1ae4a4b3731469042a07738befaa868ff444538a50944e", size = 659760, upload-time = "2026-08-13T00:12:52.975Z" }
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/83/a4/b83b378b4a2fbbfb300c3fde0ff9f443f049c33e2accedf06bc0ad9bf393/google_genai-2.33.0.tar.gz", hash = "sha256:fced7f746da45264b34bcf6044a6fcdb91ebad1825e95c324ee48addb6e557ae", size = 758627, upload-time = "2026-10-23T00:06:28.332Z" }
 wheels = [
-    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/99/63/84160760f74e6c74bab322afc26d064240f42b45a4150f184f7f2605d535/google_genai-2.18.0-py3-none-any.whl", hash = "sha256:4c5e60ccaed3ed35ac2ee81e87c5bebf7280cd49b81526d872a526e97ce25f46", size = 1052016, upload-time = "2026-08-13T00:12:51.03Z" },
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/ba/3b/9ae8e16c5b2177bfdec1c64769a93eea9093de684e0bbb95c10c77645fef/google_genai-2.33.0-py3-none-any.whl", hash = "sha256:f3f8ab696b35caf95c222e05268740c1ccd6934257890506be73b126150d3b14", size = 1222487, upload-time = "2026-10-23T00:06:26.528Z" },
 ]
 
 [[package]]
@@ -1820,6 +1869,19 @@ wheels = [
 ]
 
 [[package]]
+name = "httpcore2"
+version = "2.16.0"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "h11", marker = "sys_platform != 'emscripten'" },
+    { name = "truststore", marker = "sys_platform != 'emscripten'" },
+]
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/c0/61/afa9d6b7452f9eca73f73d45324eb0bb52f098fd5e6049bf6b8263be9b4e/httpcore2-2.16.0.tar.gz", hash = "sha256:c72cd0413563b17e1cd8354677dff887466f8ec2551679759e93126534428643", size = 69886, upload-time = "2026-10-21T07:09:45.31Z" }
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/af/c2/ce417c397afa5181f0e3c6ff01a4d01639414e1adef08730d97571297151/httpcore2-2.16.0-py3-none-any.whl", hash = "sha256:5c4358319f2602d984ad93182c9fee5160f22e9da7babdda870a5e7c4e2dc34f", size = 85070, upload-time = "2026-10-21T07:09:42.802Z" },
+]
+
+[[package]]
 name = "httpx"
 version = "0.28.1"
 source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
@@ -1837,6 +1899,44 @@ wheels = [
 [package.optional-dependencies]
 http2 = [
     { name = "h2" },
+]
+socks = [
+    { name = "socksio" },
+]
+
+[[package]]
+name = "httpx-sse"
+version = "0.4.3"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/0f/4c/751061ffa58615a32c31b2d82e8482be8dd4a89154f003147acee90f2be9/httpx_sse-0.4.3.tar.gz", hash = "sha256:9b1ed0127459a66014aec3c56bebd93da3c1bc8bb6618c8082039a44889a755d", size = 15943, upload-time = "2025-10-10T21:48:22.271Z" }
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/d2/fd/6668e5aec43ab844de6fc74927e155a3b37bf40d7c3790e49fc0406b6578/httpx_sse-0.4.3-py3-none-any.whl", hash = "sha256:0ac1c9fe3c0afad2e0ebb25a934a59f4c7823b60792691f779fad2c5568830fc", size = 8960, upload-time = "2025-10-10T21:48:21.158Z" },
+]
+
+[[package]]
+name = "httpx2"
+version = "2.16.0"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "anyio", marker = "sys_platform != 'emscripten'" },
+    { name = "httpcore2", marker = "sys_platform != 'emscripten'" },
+    { name = "httpx2-jsfetch", marker = "sys_platform == 'emscripten'" },
+    { name = "idna" },
+    { name = "truststore", marker = "sys_platform != 'emscripten'" },
+    { name = "typing-extensions", marker = "python_full_version < '3.13'" },
+]
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/43/73/5ca2cedf5e4e50423d1c258877865a6b62793633b561c58499f8aeb33b7e/httpx2-2.16.0.tar.gz", hash = "sha256:0d54c98128e8f2ff7fbbde0fca8c359e5f032edeaaaac443cdb7f31f685bcd7f", size = 103116, upload-time = "2026-10-21T07:09:46.348Z" }
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/7b/3d/2e4bc4fd1ef9770871669adb348d612a6e4786b303a23f9935b81c48dd60/httpx2-2.16.0-py3-none-any.whl", hash = "sha256:fd2c5d7909e8d86fe92d53020c310ca0e4e431b838c207c5754b9bbf0308d49a", size = 97880, upload-time = "2026-10-21T07:09:44.01Z" },
+]
+
+[[package]]
+name = "httpx2-jsfetch"
+version = "1.0"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/cd/c4/0e5636363151a2a1795e0a77617168b9ca438e1748ec05fc9b5687f93d64/httpx2_jsfetch-1.0.tar.gz", hash = "sha256:70a0e3eabfef7cce5ad9c629f7d01ca05e418f586646f4ddf14782e4c1454c60", size = 6872, upload-time = "2026-08-07T00:13:07.492Z" }
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/9b/43/832f631d32e4f1211caa2ba368317739fe71f0b8530e4c9d15dc454bac2a/httpx2_jsfetch-1.0-py3-none-any.whl", hash = "sha256:cb916b707601e69a07721aabc8f3f6659be3a6893bc1ff5c6f9e02241df2da32", size = 6382, upload-time = "2026-08-07T00:13:06.567Z" },
 ]
 
 [[package]]
@@ -2050,37 +2150,38 @@ wheels = [
 
 [[package]]
 name = "langchain"
-version = "1.3.2"
+version = "1.4.7"
 source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
 dependencies = [
     { name = "langchain-core" },
     { name = "langgraph" },
     { name = "pydantic" },
 ]
-sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/d5/d0/c7f9d3d26c0e3f8bb146c6d707ee0fc1d30d8da65a59626e8a580085e929/langchain-1.3.2.tar.gz", hash = "sha256:ffd5f204a46b5fa1a38bf89ba3b45ca0902c02d18fa7d2a2eaeaeb1f5bf19d0a", size = 600598, upload-time = "2026-05-26T18:17:57.715Z" }
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/d1/6b/7147b4cfa86091e05e3c0189952d976e13ef27249c8cd9e46d8c742a5b5c/langchain-1.4.7.tar.gz", hash = "sha256:818275348cd707f7fbbe92ece0a725c25823140a054cf29865f420e0200fa2af", size = 762840, upload-time = "2026-10-21T21:39:01.141Z" }
 wheels = [
-    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/f8/82/a54edcd1c48163de5642eb10fa2cb58b13a8889c659964f63f0306b58b1e/langchain-1.3.2-py3-none-any.whl", hash = "sha256:900f6b3f4ee08b9ba3cdbe667dbf42525bd6f66a4a07a7f1db26262673e41ed6", size = 121225, upload-time = "2026-05-26T18:17:56.075Z" },
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/93/2e/86a102e61fc88ede073aebdb795fef0eb058a887bed4aa862e8ca2697565/langchain-1.4.7-py3-none-any.whl", hash = "sha256:bc40d4a9a46f0c3d75e316c0e576931fe19bceef83912a71dc1e0df781eb8f82", size = 170549, upload-time = "2026-10-21T21:38:59.466Z" },
 ]
 
 [[package]]
 name = "langchain-anthropic"
-version = "1.5.6"
+version = "1.7.6"
 source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
 dependencies = [
     { name = "anthropic" },
     { name = "langchain-core" },
     { name = "pydantic" },
 ]
-sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/6f/c6/97c439282c13225beb56ba96ed2a5b1cb2c32eacb84c518fe475ce43711d/langchain_anthropic-1.5.6.tar.gz", hash = "sha256:648fdab25573fc9d29543c4b4af1d682b7b6e548d452bb46e67ebc586e195629", size = 720743, upload-time = "2026-08-13T02:30:48.262Z" }
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/3c/45/b369666909be4a6f58877b18e692655ee792e06047c6c572d1218e09a31c/langchain_anthropic-1.7.6.tar.gz", hash = "sha256:e5b41959a39810e69bc608fd6622b7d5d017bde93f858b09332fbb6ac764c393", size = 765188, upload-time = "2026-10-12T14:39:58.537Z" }
 wheels = [
-    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/de/5e/61b288074742179041cb5390430e52429a0fc41f4a94efec20042bda009f/langchain_anthropic-1.5.6-py3-none-any.whl", hash = "sha256:c358ed2ca90ef75254bb73a96b0a8a8ef0efc1deabe529ea06db6ff403001a27", size = 56547, upload-time = "2026-08-13T02:30:47.118Z" },
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/97/d6/da1ba42b7c26cd511c9be5473dbb178c51b07a337e94f09188d45f0306a2/langchain_anthropic-1.7.6-py3-none-any.whl", hash = "sha256:06bee97006d99e9a04abc4bd56599fc356c0c7f7f2a97629645cb603d9785c73", size = 65535, upload-time = "2026-10-12T14:39:57.386Z" },
 ]
 
 [[package]]
 name = "langchain-core"
-version = "1.5.4"
+version = "1.7.0"
 source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
 dependencies = [
+    { name = "httpx" },
     { name = "jsonpatch" },
     { name = "langchain-protocol" },
     { name = "langsmith" },
@@ -2091,14 +2192,14 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "uuid-utils" },
 ]
-sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/9e/18/20c3eec05ccf2fff8e553866bec3bb2f92880aea3cb878603e5a854bd5c0/langchain_core-1.5.4.tar.gz", hash = "sha256:aa76104f30b6c7305f292cb2c364e67cb52c321940ae812d7969471dce32a89a", size = 980540, upload-time = "2026-08-11T18:02:52.239Z" }
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/64/cb/77d1dabe57d0dc0f96f65cba321366c341627295d1c09eefa58549e34391/langchain_core-1.7.0.tar.gz", hash = "sha256:c34e53358b103cd73f43c63f5f46f9b5c6c3467efdffcdf134892b89020494e4", size = 1020046, upload-time = "2026-10-22T17:47:21.554Z" }
 wheels = [
-    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/ff/9b/2219c2873c182765a2e966015672d725fdf5c9f625ef599e780168661d24/langchain_core-1.5.4-py3-none-any.whl", hash = "sha256:f1d45e84c4e4d6158218b7a8072ebe9b6d4b51e10cb728c0469650a648e18f1b", size = 565086, upload-time = "2026-08-11T18:02:50.16Z" },
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/b3/d8/ed130e91cee0525cb47d185b98a5a6ffd6a8b660a100fbee43d887e745d6/langchain_core-1.7.0-py3-none-any.whl", hash = "sha256:e82b24d7ac51fc74874baa29d6b3c0b8234880d4f3d897f8ff57fb80dfd9b07d", size = 574676, upload-time = "2026-10-22T17:47:19.749Z" },
 ]
 
 [[package]]
 name = "langchain-google-genai"
-version = "4.3.3"
+version = "4.4.2"
 source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
 dependencies = [
     { name = "filetype" },
@@ -2106,9 +2207,23 @@ dependencies = [
     { name = "langchain-core" },
     { name = "pydantic" },
 ]
-sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/11/98/39b62fb50236fc582449beb96e0392d108bd7baac7ac6158d656bfac1561/langchain_google_genai-4.3.3.tar.gz", hash = "sha256:f051b98aaf223cf9092fc27c280dfec63070fc0022dc513640b2da138c9fa2f0", size = 286010, upload-time = "2026-08-10T18:34:26.499Z" }
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/e9/c5/dce61b4fb570012c4a856d971626355bd29c9425af7195e2c242e77297f8/langchain_google_genai-4.4.2.tar.gz", hash = "sha256:0872df6de1ebf031c4dad59aead504f168ff31a4d73ea74e52bb1fcdb8f4ab91", size = 379336, upload-time = "2026-10-13T17:25:46.943Z" }
 wheels = [
-    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/b0/70/b6e29470356cbb2c87db2344df44182dac90d69c0cc4b929a805184a54c3/langchain_google_genai-4.3.3-py3-none-any.whl", hash = "sha256:cb189f6eebe801fda4416525a357d82f033efc36713a7c15a45c25eb1e2ddbff", size = 72859, upload-time = "2026-08-10T18:34:25.283Z" },
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/72/70/7a434c9b97ff360344c99009f960d45810c7e6bb572e5aadf114aa02eded/langchain_google_genai-4.4.2-py3-none-any.whl", hash = "sha256:db68bd24e5372b2688f6902e47521a6802bfecc36e2d5bbff14076f8cbb26c83", size = 81915, upload-time = "2026-10-13T17:25:45.539Z" },
+]
+
+[[package]]
+name = "langchain-mcp-adapters"
+version = "0.3.2"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "langchain-core" },
+    { name = "mcp" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/05/49/f3b8497b64024ab50d10011f27e94d149668fef754da74c1c2ce6ebe4a30/langchain_mcp_adapters-0.3.2.tar.gz", hash = "sha256:61cd1a09597adb619a9bafb0642938ffc2a9463d699a753f7af0420ea46c381a", size = 47129, upload-time = "2026-08-06T06:15:04.094Z" }
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/a3/5e/4f117d2500a661079a1895a6eb18954a906e458b1e45fa04a301fcdabd61/langchain_mcp_adapters-0.3.2-py3-none-any.whl", hash = "sha256:094e6b3096dbcc408417d5722f6915f164772e50c502ae3d8989405bf12c3c84", size = 28879, upload-time = "2026-08-06T06:15:02.832Z" },
 ]
 
 [[package]]
@@ -2127,14 +2242,29 @@ wheels = [
 
 [[package]]
 name = "langchain-protocol"
-version = "0.0.18"
+version = "0.0.20"
 source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
 dependencies = [
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/d2/59/b5959aea96faa9146e2e49a7a22882b3528c62efafe9a6a95beab30c2305/langchain_protocol-0.0.18.tar.gz", hash = "sha256:ec3e11782f1ed0c9db38e5a9ed01b0e7a0d3fba406faa8aef6594b73c56a63e6", size = 6150, upload-time = "2026-06-18T17:08:26.959Z" }
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/cb/8b/d908d082c3cf5368ddd1816ed114de79c873f979ba7f98b95fab0e841643/langchain_protocol-0.0.20.tar.gz", hash = "sha256:0f5bd002474265648e91161771a9e0438fe9480bd55a416e51af0f60070637ec", size = 6280, upload-time = "2026-10-20T11:13:50.84Z" }
 wheels = [
-    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/99/2e/d82db9eec13ad0f72e7aaad5c4bc730ab111934fdc83c85523206eb9b0a0/langchain_protocol-0.0.18-py3-none-any.whl", hash = "sha256:70b53a86fbf9cedc863555effe44da192ab02d556ddbf2cf95b8873adcf41b5a", size = 7221, upload-time = "2026-06-18T17:08:25.996Z" },
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/02/4b/f1c99a0b27c5ff8b4b131c0d6e62012c17cc424089efe213767db927afd2/langchain_protocol-0.0.20-py3-none-any.whl", hash = "sha256:3c935e5e46b0f6f9cb52f45ba7cfa53d1b9fa80c82c4a277d47f03e07f7385b1", size = 7347, upload-time = "2026-10-20T11:13:49.566Z" },
+]
+
+[[package]]
+name = "langchain-tavily"
+version = "0.2.18"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "aiohttp" },
+    { name = "langchain" },
+    { name = "langchain-core" },
+    { name = "requests" },
+]
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/d6/6c/b309ef3062b189a82463dc93553804566e71aa393f9ba8954750793c1a6f/langchain_tavily-0.2.18.tar.gz", hash = "sha256:cd7859ae1a6ce79236580ef67072ff5fc43c7ded94e7eac38ff04209ca85a320", size = 25378, upload-time = "2026-04-16T15:23:24.526Z" }
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/71/9c/0c043e4434b1823f0ac194f66036cbb0569275a99dcb890e0891ecd34fb2/langchain_tavily-0.2.18-py3-none-any.whl", hash = "sha256:dccf3ad1c50e2cb2a89bec11727555805c9df8abd42c1f3ad42ccad86e28aa44", size = 30814, upload-time = "2026-04-16T15:23:23.424Z" },
 ]
 
 [[package]]
@@ -2148,7 +2278,7 @@ wheels = [
 
 [[package]]
 name = "langgraph"
-version = "1.2.2"
+version = "1.2.17"
 source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
 dependencies = [
     { name = "langchain-core" },
@@ -2158,22 +2288,22 @@ dependencies = [
     { name = "pydantic" },
     { name = "xxhash" },
 ]
-sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/e6/5a/ffc12434ee8aecab830d58b4d204ddea45073eae7639c963310f671a5bf5/langgraph-1.2.2.tar.gz", hash = "sha256:f54a98458976b3ff0774683867df125fb52d8dbedeb2441d0b0656a51331cee5", size = 695730, upload-time = "2026-05-26T18:07:28.49Z" }
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/75/39/38b60bfc6fd064bc172693e19b3a6dccdaf9141bc9b984a9f83cdb06d014/langgraph-1.2.17.tar.gz", hash = "sha256:311516e313abd5424596d6c5250507c89be2e1973cbe813061696728803b0e10", size = 774002, upload-time = "2026-10-24T01:07:50.567Z" }
 wheels = [
-    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/42/9b/b08d578bba73e25351152dfd3d6d21e81210a5fff1b6f26e56f33197c8f5/langgraph-1.2.2-py3-none-any.whl", hash = "sha256:0a851bf4ba5939c5474a2fd57e6b439b5315283e254e42943bd392c2d71a5e03", size = 236376, upload-time = "2026-05-26T18:07:26.577Z" },
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/00/d9/2e5b99319e2e8d39bc44d84836497c2e8f616554bb47843c8c819c8fed28/langgraph-1.2.17-py3-none-any.whl", hash = "sha256:e022a9fea64631fed946557a23f3fa5ac2ff38c72dcb999f426fc77d55ccde60", size = 260489, upload-time = "2026-10-24T01:07:49.155Z" },
 ]
 
 [[package]]
 name = "langgraph-checkpoint"
-version = "4.2.0"
+version = "4.3.0"
 source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
 dependencies = [
     { name = "langchain-core" },
     { name = "ormsgpack" },
 ]
-sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/dc/e1/089c4c9e0a2fec7f883f82ae8e6a727138d50074cfeb6644bc2d13b1019b/langgraph_checkpoint-4.2.0.tar.gz", hash = "sha256:51a593b6bee684b0818e5d6e58e28ab340c6db7794575056ce7bd1b746a84ed7", size = 180239, upload-time = "2026-08-07T20:05:03.756Z" }
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/0f/69/31fdbdc65a85bbd6178afa193c772bb926620f47b4869638bc2bc80afaaa/langgraph_checkpoint-4.3.0.tar.gz", hash = "sha256:c75965d84cc2c1d549163e910a15bcb577758001b141619d05297c463280b018", size = 182652, upload-time = "2026-10-12T22:26:31.478Z" }
 wheels = [
-    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/05/71/3b475f09bd57d3a5649792c66353312b4432afd843f301739dfcebd157f0/langgraph_checkpoint-4.2.0-py3-none-any.whl", hash = "sha256:0547fd228935a0b758865de3a3d6d7a2537c308895d0f9ab092ce9151b5da942", size = 56833, upload-time = "2026-08-07T20:05:02.655Z" },
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/1f/0c/84747e340bf4f29291c84cdd5733fc8d0a822f3d33bb24e664a18afa4a7c/langgraph_checkpoint-4.3.0-py3-none-any.whl", hash = "sha256:bedfafe2f997ded60e4fa593e79f56f436a6e45586392dc382aa810d0c751c64", size = 58063, upload-time = "2026-10-12T22:26:30.429Z" },
 ]
 
 [[package]]
@@ -2191,25 +2321,28 @@ wheels = [
 
 [[package]]
 name = "langgraph-sdk"
-version = "0.3.15"
+version = "0.4.9"
 source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
 dependencies = [
     { name = "httpx" },
+    { name = "langchain-core" },
+    { name = "langchain-protocol" },
     { name = "orjson" },
+    { name = "websockets" },
 ]
-sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/66/af/cdd4d6f3c05b3c1112ed3f12ef830faf15951b21d22cbc622a4becbbe25c/langgraph_sdk-0.3.15.tar.gz", hash = "sha256:29e805003d2c6e296823dd71992610976fd0428cefaa8b3304fd91f2247037de", size = 201924, upload-time = "2026-05-22T16:54:27.678Z" }
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/4e/ef/e8f63b62dea6ecb75bef9d336f62e3e8f853b17a9943e4727c1bbeb09b11/langgraph_sdk-0.4.9.tar.gz", hash = "sha256:24d775ac1382b94c2595b8eb4eb4e0aa8dde95c905f18e017dc6574e1d79070d", size = 358868, upload-time = "2026-10-23T14:19:05.963Z" }
 wheels = [
-    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/be/a5/0196d9c05749c25bc198e4909d68c998bc3120297e14944921baf2f4c384/langgraph_sdk-0.3.15-py3-none-any.whl", hash = "sha256:3838773acf7456d158165385d49f48f1e856f28b56ccd99ea139a8f27004815d", size = 98166, upload-time = "2026-05-22T16:54:26.013Z" },
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/57/7f/3102130eab099da9653ebe4a49123087a5889f4070eeee99b402255b1786/langgraph_sdk-0.4.9-py3-none-any.whl", hash = "sha256:c009243f4784758a07287fb2fd21fe47381c3d85f30479df2ae7f345c8703bb1", size = 167613, upload-time = "2026-10-23T14:19:04.82Z" },
 ]
 
 [[package]]
 name = "langsmith"
-version = "0.10.18"
+version = "0.14.12"
 source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
 dependencies = [
     { name = "anyio" },
     { name = "distro" },
-    { name = "httpx" },
+    { name = "httpx2" },
     { name = "orjson", marker = "platform_python_implementation != 'PyPy'" },
     { name = "packaging" },
     { name = "pydantic" },
@@ -2222,9 +2355,9 @@ dependencies = [
     { name = "xxhash" },
     { name = "zstandard" },
 ]
-sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/8e/08/f6575fbaf22179c52c10286df5c454fc8a7c8ce64b194a18ae0f19232503/langsmith-0.10.18.tar.gz", hash = "sha256:f78402bdbe333727459831fead2c75d0c1d1119c28e4095e5a1d65a7485e2f3a", size = 4801890, upload-time = "2026-08-11T20:27:48.731Z" }
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/a2/f7/07a02241b6e6ed3df4e31a64ed09cb522c47227816da3d71097e7cf94657/langsmith-0.14.12.tar.gz", hash = "sha256:b4d6a24ed74333095da476803ad9d22ee35f9dae1052cebf1e366d3889a9b675", size = 5038994, upload-time = "2026-10-21T20:16:22.565Z" }
 wheels = [
-    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/cc/07/f83cdfef58b3627175f15345105c6ee2ac152f25a0fefb930a53d4bb216c/langsmith-0.10.18-py3-none-any.whl", hash = "sha256:388236a4f031c1fe60e1517891c276ed01b102ad4405e0e9236255f2abd24cfa", size = 735339, upload-time = "2026-08-11T20:27:46.796Z" },
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/c6/6c/33e2de8d8d809895263e4f24ef7619e5535e3ece7de863ffbe49c1b7a60d/langsmith-0.14.12-py3-none-any.whl", hash = "sha256:9dafba7f615afa77204dc8afbb9c803e4ba1b55e96249f12c8f9aafb23fae6d0", size = 883644, upload-time = "2026-10-21T20:16:20.039Z" },
 ]
 
 [[package]]
@@ -2475,6 +2608,31 @@ wheels = [
     { url = "https://pypi.tuna.tsinghua.edu.cn/packages/fb/df/5bd7a48c256faecd1d36edc13133e51397e41b73bb77e1a69deab746ebac/markupsafe-3.0.3-cp314-cp314t-win32.whl", hash = "sha256:915c04ba3851909ce68ccc2b8e2cd691618c4dc4c4232fb7982bca3f41fd8c3d", size = 14819, upload-time = "2025-09-27T18:37:26.285Z" },
     { url = "https://pypi.tuna.tsinghua.edu.cn/packages/1a/8a/0402ba61a2f16038b48b39bccca271134be00c5c9f0f623208399333c448/markupsafe-3.0.3-cp314-cp314t-win_amd64.whl", hash = "sha256:4faffd047e07c38848ce017e8725090413cd80cbc23d86e55c587bf979e579c9", size = 15426, upload-time = "2025-09-27T18:37:27.316Z" },
     { url = "https://pypi.tuna.tsinghua.edu.cn/packages/70/bc/6f1c2f612465f5fa89b95bead1f44dcb607670fd42891d8fdcd5d039f4f4/markupsafe-3.0.3-cp314-cp314t-win_arm64.whl", hash = "sha256:32001d6a8fc98c8cb5c947787c5d08b0a50663d139f1305bac5885d98d9b40fa", size = 14146, upload-time = "2025-09-27T18:37:28.327Z" },
+]
+
+[[package]]
+name = "mcp"
+version = "1.27.2"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "anyio" },
+    { name = "httpx" },
+    { name = "httpx-sse" },
+    { name = "jsonschema" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+    { name = "pyjwt", extra = ["crypto"] },
+    { name = "python-multipart" },
+    { name = "pywin32", marker = "sys_platform == 'win32'" },
+    { name = "sse-starlette" },
+    { name = "starlette" },
+    { name = "typing-extensions" },
+    { name = "typing-inspection" },
+    { name = "uvicorn", marker = "sys_platform != 'emscripten'" },
+]
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/27/3c/347cf965d313f5d41764e7d46bea6ffe7d9ef13b983cc429b0340962a082/mcp-1.27.2.tar.gz", hash = "sha256:8e02db104096d1c25b28e64bde29a5c32b31bc241710213e12fd4d84985bdfef", size = 621116, upload-time = "2026-05-29T17:16:04.039Z" }
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/c9/11/252c6f971dc4f16af1d98a1c469d8ba523aab00d1bb76b4d3bc1ff32eacc/mcp-1.27.2-py3-none-any.whl", hash = "sha256:d6ff5160c6ca65d93013626efb3fc249de683c30b2d8570755ceddd490344de5", size = 220498, upload-time = "2026-05-29T17:16:02.442Z" },
 ]
 
 [[package]]
@@ -3698,6 +3856,11 @@ wheels = [
     { url = "https://pypi.tuna.tsinghua.edu.cn/packages/a3/5e/ecf12fdb62546d64385c158514e9b2b671f7832108ef2ecd2020ce0af2d1/pyjwt-2.13.0-py3-none-any.whl", hash = "sha256:66adcc2aff09b3f1bbd95fc1e1577df8ac8723c978552fd43304c8a290ac5728", size = 31274, upload-time = "2026-05-21T19:54:35.362Z" },
 ]
 
+[package.optional-dependencies]
+crypto = [
+    { name = "cryptography" },
+]
+
 [[package]]
 name = "pylatexenc"
 version = "2.11"
@@ -4536,6 +4699,15 @@ wheels = [
 ]
 
 [[package]]
+name = "socksio"
+version = "1.0.0"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/f8/5c/48a7d9495be3d1c651198fd99dbb6ce190e2274d0f28b9051307bdec6b85/socksio-1.0.0.tar.gz", hash = "sha256:f88beb3da5b5c38b9890469de67d0cb0f9d494b78b106ca1845f96c10b91c4ac", size = 19055, upload-time = "2020-04-17T15:50:34.664Z" }
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/37/c3/6eeb6034408dac0fa653d126c9204ade96b819c936e136c5e8a6897eee9c/socksio-1.0.0-py3-none-any.whl", hash = "sha256:95dc1f15f9b34e8d7b16f06d74b8ccf48f609af32ab33c608d08761c5dcbb1f3", size = 12763, upload-time = "2020-04-17T15:50:31.878Z" },
+]
+
+[[package]]
 name = "sortedcontainers"
 version = "2.4.0"
 source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
@@ -4634,6 +4806,18 @@ wheels = [
     { url = "https://pypi.tuna.tsinghua.edu.cn/packages/bf/21/f5b07a2a48b8ba0ebd61f873eba81833cfd3542918f3db1f21595674f22a/sqlglotrs-0.6.1-cp313-cp313-manylinux_2_5_i686.manylinux1_i686.whl", hash = "sha256:e2e8d355e0d20bd049d7e9f90bb9eea4f26bbdd8b2d980162041be7e595dbb1a", size = 364492, upload-time = "2025-06-04T11:34:49.95Z" },
     { url = "https://pypi.tuna.tsinghua.edu.cn/packages/88/3c/f605828c9b9e38eaf093237c05697d8bfa442e94bb7f3e29481f9a6063db/sqlglotrs-0.6.1-cp313-cp313-win32.whl", hash = "sha256:18e2c36e8e45a940c609cd82d795de62cb6995d7e240bc4e876f709f0fd123a1", size = 185810, upload-time = "2025-06-04T11:35:33.079Z" },
     { url = "https://pypi.tuna.tsinghua.edu.cn/packages/5c/9b/2cfa9e74f411bdede6b3b645cd44b1fae8e9b53fd4f856fae9b628465483/sqlglotrs-0.6.1-cp313-cp313-win_amd64.whl", hash = "sha256:0a11d2b590e8a740d6360dc51fc6414a62f08d4599669e23e78fa0d9be281ee9", size = 198140, upload-time = "2025-06-04T11:35:39.429Z" },
+]
+
+[[package]]
+name = "sse-starlette"
+version = "3.0.3"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "anyio" },
+]
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/db/3c/fa6517610dc641262b77cc7bf994ecd17465812c1b0585fe33e11be758ab/sse_starlette-3.0.3.tar.gz", hash = "sha256:88cfb08747e16200ea990c8ca876b03910a23b547ab3bd764c0d8eb81019b971", size = 21943, upload-time = "2025-10-30T18:44:20.117Z" }
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/23/a0/984525d19ca5c8a6c33911a0c164b11490dd0f90ff7fd689f704f84e9a11/sse_starlette-3.0.3-py3-none-any.whl", hash = "sha256:af5bf5a6f3933df1d9c7f8539633dc8444ca6a97ab2e2a7cd3b6e431ac03a431", size = 11765, upload-time = "2025-10-30T18:44:18.834Z" },
 ]
 
 [[package]]
@@ -4995,6 +5179,15 @@ wheels = [
 ]
 
 [[package]]
+name = "truststore"
+version = "0.10.5"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/ee/9f/c5201d42a484c061e528825fc8e2d565f5abd50a4ced6fb7d29c4ec99b2b/truststore-0.10.5.tar.gz", hash = "sha256:30d36967ccaded5cbb38d602c433f53600036c79d502f4533a49b60a03bbefcd", size = 28091, upload-time = "2026-10-12T22:27:31.808Z" }
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/51/e9/3a7820be2bb0fe53b6bc9c3be26d3d1158004e4c3ab953aa6840b955b1e9/truststore-0.10.5-py3-none-any.whl", hash = "sha256:9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c", size = 19017, upload-time = "2026-10-12T22:27:30.377Z" },
+]
+
+[[package]]
 name = "typer"
 version = "0.26.7"
 source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
@@ -5157,6 +5350,1844 @@ dependencies = [
 sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/c4/1f/fa18009dea8469069cca78a4e877a008ab78f08b064bfc9ab891579077ff/uvicorn-0.49.0.tar.gz", hash = "sha256:ebf4271aa580d9de97f93192d4595176df6e91f9aae919ca73e4fc07df1e66a3", size = 91284, upload-time = "2026-06-03T22:01:30.448Z" }
 wheels = [
     { url = "https://pypi.tuna.tsinghua.edu.cn/packages/88/fa/e1388bbcf24ef3274f45c0c1c7b501fd14971037c1b6ee23610553307497/uvicorn-0.49.0-py3-none-any.whl", hash = "sha256:ba3d14c3ee7e41c6c654c46c9eb489d33213cdd30aa1696eab1374337c13f68f", size = 71376, upload-time = "2026-06-03T22:01:29.037Z" },
+]
+
+[[package]]
+name = "volcengine-ark-runtime"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "anyio" },
+    { name = "cryptography" },
+    { name = "httpx" },
+    { name = "pydantic" },
+    { name = "typing-extensions" },
+    { name = "volcenginesdk-ark" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/45/96/00065fcc3636dc90e00eb1232f95d7091acc0a9dd6542c0b475998f6d33f/volcengine_ark_runtime-5.0.54-py3-none-any.whl", hash = "sha256:309f08f0c4e2967ca491d7bef426862a661b21ef2b0ff9e159ff39c32f81e940", size = 339020, upload-time = "2026-10-22T08:24:29.817Z" },
+]
+
+[[package]]
+name = "volcengine-python-sdk"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "volcengine-ark-runtime" },
+    { name = "volcenginesdk-acep" },
+    { name = "volcenginesdk-advdefence" },
+    { name = "volcenginesdk-advdefence20230308" },
+    { name = "volcenginesdk-aidap" },
+    { name = "volcenginesdk-aiotvideo" },
+    { name = "volcenginesdk-aiotvideo20231001" },
+    { name = "volcenginesdk-alb" },
+    { name = "volcenginesdk-apig" },
+    { name = "volcenginesdk-apig20221112" },
+    { name = "volcenginesdk-apmplusserver" },
+    { name = "volcenginesdk-ark" },
+    { name = "volcenginesdk-arkclaw" },
+    { name = "volcenginesdk-autoscaling" },
+    { name = "volcenginesdk-billing" },
+    { name = "volcenginesdk-bio" },
+    { name = "volcenginesdk-bmq" },
+    { name = "volcenginesdk-bmq20240901" },
+    { name = "volcenginesdk-bytehousece20240831" },
+    { name = "volcenginesdk-cbr" },
+    { name = "volcenginesdk-cdn" },
+    { name = "volcenginesdk-cen" },
+    { name = "volcenginesdk-certificateservice" },
+    { name = "volcenginesdk-cfs" },
+    { name = "volcenginesdk-clawsentry" },
+    { name = "volcenginesdk-clb" },
+    { name = "volcenginesdk-cloudcontrol" },
+    { name = "volcenginesdk-clouddetect" },
+    { name = "volcenginesdk-clouddetect20251031" },
+    { name = "volcenginesdk-cloudidentity" },
+    { name = "volcenginesdk-cloudmonitor" },
+    { name = "volcenginesdk-cloudmonitor20251201" },
+    { name = "volcenginesdk-cloudtrail" },
+    { name = "volcenginesdk-cloudtrail20180101" },
+    { name = "volcenginesdk-config" },
+    { name = "volcenginesdk-core" },
+    { name = "volcenginesdk-coze20250601" },
+    { name = "volcenginesdk-cp" },
+    { name = "volcenginesdk-cpaas" },
+    { name = "volcenginesdk-cr" },
+    { name = "volcenginesdk-cv20240606" },
+    { name = "volcenginesdk-dataleap" },
+    { name = "volcenginesdk-dataleap20260301" },
+    { name = "volcenginesdk-dbw" },
+    { name = "volcenginesdk-directconnect" },
+    { name = "volcenginesdk-dms" },
+    { name = "volcenginesdk-dms20250101" },
+    { name = "volcenginesdk-dns" },
+    { name = "volcenginesdk-dramart" },
+    { name = "volcenginesdk-dts" },
+    { name = "volcenginesdk-dts20180101" },
+    { name = "volcenginesdk-ecs" },
+    { name = "volcenginesdk-edx" },
+    { name = "volcenginesdk-efs" },
+    { name = "volcenginesdk-emr" },
+    { name = "volcenginesdk-escloud" },
+    { name = "volcenginesdk-fasttrack" },
+    { name = "volcenginesdk-filenas" },
+    { name = "volcenginesdk-flink20250101" },
+    { name = "volcenginesdk-fwcenter" },
+    { name = "volcenginesdk-ga" },
+    { name = "volcenginesdk-graph" },
+    { name = "volcenginesdk-graph20250815" },
+    { name = "volcenginesdk-gtm" },
+    { name = "volcenginesdk-hbase" },
+    { name = "volcenginesdk-httpdns" },
+    { name = "volcenginesdk-i18nopenapi" },
+    { name = "volcenginesdk-iam" },
+    { name = "volcenginesdk-iam20210801" },
+    { name = "volcenginesdk-id" },
+    { name = "volcenginesdk-inframanager" },
+    { name = "volcenginesdk-insight" },
+    { name = "volcenginesdk-kafka" },
+    { name = "volcenginesdk-kms" },
+    { name = "volcenginesdk-livesaas" },
+    { name = "volcenginesdk-livesaas20230801" },
+    { name = "volcenginesdk-llmscan" },
+    { name = "volcenginesdk-llmshield" },
+    { name = "volcenginesdk-mcdn" },
+    { name = "volcenginesdk-mcs" },
+    { name = "volcenginesdk-mem0" },
+    { name = "volcenginesdk-metakms" },
+    { name = "volcenginesdk-milvus" },
+    { name = "volcenginesdk-mlplatform20240701" },
+    { name = "volcenginesdk-mongodb" },
+    { name = "volcenginesdk-na" },
+    { name = "volcenginesdk-natgateway" },
+    { name = "volcenginesdk-nta" },
+    { name = "volcenginesdk-organization" },
+    { name = "volcenginesdk-origindefence" },
+    { name = "volcenginesdk-partner" },
+    { name = "volcenginesdk-pca" },
+    { name = "volcenginesdk-pca20251001" },
+    { name = "volcenginesdk-privatelink" },
+    { name = "volcenginesdk-privatezone" },
+    { name = "volcenginesdk-quota" },
+    { name = "volcenginesdk-rabbitmq" },
+    { name = "volcenginesdk-rcs5g" },
+    { name = "volcenginesdk-rdsmssql" },
+    { name = "volcenginesdk-rdsmysql" },
+    { name = "volcenginesdk-rdsmysqlv2" },
+    { name = "volcenginesdk-rdspostgresql" },
+    { name = "volcenginesdk-redis" },
+    { name = "volcenginesdk-resourcecenter" },
+    { name = "volcenginesdk-resourceshare" },
+    { name = "volcenginesdk-rocketmq" },
+    { name = "volcenginesdk-secagent" },
+    { name = "volcenginesdk-seccenter" },
+    { name = "volcenginesdk-seccenter20240508" },
+    { name = "volcenginesdk-smc" },
+    { name = "volcenginesdk-spark" },
+    { name = "volcenginesdk-speechsaasprod" },
+    { name = "volcenginesdk-speechsaasprod20250521" },
+    { name = "volcenginesdk-sqs" },
+    { name = "volcenginesdk-storageebs" },
+    { name = "volcenginesdk-sts" },
+    { name = "volcenginesdk-tag" },
+    { name = "volcenginesdk-tidb" },
+    { name = "volcenginesdk-tis" },
+    { name = "volcenginesdk-transitrouter" },
+    { name = "volcenginesdk-translate20250301" },
+    { name = "volcenginesdk-vedbm" },
+    { name = "volcenginesdk-veenedge" },
+    { name = "volcenginesdk-vefaas" },
+    { name = "volcenginesdk-vefaasdev" },
+    { name = "volcenginesdk-veiapi" },
+    { name = "volcenginesdk-vepfs" },
+    { name = "volcenginesdk-vikingdb" },
+    { name = "volcenginesdk-vke" },
+    { name = "volcenginesdk-vmp" },
+    { name = "volcenginesdk-vms" },
+    { name = "volcenginesdk-vod20250101" },
+    { name = "volcenginesdk-vod20260101" },
+    { name = "volcenginesdk-volcobserve" },
+    { name = "volcenginesdk-volcsms" },
+    { name = "volcenginesdk-vpc" },
+    { name = "volcenginesdk-vpn" },
+    { name = "volcenginesdk-waf" },
+    { name = "volcenginesdk-wafruntime" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/2b/a0/2eededf1fbad8a9e36c430d0483bfc52ae609e63acbe76a765101139298c/volcengine_python_sdk-5.0.54-py2.py3-none-any.whl", hash = "sha256:404c8f3cf4189ef0f6a51b410f787d39e8e66b8f6c085a82d7d8f580207b090f", size = 8746, upload-time = "2026-10-22T09:59:17.279Z" },
+]
+
+[[package]]
+name = "volcenginesdk-acep"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/fc/92/bf7a82609736b3c4ccd80185e729637993caf62250347b797b1839d54a3f/volcenginesdk_acep-5.0.54-py2.py3-none-any.whl", hash = "sha256:4699e3cc0f4a9b4083458281a098f2071a0b190af3c0c37bad52684cec7b0d52", size = 620452, upload-time = "2026-10-22T08:02:16.423Z" },
+]
+
+[[package]]
+name = "volcenginesdk-advdefence"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/d9/ac/1c228cb828278b9f8692ac9e56fc2b303fe26c32681eba75f92df60dc6c4/volcenginesdk_advdefence-5.0.54-py2.py3-none-any.whl", hash = "sha256:8946cbf17cf9235b982aafcfcb9dd0fd0672c529270cbd7b564d3099629c315e", size = 118844, upload-time = "2026-10-22T08:03:30.172Z" },
+]
+
+[[package]]
+name = "volcenginesdk-advdefence20230308"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/62/b2/14d3c91bf6d0f308fa62b829d81da837a65c2b2a0c9e6c77ff50ce5e50c4/volcenginesdk_advdefence20230308-5.0.54-py2.py3-none-any.whl", hash = "sha256:61e53d3a1e1483f7a26ddc311b2bd223687785c5188b8228fa5e24f3e2b5f884", size = 67207, upload-time = "2026-10-22T08:04:41.713Z" },
+]
+
+[[package]]
+name = "volcenginesdk-aidap"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/a3/7a/4bcb3ba25be82a020311c0328af1ffd50e729d42e6c2d83de65e1f647cd8/volcenginesdk_aidap-5.0.54-py2.py3-none-any.whl", hash = "sha256:7a41f47cb3f622d44e68d98177ec0b85efd5b21a2dd275794d5d694e750f9d00", size = 575259, upload-time = "2026-10-22T08:05:53.653Z" },
+]
+
+[[package]]
+name = "volcenginesdk-aiotvideo"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/21/d6/509aa9e23af9251a8b50db7afe79f3f61eb67109c32183af72bb4f206824/volcenginesdk_aiotvideo-5.0.54-py2.py3-none-any.whl", hash = "sha256:b6e3733cddca6be9d25d5e2fc416c90edc3c9860fb31d019d7ce7dec26546710", size = 238348, upload-time = "2026-10-22T08:07:05.661Z" },
+]
+
+[[package]]
+name = "volcenginesdk-aiotvideo20231001"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/04/26/7129500146dadf415c892ec90c5f4462b8d3ff4962e19661fed4c3a3618f/volcenginesdk_aiotvideo20231001-5.0.54-py2.py3-none-any.whl", hash = "sha256:57e5d2ac4810ada3d9026b22f59d34c07230806ca3bffdbd5b429197cf52672d", size = 55643, upload-time = "2026-10-22T08:08:18.541Z" },
+]
+
+[[package]]
+name = "volcenginesdk-alb"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/e4/22/57fcc0117a4f0447a3ba57a82d322268883410300bf714dac507124e932d/volcenginesdk_alb-5.0.54-py2.py3-none-any.whl", hash = "sha256:0e6a4b194a758ebf7b02b441e4a69aaf3900663eb5756500f92522cb9cedc3f3", size = 518188, upload-time = "2026-10-22T08:09:31.931Z" },
+]
+
+[[package]]
+name = "volcenginesdk-apig"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/8d/68/a842d15af8b21b51ae5d1d634b2a70ed2f162b041cb5588d89fbc47f0f7b/volcenginesdk_apig-5.0.54-py2.py3-none-any.whl", hash = "sha256:e7bc7c7f91bd180b9d956ac4423963bfd4c376ce33d0954f07cf61a5ebfa7ee4", size = 507074, upload-time = "2026-10-22T08:10:45.691Z" },
+]
+
+[[package]]
+name = "volcenginesdk-apig20221112"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/f1/eb/f2621a14f15108297158c07295c13ff3f1c851a68e63e4e0db3413aeee76/volcenginesdk_apig20221112-5.0.54-py2.py3-none-any.whl", hash = "sha256:80f1d96e5e81bdd36178344f63a07e8c6e1e4929051a1660724d7dba08a268c6", size = 180845, upload-time = "2026-10-22T08:11:57.679Z" },
+]
+
+[[package]]
+name = "volcenginesdk-apmplusserver"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/0e/ea/02c86e43bf17f84d917590d3241204a1bd0094936be4f31a603f17841efb/volcenginesdk_apmplusserver-5.0.54-py2.py3-none-any.whl", hash = "sha256:02c180ce5da04b55b52019c6c62832359ed5ab0d7b415c1a7fc00f4100494ba6", size = 57900, upload-time = "2026-10-22T08:13:09.905Z" },
+]
+
+[[package]]
+name = "volcenginesdk-ark"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/d1/34/5bdacb653a79c2b989694bd2f56ca8aee98da6d6c6873334c4619354990d/volcenginesdk_ark-5.0.54-py2.py3-none-any.whl", hash = "sha256:fba711ad8c414b0cbd9b0edfe27c97a14fc97a68dab35afdf670ae91d6a1a5c4", size = 180781, upload-time = "2026-10-22T08:14:21.924Z" },
+]
+
+[[package]]
+name = "volcenginesdk-arkclaw"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/1e/b8/867366de88059392cdb061e44321454293a208399362eee82e15e814a5fb/volcenginesdk_arkclaw-5.0.54-py2.py3-none-any.whl", hash = "sha256:701bb4e8e74d4c640bf4f72437292519ce06190dd9fd70e418430255127f501a", size = 560793, upload-time = "2026-10-22T08:15:34.557Z" },
+]
+
+[[package]]
+name = "volcenginesdk-autoscaling"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/08/b2/977818267fb03662d3ff282a1d9d9bb8169d0240267c51c04c56bada1119/volcenginesdk_autoscaling-5.0.54-py2.py3-none-any.whl", hash = "sha256:584cc47ec8f141b5ec4e45e3df721972f0149cfb1579761c7b97560dba6420a2", size = 241468, upload-time = "2026-10-22T08:16:48.608Z" },
+]
+
+[[package]]
+name = "volcenginesdk-billing"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/8b/fb/bbd04382f716bbe7612fc41bbfcf1f8bcd8bf5b6107a752760bb7cd7130c/volcenginesdk_billing-5.0.54-py2.py3-none-any.whl", hash = "sha256:dca32515779fafaa10cb17d5b557d5b75dee8e28345e3732303c75b72ebe27a8", size = 441273, upload-time = "2026-10-22T08:18:00.684Z" },
+]
+
+[[package]]
+name = "volcenginesdk-bio"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/72/cb/c9d650f8b62f8301eed8ec378f6a30106f0ab34629cb4f3145e4d43cac83/volcenginesdk_bio-5.0.54-py2.py3-none-any.whl", hash = "sha256:56960ef72ba13bc0c04dd7bc7365ed9c633883b6cf0101fbd2fa0ea8a77f7005", size = 239151, upload-time = "2026-10-22T08:19:12.646Z" },
+]
+
+[[package]]
+name = "volcenginesdk-bmq"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/a6/65/b9199245d994c772e043b14eaf229f84d5b7a6620aaca25edef6561d68e6/volcenginesdk_bmq-5.0.54-py2.py3-none-any.whl", hash = "sha256:c0f46b87a316ba23c702955fbc70ad773db375cca2e0423ab6d4a84eace9ced8", size = 176797, upload-time = "2026-10-22T08:20:24.223Z" },
+]
+
+[[package]]
+name = "volcenginesdk-bmq20240901"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/ca/75/fd025f832497013576ceffced5c5633a280659464c7bc583145bdf406a34/volcenginesdk_bmq20240901-5.0.54-py2.py3-none-any.whl", hash = "sha256:9b766d321656862216c445d554344a42393a0c946e9844be28ae7bd7f0ec8434", size = 33719, upload-time = "2026-10-22T08:21:31.096Z" },
+]
+
+[[package]]
+name = "volcenginesdk-bytehousece20240831"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/38/cd/c744717da2d9a83aca293d745096c474509efea4c21ad6fdd3ea9c9abaf8/volcenginesdk_bytehousece20240831-5.0.54-py2.py3-none-any.whl", hash = "sha256:0e53225dce5fc7dc8a312bb275c7bf874928380473a7ac74f6db4b8fd55ce733", size = 176905, upload-time = "2026-10-22T08:22:39.045Z" },
+]
+
+[[package]]
+name = "volcenginesdk-cbr"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/68/b3/428afe59d591babb2c5e37ad52f146e5ca2ae437e62968bfcd8b2d4bcc63/volcenginesdk_cbr-5.0.54-py2.py3-none-any.whl", hash = "sha256:a8ed471a30ee6f6fbb21da5260578a92a1204870712ced86457d084ff3e29fdb", size = 142245, upload-time = "2026-10-22T08:31:08.277Z" },
+]
+
+[[package]]
+name = "volcenginesdk-cdn"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/b5/a3/9ce2e3701e8d4d3154540179fdfe33dd67a4c05ffb953e7798b4e7896687/volcenginesdk_cdn-5.0.54-py2.py3-none-any.whl", hash = "sha256:5365c0101557889742a762a4825135946db0efb8ec98e1edabaae3e07e5bd46c", size = 1766174, upload-time = "2026-10-22T08:31:15.277Z" },
+]
+
+[[package]]
+name = "volcenginesdk-cen"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/83/42/518e6601c08ecea8e12e791b03789846cda9e66b7f4ead591b1fcae775bd/volcenginesdk_cen-5.0.54-py2.py3-none-any.whl", hash = "sha256:fdb2ed469e449783610f2afe533ee0f537d7c403acf0e6ea2fe2d28385863d9b", size = 189787, upload-time = "2026-10-22T08:31:21.495Z" },
+]
+
+[[package]]
+name = "volcenginesdk-certificateservice"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/0f/b7/66b8f375c0afbe9d1650c92ec5b1b49581b6b1967a1d4c042376ec5c016a/volcenginesdk_certificateservice-5.0.54-py2.py3-none-any.whl", hash = "sha256:89adb69d077812727e62da697fa72b020e2158480b5850e5df312b236d33ca79", size = 156902, upload-time = "2026-10-22T08:31:27.483Z" },
+]
+
+[[package]]
+name = "volcenginesdk-cfs"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/d2/af/29e833a8108d91097d0401e96714e234ff11a9b2d97c87ee8f987e4e499b/volcenginesdk_cfs-5.0.54-py2.py3-none-any.whl", hash = "sha256:23ebf8a073fd020ccdc96d45be920ab00a53e480ec86fa85826883274bccd1ad", size = 27630, upload-time = "2026-10-22T08:31:33.015Z" },
+]
+
+[[package]]
+name = "volcenginesdk-clawsentry"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/5d/84/e83dd2661e046c4ff1c4f58fb96e14ff9e45afd874e777d9d9c513ab6d9f/volcenginesdk_clawsentry-5.0.54-py2.py3-none-any.whl", hash = "sha256:175c1c3a5af360e70a57f4b5cdc54c2bbdff46bc6ae0f247f758d7af24e81245", size = 13716, upload-time = "2026-10-22T08:31:38.389Z" },
+]
+
+[[package]]
+name = "volcenginesdk-clb"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/d4/6d/760aa8e29ed1f9183f65fb4c8d49e148757fa5b14e4ce306947eced70cec/volcenginesdk_clb-5.0.54-py2.py3-none-any.whl", hash = "sha256:2005e308158b8037b10e6ad161501ff1198a913639e04f4700189433640c0c61", size = 490929, upload-time = "2026-10-22T08:31:46.511Z" },
+]
+
+[[package]]
+name = "volcenginesdk-cloudcontrol"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/0c/61/146a164068d6674caadcc73c63017f49eea0d3fdc601601392445e126509/volcenginesdk_cloudcontrol-5.0.54-py2.py3-none-any.whl", hash = "sha256:d14c2000a5977461a98a0d9d2a211072ceced2e7616d9f4f4703a6929613c460", size = 46928, upload-time = "2026-10-22T08:31:52.249Z" },
+]
+
+[[package]]
+name = "volcenginesdk-clouddetect"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/07/b9/f6dc4575492b27a0cfef0ebd786894908e38db78fb412022c11aba34cb00/volcenginesdk_clouddetect-5.0.54-py2.py3-none-any.whl", hash = "sha256:67b7330cfd0088642db74ff2466a973946b70da509d41f181842013407ce0b27", size = 314845, upload-time = "2026-10-22T08:31:59.251Z" },
+]
+
+[[package]]
+name = "volcenginesdk-clouddetect20251031"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/1b/3b/71b228555cceb79259847ec9d549d039b339fdb2c212e1451d909d9b5923/volcenginesdk_clouddetect20251031-5.0.54-py2.py3-none-any.whl", hash = "sha256:c5481d7653aaae216941a6066bf303863bea9822840c4c94d0302624f9960201", size = 295327, upload-time = "2026-10-22T08:32:05.542Z" },
+]
+
+[[package]]
+name = "volcenginesdk-cloudidentity"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/8f/34/408c1127f0d0a403be81676d029af362a37570e4b14b4539eb09c649eb48/volcenginesdk_cloudidentity-5.0.54-py2.py3-none-any.whl", hash = "sha256:519ad285d2c9244c0cb7e72be5be28a7a608f179eea07a655960eb3dffd72f45", size = 207045, upload-time = "2026-10-22T08:32:12.222Z" },
+]
+
+[[package]]
+name = "volcenginesdk-cloudmonitor"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/3b/80/f15475a4a63e5f35dbd7a4e84ef7d5ccc4f6b9036b417424a147ee9da5c8/volcenginesdk_cloudmonitor-5.0.54-py2.py3-none-any.whl", hash = "sha256:7ee99562b84049cb311c2992cee1c4ae23b7db02ba26d40d576b4925e2c4bf43", size = 573921, upload-time = "2026-10-22T08:32:19.253Z" },
+]
+
+[[package]]
+name = "volcenginesdk-cloudmonitor20251201"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/c3/3e/3f06395956b067249f3a23485d323d6d2857cb621c320dbd66569862a71f/volcenginesdk_cloudmonitor20251201-5.0.54-py2.py3-none-any.whl", hash = "sha256:3ec7a1258ec63768f26d584a24d60911af8c6f9b90bba4dcece3ce23ca6666b7", size = 365637, upload-time = "2026-10-22T08:32:27.428Z" },
+]
+
+[[package]]
+name = "volcenginesdk-cloudtrail"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/e5/de/3c4d5761be4783d61ba55f1fb456b8d3b9e1bb5f4890a908499459a5ee9c/volcenginesdk_cloudtrail-5.0.54-py2.py3-none-any.whl", hash = "sha256:59a243c04ae9a10cde22a19ab68891ed18eac6c70ea92984608a27570481d57c", size = 80594, upload-time = "2026-10-22T08:32:34.097Z" },
+]
+
+[[package]]
+name = "volcenginesdk-cloudtrail20180101"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/f3/b6/7e48af5bdde776b2bf1e0a34ba4fb8576f23fc2e623ce1eb727d1377a8bd/volcenginesdk_cloudtrail20180101-5.0.54-py2.py3-none-any.whl", hash = "sha256:320af21bce383d92c3ee7a590bdc37d73324b9adc9af12a250626e928809b776", size = 31295, upload-time = "2026-10-22T08:32:39.884Z" },
+]
+
+[[package]]
+name = "volcenginesdk-config"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/24/74/7b9315e3b31d4db319044a6e7ba6faea01a43a17314775a2c9cfe0346106/volcenginesdk_config-5.0.54-py2.py3-none-any.whl", hash = "sha256:a5fc706aba6cc936bbc4478ffd078ee2a03cf5ec6d83274f0140ad72a1182155", size = 639913, upload-time = "2026-10-22T08:32:46.641Z" },
+]
+
+[[package]]
+name = "volcenginesdk-core"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "certifi" },
+    { name = "python-dateutil" },
+    { name = "six" },
+    { name = "urllib3" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/20/d9/5f6ca3717e23922f1346081eb103d1133429864bb3323984620f20b1efc3/volcenginesdk_core-5.0.54-py2.py3-none-any.whl", hash = "sha256:0296084e91d65cec58b4b5626812280901a76f54a4d5102921b82fca00673490", size = 84463, upload-time = "2026-10-22T08:01:03.699Z" },
+]
+
+[[package]]
+name = "volcenginesdk-coze20250601"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/a9/59/ddf1b77a7e9206c09b4d616f8140bf2d1702952a3bb21a852b7606f8db90/volcenginesdk_coze20250601-5.0.54-py2.py3-none-any.whl", hash = "sha256:6329f46c919cf5dcf14c4760cb791c4b8b9e52bc4f5f0c123c4dacc52eacaa55", size = 21924, upload-time = "2026-10-22T08:32:53.217Z" },
+]
+
+[[package]]
+name = "volcenginesdk-cp"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/0d/f4/6361bf2b8ff839ae7b8821c4f387a58bf08fba9e537ec81ce692e4cacaf4/volcenginesdk_cp-5.0.54-py2.py3-none-any.whl", hash = "sha256:83e02d79f26ad5922cbbb2d465dd91b45395cb5cfe0de1320a799778e3b278d2", size = 430676, upload-time = "2026-10-22T08:32:59.909Z" },
+]
+
+[[package]]
+name = "volcenginesdk-cpaas"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/1f/a8/aaeae299900d8e321f260d1f81687a627321dfdb8969145563b682baa4e0/volcenginesdk_cpaas-5.0.54-py2.py3-none-any.whl", hash = "sha256:627d6a09b294feef1b7fdc92743f1bb6e5671797c90a123455ef17d46e2332e7", size = 79881, upload-time = "2026-10-22T08:33:05.818Z" },
+]
+
+[[package]]
+name = "volcenginesdk-cr"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/25/c5/8afca8689cdb1529bf887368cdd90677815899df195b30bfe9aea01e288b/volcenginesdk_cr-5.0.54-py2.py3-none-any.whl", hash = "sha256:d0cf28af3eeb99753cde41ea5d780c6224c9e1ec04a8f450b135fe562252f60a", size = 143551, upload-time = "2026-10-22T08:33:13.999Z" },
+]
+
+[[package]]
+name = "volcenginesdk-cv20240606"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/49/8c/6ed89cd51881cd5681a122abb2deba79573eebee26076fbdab15df038663/volcenginesdk_cv20240606-5.0.54-py2.py3-none-any.whl", hash = "sha256:efce9a86a4ada01f44470e45c7d1641c258956e33f3f29d0f505459ed99f16cd", size = 262878, upload-time = "2026-10-22T08:33:21.041Z" },
+]
+
+[[package]]
+name = "volcenginesdk-dataleap"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/ed/00/754248c42e673f04130cd433dfc93e851e46006abbbea88e11b377ed6343/volcenginesdk_dataleap-5.0.54-py2.py3-none-any.whl", hash = "sha256:7136a1775bd01d44277eb8cbf0cf49711b25cd4fa73f34e378b2dd6e5c82e3ee", size = 32086, upload-time = "2026-10-22T08:33:26.753Z" },
+]
+
+[[package]]
+name = "volcenginesdk-dataleap20260301"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/22/44/6ef8a86a6289d215f0afb75f8f649d92311ec04f9f904177097b1b4ce723/volcenginesdk_dataleap20260301-5.0.54-py2.py3-none-any.whl", hash = "sha256:1d7cf0eceaf1c73104586d16c518d881b05f6b61c0358e4a503aa2ff06e7007c", size = 788560, upload-time = "2026-10-22T08:33:33.299Z" },
+]
+
+[[package]]
+name = "volcenginesdk-dbw"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/c4/cf/3327c85fc39846e6e3ff6fb6e761d2d4a99d3fe65876811be7ae6c1930dc/volcenginesdk_dbw-5.0.54-py2.py3-none-any.whl", hash = "sha256:4063ff64f8fb7a7bb2f6e72fc14523b41e569588bcef3bcf19ed37422d3259c5", size = 123168, upload-time = "2026-10-22T08:33:39.895Z" },
+]
+
+[[package]]
+name = "volcenginesdk-directconnect"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/c6/42/f5a1f2eef9384ffb4c18ba7da2dd06f64deb2f87af43d231790e6825f659/volcenginesdk_directconnect-5.0.54-py2.py3-none-any.whl", hash = "sha256:3351c874b230f9cf472f80a070c34492dfe0c3ea1646ecd22f90ab058cfb1e8f", size = 231280, upload-time = "2026-10-22T08:33:47.526Z" },
+]
+
+[[package]]
+name = "volcenginesdk-dms"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/8b/57/03fcabce615fbd22121e0c70a48effc0a4902496e82c7379bbfbed02254c/volcenginesdk_dms-5.0.54-py2.py3-none-any.whl", hash = "sha256:98e3717a4521421b3378fcf408ad3d99c080063d056a8d022995f96be4ee6d57", size = 90061, upload-time = "2026-10-22T08:33:53.479Z" },
+]
+
+[[package]]
+name = "volcenginesdk-dms20250101"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/f7/cf/9bd4ee7e7720d77d027f9c2877684ba27c0ba3db2c426876633774e72a27/volcenginesdk_dms20250101-5.0.54-py2.py3-none-any.whl", hash = "sha256:22e991d735d254f14340b5682b4335584c0b52b250575bf2e5a1a30cac482de0", size = 110903, upload-time = "2026-10-22T08:33:59.865Z" },
+]
+
+[[package]]
+name = "volcenginesdk-dns"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/cb/52/23b896eb5bdfd078218e8f588a937e63dc5ed175869b4f50b2b331abacb1/volcenginesdk_dns-5.0.54-py2.py3-none-any.whl", hash = "sha256:c37099f010864a99fcc1456b79f7d0a68fead331cfd9b72dea4e6bee70f090d5", size = 129689, upload-time = "2026-10-22T08:34:07.209Z" },
+]
+
+[[package]]
+name = "volcenginesdk-dramart"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/68/74/edbe62adf174cdacacf0507219635d6a59412b3e9a54a7389370a034c8ea/volcenginesdk_dramart-5.0.54-py2.py3-none-any.whl", hash = "sha256:1abffd6a7de388562f9d9ae988d509318c126d6bfdbb8a0711ac97166d013108", size = 98020, upload-time = "2026-10-22T08:34:15.019Z" },
+]
+
+[[package]]
+name = "volcenginesdk-dts"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/1b/ba/2c636d732fbfe4557c0092ccf15588d69e5894eb54fc67aa0dc2b04a7f6f/volcenginesdk_dts-5.0.54-py2.py3-none-any.whl", hash = "sha256:783bd132e404bfc9f22cbae38cfb33154245e108c40522ad3fb1272591656434", size = 1388822, upload-time = "2026-10-22T08:34:21.613Z" },
+]
+
+[[package]]
+name = "volcenginesdk-dts20180101"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/a9/c1/d895040a55ef75a85d9401c55d75cf3eb69b3d9d8c1863eb6efb3f762512/volcenginesdk_dts20180101-5.0.54-py2.py3-none-any.whl", hash = "sha256:9743d7093db17efc2be90ae0578e7c6b40eb9f868570203afc6961f348f773e6", size = 24554, upload-time = "2026-10-22T08:34:27.827Z" },
+]
+
+[[package]]
+name = "volcenginesdk-ecs"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/cc/14/5f20a9e9349e6f38c3526f53406e80c2ec9bbde15b325ad571a572a4f107/volcenginesdk_ecs-5.0.54-py2.py3-none-any.whl", hash = "sha256:3571dd2fc2c89c108c702b71c3ce8dbf961bbf98b511b9b81550624b9ce41834", size = 700593, upload-time = "2026-10-22T08:34:34.619Z" },
+]
+
+[[package]]
+name = "volcenginesdk-edx"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/1c/7a/bf00fc0c17dd23380cd3af635b588538cd4947e70fa1a10ee8f6e3ed79be/volcenginesdk_edx-5.0.54-py2.py3-none-any.whl", hash = "sha256:0aa5f34c7d16a2802a55c0b2763357ce47dd8b2fca12eab74893c22038d5d680", size = 262195, upload-time = "2026-10-22T08:34:44.124Z" },
+]
+
+[[package]]
+name = "volcenginesdk-efs"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/ba/a7/455d30be8da7807b53f351952e00037911aae328308e8a67b60bcb3d4fd8/volcenginesdk_efs-5.0.54-py2.py3-none-any.whl", hash = "sha256:b66ee6b4bed1ae0008af1a4f2516f32c57b254a76eeb6261fa03f404bbdd2e70", size = 283675, upload-time = "2026-10-22T08:34:50.318Z" },
+]
+
+[[package]]
+name = "volcenginesdk-emr"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/8e/d3/1235a79c19a5ce3abd00c2806572697df903b99b0e50f6a86ae3ee7ac363/volcenginesdk_emr-5.0.54-py2.py3-none-any.whl", hash = "sha256:da9e6b3d2418d488f589e886e16ec47712b605e0035789fdba3685d8308ec9d2", size = 232940, upload-time = "2026-10-22T08:34:57.732Z" },
+]
+
+[[package]]
+name = "volcenginesdk-escloud"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/1c/5d/953c5dfaedb4dafa94c7842f4c695efaef8e1cad0e35869e7e6089192202/volcenginesdk_escloud-5.0.54-py2.py3-none-any.whl", hash = "sha256:3b8f9264c482476ad72de939546d62ae4840fa9a1a03f9474b80c59448bf1643", size = 243444, upload-time = "2026-10-22T08:35:04.908Z" },
+]
+
+[[package]]
+name = "volcenginesdk-fasttrack"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/b5/7e/4aa70b16a052707375fa54a4bb5d1a3153f7338e885876e25ee7927bebad/volcenginesdk_fasttrack-5.0.54-py2.py3-none-any.whl", hash = "sha256:e4543714b423472bd48f8ad0d10358854d8029cb980a95b55b02ae1f11a6a76a", size = 18813, upload-time = "2026-10-22T08:35:11.153Z" },
+]
+
+[[package]]
+name = "volcenginesdk-filenas"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/33/df/dac27be2ee9cfd6a6cedd3cab3797d5b25af7dcf09bb17e1a3a601604cda/volcenginesdk_filenas-5.0.54-py2.py3-none-any.whl", hash = "sha256:0a661c2ce7722dccc525b64fc89ab338f57f7e7049db0aea4861aec50ea63425", size = 267395, upload-time = "2026-10-22T08:35:17.378Z" },
+]
+
+[[package]]
+name = "volcenginesdk-flink20250101"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/5f/1e/774a8003139db2a5a394151a84217bed5d71a73e83e3f12d15c920a6a016/volcenginesdk_flink20250101-5.0.54-py2.py3-none-any.whl", hash = "sha256:a6766895b8a1be74f12a8a9c913713f67b7e7f8a485a25be5c0a921fa25ff35d", size = 116320, upload-time = "2026-10-22T08:35:25.22Z" },
+]
+
+[[package]]
+name = "volcenginesdk-fwcenter"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/e3/88/4472eee9c76be4604ee08a221696954d08ce15fb10ed8633344a91a2109c/volcenginesdk_fwcenter-5.0.54-py2.py3-none-any.whl", hash = "sha256:d70b35ce26d550d32d1fd8bbe294b790240620e4ce63023f56c53b93f8fe5658", size = 339865, upload-time = "2026-10-22T08:35:33.108Z" },
+]
+
+[[package]]
+name = "volcenginesdk-ga"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/c4/8c/730d59aa3ae671457372ae1acf107015c1ee38a8dfc7696f992d96bf0d0d/volcenginesdk_ga-5.0.54-py2.py3-none-any.whl", hash = "sha256:a39fddf2cb73d6c80fba48a4adb3fd19862c4ebd7bcad976addd5961b35f09d0", size = 372698, upload-time = "2026-10-22T08:35:40.578Z" },
+]
+
+[[package]]
+name = "volcenginesdk-graph"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/c3/1d/1b4feb014957c239b0998ed6411032f203bed2f1fc816aa750e9709719e5/volcenginesdk_graph-5.0.54-py2.py3-none-any.whl", hash = "sha256:51563721004e3829345c74cf9727c2d25ce5e18a4222c2f6587291c258664ca7", size = 345123, upload-time = "2026-10-22T08:35:48.57Z" },
+]
+
+[[package]]
+name = "volcenginesdk-graph20250815"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/12/b4/3a7992785c19b0acec377f5ad746c0991b630bee8d785f31270a495677b2/volcenginesdk_graph20250815-5.0.54-py2.py3-none-any.whl", hash = "sha256:496006129a75b45f067f7bd071d44397eddd8f350148c2a1fe4f0ae231d8cee1", size = 52218, upload-time = "2026-10-22T08:35:54.644Z" },
+]
+
+[[package]]
+name = "volcenginesdk-gtm"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/63/03/636764f4c8d501d93744ef23492ea218818c1eb0ed693f8bfd4a4f1ebcc7/volcenginesdk_gtm-5.0.54-py2.py3-none-any.whl", hash = "sha256:2b966351d38f79fc5d0beab80b4c8a7907402bd8565899a857388a605b59c95b", size = 155495, upload-time = "2026-10-22T08:36:00.531Z" },
+]
+
+[[package]]
+name = "volcenginesdk-hbase"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/d8/a4/555476283c739e48d8e6d9b88d3ba6bc3bcaecb2011d7e8f5992e39089d1/volcenginesdk_hbase-5.0.54-py2.py3-none-any.whl", hash = "sha256:77b1fedf533c7cdd3d2b1c769407da69423df57d6deabb7f7f2b08682bf0ae29", size = 91947, upload-time = "2026-10-22T08:36:08.055Z" },
+]
+
+[[package]]
+name = "volcenginesdk-httpdns"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/56/12/f8e8ba224278dcc07f5fa81e9574546dfd9a719dde41bb6869d1d9c37b7b/volcenginesdk_httpdns-5.0.54-py2.py3-none-any.whl", hash = "sha256:f4450aacb89dbd31bcf23dd13daec712916b3f3d02675d9df0f2d04c9bacb618", size = 52150, upload-time = "2026-10-22T08:36:14.99Z" },
+]
+
+[[package]]
+name = "volcenginesdk-i18nopenapi"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/f4/9b/4fcf5b46ab5ceebb33e9e64003091d9d32ebf7d3006b37f8a19bebbd05a3/volcenginesdk_i18nopenapi-5.0.54-py2.py3-none-any.whl", hash = "sha256:b6587f9690723591354dae5c9a6ffd7cd24f6d0613da5a3bc698275ef3c79513", size = 1001139, upload-time = "2026-10-22T08:36:22.017Z" },
+]
+
+[[package]]
+name = "volcenginesdk-iam"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/e5/6a/82ee26dfb0691d6ec4749d058c1e3dbe9f1a5dd0fa11283c9024a3d66f4f/volcenginesdk_iam-5.0.54-py2.py3-none-any.whl", hash = "sha256:cdf2e14b1890110f2056a0541b4d9f3afcca163614a97e97ad7b8f2b704b6e37", size = 350560, upload-time = "2026-10-22T08:36:28.995Z" },
+]
+
+[[package]]
+name = "volcenginesdk-iam20210801"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/9d/9b/df3b0cdb97657af5a5179a6d20f69b412d5c32a97f6573a9397d3f19e84d/volcenginesdk_iam20210801-5.0.54-py2.py3-none-any.whl", hash = "sha256:a651ba555d1fd61a05cfdcf01f0feaea1d048cecd1b0996b3434d41208785486", size = 52173, upload-time = "2026-10-22T08:36:34.837Z" },
+]
+
+[[package]]
+name = "volcenginesdk-id"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/97/a3/f497c4c97722efce8fda4bbaba3c016bcb824d634cdf27b2aa30f8565d8d/volcenginesdk_id-5.0.54-py2.py3-none-any.whl", hash = "sha256:de5830e997ddd8ba0e7c181f3f3d4b015062537fc71ef9e471c32bf6f813a339", size = 2013120, upload-time = "2026-10-22T08:36:42.102Z" },
+]
+
+[[package]]
+name = "volcenginesdk-inframanager"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/2b/49/55122886d4049c942cf90938cf39b4bcdd3917cba001fdd3b4676f2b58a7/volcenginesdk_inframanager-5.0.54-py2.py3-none-any.whl", hash = "sha256:19af497646cc8255b9de5006871a9c68dd3fab004733282a006a90da88a882c4", size = 242731, upload-time = "2026-10-22T09:44:21.862Z" },
+]
+
+[[package]]
+name = "volcenginesdk-insight"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/26/59/84aafcd8a2c1a67aef575c47a6b710781b9a2a7382510760c5a505452857/volcenginesdk_insight-5.0.54-py2.py3-none-any.whl", hash = "sha256:a1877975211a45d938b6e0d5a7ab5744c9a03fb8cc56adc82ae2f73fa1cc0670", size = 58022, upload-time = "2026-10-22T08:36:54.134Z" },
+]
+
+[[package]]
+name = "volcenginesdk-kafka"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/a4/9e/af6b3b69f689c082e6499d087710797526333cb457d290a08cceecd66fef/volcenginesdk_kafka-5.0.54-py2.py3-none-any.whl", hash = "sha256:e2af307186cba09744f23c9b064051fbd50ab1ec72df800b623dd446a0d5d694", size = 254541, upload-time = "2026-10-22T08:37:02.498Z" },
+]
+
+[[package]]
+name = "volcenginesdk-kms"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/0e/55/0ac2c05df44359c2257cd4b188d70db3a0d119a9f8139a9f8aef517d2491/volcenginesdk_kms-5.0.54-py2.py3-none-any.whl", hash = "sha256:befda94f6f5bac074b14366fa0b0615ce6c2264e1caa142e93b7a83d8eb0696e", size = 300072, upload-time = "2026-10-22T08:37:10.302Z" },
+]
+
+[[package]]
+name = "volcenginesdk-livesaas"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/ab/bb/17c83a57a22b03f31d3c57159811e55ed60dc1987c32661a9b2a50a3f939/volcenginesdk_livesaas-5.0.54-py2.py3-none-any.whl", hash = "sha256:c87373e48214e808be845eaa1e0ecf56efaab1a838ac4891052d963a1bd8b376", size = 561885, upload-time = "2026-10-22T08:37:16.879Z" },
+]
+
+[[package]]
+name = "volcenginesdk-livesaas20230801"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/f0/f8/49d5c2b5f5c0abe2b47c7eca537568e31117e96db2b5b985e7a73a442640/volcenginesdk_livesaas20230801-5.0.54-py2.py3-none-any.whl", hash = "sha256:d46f45dcd2a2537ba94d222602eb6b1ba5c5058a1545c12c66b53f5d928fc253", size = 1271142, upload-time = "2026-10-22T08:37:25.48Z" },
+]
+
+[[package]]
+name = "volcenginesdk-llmscan"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/c8/57/4fdd185101bab47cf981507b306783cee058f1bb4e57a178b98ca4ff91cb/volcenginesdk_llmscan-5.0.54-py2.py3-none-any.whl", hash = "sha256:28e0f6bcf29101527819d5ae0262c740b6a3b4de9678d77255cd26c5d139f42a", size = 174909, upload-time = "2026-10-22T08:37:33.909Z" },
+]
+
+[[package]]
+name = "volcenginesdk-llmshield"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "requests" },
+    { name = "volcenginesdk-core" },
+    { name = "volcenginesdk-sts" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/87/20/8b467cedab7d2fef7feaa0a12b438cab6509bcabbe0630d9f69ba9e13285/volcenginesdk_llmshield-5.0.54-py3-none-any.whl", hash = "sha256:4638425975096e9dd417ddcc250e42fb31c79ddcbc3c6937d071e94429954fed", size = 62434, upload-time = "2026-10-22T08:44:50.753Z" },
+]
+
+[[package]]
+name = "volcenginesdk-mcdn"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/ed/7c/4b478e3c0dfeddef12c9e99d101af880cf1a6e5ce70af128b0fea698a564/volcenginesdk_mcdn-5.0.54-py2.py3-none-any.whl", hash = "sha256:3fd184676bbde4d90547a427a64a2eb46242c872e6aceb58e7cfd91c0fa0166c", size = 270184, upload-time = "2026-10-22T08:37:40.023Z" },
+]
+
+[[package]]
+name = "volcenginesdk-mcs"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/27/7d/623837b3b59c4a527948eebd3cb860723b1f5124a59ea568dd2d0511dcfe/volcenginesdk_mcs-5.0.54-py2.py3-none-any.whl", hash = "sha256:f9992bfd14ddf3ef8e4ed2dbc0ab0efcdbeb57fe82487e037fc079f4d97d3e1c", size = 164256, upload-time = "2026-10-22T08:37:48.53Z" },
+]
+
+[[package]]
+name = "volcenginesdk-mem0"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/ca/c3/915bd9166ae72de0a3affa33c807954daec1933a5a79d5f8cb71890de403/volcenginesdk_mem0-5.0.54-py2.py3-none-any.whl", hash = "sha256:39bf2be896d0d3072c7d60e913a71c94763b11f6bab42922886005b745bc4dab", size = 67878, upload-time = "2026-10-22T08:37:55.981Z" },
+]
+
+[[package]]
+name = "volcenginesdk-metakms"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/d0/5d/3942c2d5e21a1de533b2c9c134d2a1bdab11e46771bb159841590ea14d20/volcenginesdk_metakms-5.0.54-py2.py3-none-any.whl", hash = "sha256:c1eab17fefa1ab35e1139b6b7fec85e30e38ceca6924f9c71d151a6de1af70fa", size = 35608, upload-time = "2026-10-22T08:38:01.372Z" },
+]
+
+[[package]]
+name = "volcenginesdk-milvus"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/47/a8/aa016156f2bdecf248185c56d52fa17329f6450c3ac26c94a059773794e0/volcenginesdk_milvus-5.0.54-py2.py3-none-any.whl", hash = "sha256:30ae7567f46697f9ac3eadc65ba758c3194fb4228a4881ab4ff6bf0078a3bbd2", size = 235417, upload-time = "2026-10-22T08:38:08.281Z" },
+]
+
+[[package]]
+name = "volcenginesdk-mlplatform20240701"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/ae/f7/a0ce196882a5808063864ba36054fb265ce8adedfcfcf8d725f4956cb256/volcenginesdk_mlplatform20240701-5.0.54-py2.py3-none-any.whl", hash = "sha256:c22eb0ff05232087b5107c5d7fea5818f9942729dd3a6d13f6316271715d97d9", size = 1326890, upload-time = "2026-10-22T08:38:14.973Z" },
+]
+
+[[package]]
+name = "volcenginesdk-mongodb"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/88/56/7e811b27ccc3a38c34a38610afca75d290d2bb830c2b74d7630475ad83d2/volcenginesdk_mongodb-5.0.54-py2.py3-none-any.whl", hash = "sha256:444fedf8fa1298d74c718581de8debb4291c912eea09ebeb22f1c6d2ecc1ad7c", size = 223732, upload-time = "2026-10-22T08:38:23.002Z" },
+]
+
+[[package]]
+name = "volcenginesdk-na"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/b7/64/5404ff41a4b8be96ad887e870e5a3b866d2cea2b12df26d45d8a7d584d87/volcenginesdk_na-5.0.54-py2.py3-none-any.whl", hash = "sha256:a7292d7c375dec8c54a35ae898b5b738de789edfd26ff27d65432cd358c36f60", size = 64741, upload-time = "2026-10-22T08:38:29.083Z" },
+]
+
+[[package]]
+name = "volcenginesdk-natgateway"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/4a/b8/0ac636d6b786889d8a73f951c1ced4392e4ffd3354e38280ee9291d67501/volcenginesdk_natgateway-5.0.54-py2.py3-none-any.whl", hash = "sha256:a01ce8fb524f8485417c4ebee3b2d2719eae4634349dcf089fcac178279982e2", size = 130687, upload-time = "2026-10-22T08:38:35.416Z" },
+]
+
+[[package]]
+name = "volcenginesdk-nta"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/e6/35/2e019f19a99be8dee326c8d70c55867a04533239d603bce445b22597fdcf/volcenginesdk_nta-5.0.54-py2.py3-none-any.whl", hash = "sha256:32cc6d0884b77c52011a4be21dc5f09dba8ae422c10e99ca31bd6664b3e10c6c", size = 14247, upload-time = "2026-10-22T08:38:41.851Z" },
+]
+
+[[package]]
+name = "volcenginesdk-organization"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/1c/c8/d3d07547b7524383b82d01e01ff772fb0236f9b6edda968d6dfef956a040/volcenginesdk_organization-5.0.54-py2.py3-none-any.whl", hash = "sha256:2d66bbb129fab607a13ddc4987e4105f6488f8b6a282c5bc66e26f5c65139335", size = 207467, upload-time = "2026-10-22T08:38:49.677Z" },
+]
+
+[[package]]
+name = "volcenginesdk-origindefence"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/3e/3d/59c20f6885c42005266a53677dfcd0e5531507b95a20f28cbf0ee2e91522/volcenginesdk_origindefence-5.0.54-py2.py3-none-any.whl", hash = "sha256:4f5e61a976dd48ad0b2456d18feb47c8f068911dbdfdeed5da9ceb0ac5c8d41d", size = 19889, upload-time = "2026-10-22T08:38:55.349Z" },
+]
+
+[[package]]
+name = "volcenginesdk-partner"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/13/9f/ab444dcc3aec404b1059168ed73ced00d526a133c241a1651730906d26d7/volcenginesdk_partner-5.0.54-py2.py3-none-any.whl", hash = "sha256:498f3c734154e0e29b51d69f7828865e8e7831c34326ffa96fb7869b03aaf508", size = 44135, upload-time = "2026-10-22T08:39:00.86Z" },
+]
+
+[[package]]
+name = "volcenginesdk-pca"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/42/6b/254f79e32f6f6571d2b2d9ae6bd8a9a2aade2862de2e7466e2af8e484f44/volcenginesdk_pca-5.0.54-py2.py3-none-any.whl", hash = "sha256:f42a15283c08a4252fe8912ee0e0f0564cfd7eda7025da9f872274cccd2bb75c", size = 28122, upload-time = "2026-10-22T08:39:06.778Z" },
+]
+
+[[package]]
+name = "volcenginesdk-pca20251001"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/5a/ca/0a2d2cea74bbc337ffd0bcd3d4328630a2f6ee63365b51240bb4b1b2b51d/volcenginesdk_pca20251001-5.0.54-py2.py3-none-any.whl", hash = "sha256:040efcb609f6540092d1080a515d42199e9bfb6fd15f823767c3c3bd8273d07c", size = 231855, upload-time = "2026-10-22T08:39:12.784Z" },
+]
+
+[[package]]
+name = "volcenginesdk-privatelink"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/25/36/ec49e911949d18169132b22d0b89f125b39e72da83247a8f4e94a1ec9e15/volcenginesdk_privatelink-5.0.54-py2.py3-none-any.whl", hash = "sha256:7caf7e8a0864e2286ed3c3982223b0281e9c1eed896e7fbd3578c7ee2fa21794", size = 278113, upload-time = "2026-10-22T08:39:19.57Z" },
+]
+
+[[package]]
+name = "volcenginesdk-privatezone"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/db/47/78101e9d30238a1b2222953a37df69f2d7b6b78986168e216bf9a24f7095/volcenginesdk_privatezone-5.0.54-py2.py3-none-any.whl", hash = "sha256:dd739b9a383fa20bae769ca5161c5050b7aa86ec69bcd701bd541b624688f2bb", size = 262355, upload-time = "2026-10-22T08:39:25.589Z" },
+]
+
+[[package]]
+name = "volcenginesdk-quota"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/e5/47/4fd0428f2f5930695144eed22a1efa8549adabaafc5f2f5beb0f65ef2602/volcenginesdk_quota-5.0.54-py2.py3-none-any.whl", hash = "sha256:e0f8d08e59724929c4c1e9f5f4faa0b0e6fea653a52b3a0ad8e4785c98da8e99", size = 125949, upload-time = "2026-10-22T08:39:31.968Z" },
+]
+
+[[package]]
+name = "volcenginesdk-rabbitmq"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/57/1c/20b3c64bf14272d51fd8c496b2ea6f15d1b17334a292c03e934274f76a8b/volcenginesdk_rabbitmq-5.0.54-py2.py3-none-any.whl", hash = "sha256:80b892d35caecc24d803c3ae6a4a81509fb5c38718c231a6e49d152dfbf20bbd", size = 122169, upload-time = "2026-10-22T08:39:37.958Z" },
+]
+
+[[package]]
+name = "volcenginesdk-rcs5g"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/71/a3/b0d30befaa48f69b6259d691491c417f69997c484385750563464f4c172c/volcenginesdk_rcs5g-5.0.54-py2.py3-none-any.whl", hash = "sha256:85b8f5069f2450b6014eff9300fd03a221efd8ee6c2c2534df718a4f1ca8c39d", size = 19755, upload-time = "2026-10-22T08:39:44.085Z" },
+]
+
+[[package]]
+name = "volcenginesdk-rdsmssql"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/11/dc/10e021f5dfec726ea456bdace2e8ec87eb77f9aabc657cc42710c607c694/volcenginesdk_rdsmssql-5.0.54-py2.py3-none-any.whl", hash = "sha256:b47d7e9c6dad451d2329fafcdfccb8215eb374a9dc248e085e8ee2fd9732f0b2", size = 219130, upload-time = "2026-10-22T08:39:50.197Z" },
+]
+
+[[package]]
+name = "volcenginesdk-rdsmysql"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/80/13/11e726b60eb35a7e123b1a9d5cae5564505c586add512c6eff5769ec4f5c/volcenginesdk_rdsmysql-5.0.54-py2.py3-none-any.whl", hash = "sha256:e62fa26a14bdd3bfe8a4c7b2fa2845bd2d364a98a4836033b73050cc9e943542", size = 195691, upload-time = "2026-10-22T08:39:56.163Z" },
+]
+
+[[package]]
+name = "volcenginesdk-rdsmysqlv2"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/cd/68/85c8e15d0d4accd7a8050d2d6e53ce4d8f561d5f4342422f0617e12d325f/volcenginesdk_rdsmysqlv2-5.0.54-py2.py3-none-any.whl", hash = "sha256:d04af852cbb7988764148a25c22835b38d2203c9b3d45c28f067180b9babdbf2", size = 870141, upload-time = "2026-10-22T08:40:05.163Z" },
+]
+
+[[package]]
+name = "volcenginesdk-rdspostgresql"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/f2/63/78487f837624f0e0cae98d1de2318cf7ade645d5dabd95d6774e0aef587e/volcenginesdk_rdspostgresql-5.0.54-py2.py3-none-any.whl", hash = "sha256:d1fdd60fdc55e1839838e040694fd0fbc27a338d34dda7ebc86f7c3bffdfe5d1", size = 442349, upload-time = "2026-10-22T08:40:13.54Z" },
+]
+
+[[package]]
+name = "volcenginesdk-redis"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/e0/9f/ac6c39172ee2adb1eb2cdf2b02d43955121aed97d7a0428cf208d0a842f6/volcenginesdk_redis-5.0.54-py2.py3-none-any.whl", hash = "sha256:dd76df2f3e7ae8621296bab90b2c6be5321e36727b2204753bbfd21ceea879ef", size = 482024, upload-time = "2026-10-22T08:40:20.99Z" },
+]
+
+[[package]]
+name = "volcenginesdk-resourcecenter"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/c9/28/d81315f65ef2c4f4896e70f63b5573e2ca283e0b707f1275c5dc94189b71/volcenginesdk_resourcecenter-5.0.54-py2.py3-none-any.whl", hash = "sha256:017ecccdb7268722efaa8cc12ae7c415f820c10c57bedf6d43123f5408c867cf", size = 121789, upload-time = "2026-10-22T08:40:28.269Z" },
+]
+
+[[package]]
+name = "volcenginesdk-resourceshare"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/7e/f6/a8ad7b33defe0a6a9a051fd65cd92419bc2d7406a76125751a838dbdd2fc/volcenginesdk_resourceshare-5.0.54-py2.py3-none-any.whl", hash = "sha256:84ff21ff0afe9ae4a063c4f8003d860549f5406dc8685311efd86d7a224ecce1", size = 98242, upload-time = "2026-10-22T08:40:34.673Z" },
+]
+
+[[package]]
+name = "volcenginesdk-rocketmq"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/2b/7e/149a90ac36b6dfce4f3e5b9f0bd9bbe5baeab9951bca2cce1c1917fd76e7/volcenginesdk_rocketmq-5.0.54-py2.py3-none-any.whl", hash = "sha256:27717baa277ccb0e8c150dedc22c39c594699a005f7a20f7bdc81d1d34b8077b", size = 343824, upload-time = "2026-10-22T08:40:41.078Z" },
+]
+
+[[package]]
+name = "volcenginesdk-secagent"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/07/bb/71c4ec117656316f725c8b3f2ddc62e70af8da77ffc4f097f994eb262715/volcenginesdk_secagent-5.0.54-py2.py3-none-any.whl", hash = "sha256:4e3f786d6427aa64c5777e82fd7fcce3e40ca81da86b1cdf97818538e02891e0", size = 80636, upload-time = "2026-10-22T08:40:47.364Z" },
+]
+
+[[package]]
+name = "volcenginesdk-seccenter"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/d5/69/348363d81126884c07b1482cf148166171f1c421f3307eb8f1fc810ce96a/volcenginesdk_seccenter-5.0.54-py2.py3-none-any.whl", hash = "sha256:67c4fd11814ed8927d45a878719a724fbb3eb6181d703c923065e8e92b9c8b4d", size = 22783, upload-time = "2026-10-22T08:40:56.412Z" },
+]
+
+[[package]]
+name = "volcenginesdk-seccenter20240508"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/53/e1/6b10f7980c9567071f08f19b223c9d6519f72e53d6185ec088c8c9172eb6/volcenginesdk_seccenter20240508-5.0.54-py2.py3-none-any.whl", hash = "sha256:b1d48eb13ba2c7a22c88bfa9def2cf500c7b48afaa3c66ca166473300b73b733", size = 2669122, upload-time = "2026-10-22T08:41:04.52Z" },
+]
+
+[[package]]
+name = "volcenginesdk-smc"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/c3/00/94a3bc98bcdc04de7ac7d1f85d99a43251411da801108740522378c0f56d/volcenginesdk_smc-5.0.54-py2.py3-none-any.whl", hash = "sha256:643766ac90b342b4f9b7f0b3dbc3ea79e5840494a47352a077a51fab536f09b9", size = 121986, upload-time = "2026-10-22T08:41:11.238Z" },
+]
+
+[[package]]
+name = "volcenginesdk-spark"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/b7/f6/64896c4ac5e35b83ed9f530d3bf91d47691098f19a411672c0953a3bdd35/volcenginesdk_spark-5.0.54-py2.py3-none-any.whl", hash = "sha256:add02861372c81f6eb00d821c2082a32d7113d68e0b18098fef58c6a7b4f1f5c", size = 109199, upload-time = "2026-10-22T08:41:17.601Z" },
+]
+
+[[package]]
+name = "volcenginesdk-speechsaasprod"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/0b/18/a5e7bf99388a4895afff7c281afe40126d09e9a189265240f38a65f23719/volcenginesdk_speechsaasprod-5.0.54-py2.py3-none-any.whl", hash = "sha256:930a02a96db4f45f485efcc09483d8b4eb6fff8c5ab952bc17623032e0f55165", size = 105135, upload-time = "2026-10-22T08:41:25.517Z" },
+]
+
+[[package]]
+name = "volcenginesdk-speechsaasprod20250521"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/99/4c/cc7a134b4e500ecbdd8e5d6644439e59f96c7cb94d8aee07f7e4c4e4a162/volcenginesdk_speechsaasprod20250521-5.0.54-py2.py3-none-any.whl", hash = "sha256:b4fce3022309723991ff463a2968e63327106fe215e2b35573a5cf5fc9c2ca42", size = 53476, upload-time = "2026-10-22T08:41:31.996Z" },
+]
+
+[[package]]
+name = "volcenginesdk-sqs"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/fb/5a/a91709b0357dfc09e315cd04f2d6ba843572e0cf663cd97469c1371e99d5/volcenginesdk_sqs-5.0.54-py2.py3-none-any.whl", hash = "sha256:567ea691036c97bc7a14e77ad1eaed4847303b9a1e30cb3af182829d7693b8aa", size = 34867, upload-time = "2026-10-22T08:41:37.836Z" },
+]
+
+[[package]]
+name = "volcenginesdk-storageebs"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/d2/c7/c1c8d6cdd68e7e1d26be5bc8109bacac6222816953ce5de92c4444a9ba3f/volcenginesdk_storageebs-5.0.54-py2.py3-none-any.whl", hash = "sha256:58d0eda0798a792f018cd00283ff05c6c94268197696255c6a5ff58993daf757", size = 208199, upload-time = "2026-10-22T08:41:45.442Z" },
+]
+
+[[package]]
+name = "volcenginesdk-sts"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/cd/24/9f578854203c800879f80132ee85549245f4e94f1955ca9d712b54292055/volcenginesdk_sts-5.0.54-py2.py3-none-any.whl", hash = "sha256:6da2fb1dcfa1f20941d30e9464aab824c3ab88b28e336dcbaa8d5d55acc4e3d8", size = 18851, upload-time = "2026-10-22T08:41:53.418Z" },
+]
+
+[[package]]
+name = "volcenginesdk-tag"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/63/11/334b701041a4c752ee5b0f32c6ba3054b1d2ca1da1390a43aa34aae30e4c/volcenginesdk_tag-5.0.54-py2.py3-none-any.whl", hash = "sha256:8c7c5bbb3b5fd2ca9070c0d08140866182fccfa1941e65c5abf56f528b59defc", size = 52413, upload-time = "2026-10-22T08:41:59.294Z" },
+]
+
+[[package]]
+name = "volcenginesdk-tidb"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/c6/df/7f32f5ea560b16fd0ccc77ec02b38f57e113d396aebb7f54ed916ec729b0/volcenginesdk_tidb-5.0.54-py2.py3-none-any.whl", hash = "sha256:20f0c9b69d48a37c450e1fc43c8235dc2e0222a8144d38a7bd18e5260d422efb", size = 1155860, upload-time = "2026-10-22T08:42:07.217Z" },
+]
+
+[[package]]
+name = "volcenginesdk-tis"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/7c/81/c62a9c70927814324d551d716ea66e361fd78777151aaf1a98622aa5fdc7/volcenginesdk_tis-5.0.54-py2.py3-none-any.whl", hash = "sha256:cd0eaada96fc345bbdc11eee79f69eb223057cf243ce8a75652ef6888ac0699b", size = 80125, upload-time = "2026-10-22T08:42:16.54Z" },
+]
+
+[[package]]
+name = "volcenginesdk-transitrouter"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/db/03/15cebaa39dea29fabf825324b506f99a876085a08a9eca7333ac160ac672/volcenginesdk_transitrouter-5.0.54-py2.py3-none-any.whl", hash = "sha256:9c805cd21bde8527f748eacfe75e44883c3a5375ea5269c79042a0ca12ce471e", size = 488195, upload-time = "2026-10-22T08:42:23.014Z" },
+]
+
+[[package]]
+name = "volcenginesdk-translate20250301"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/a0/c0/c90d807f493e9bfb16b3fec2aa18af92ab4ced27a51818f6061bbe624ab7/volcenginesdk_translate20250301-5.0.54-py2.py3-none-any.whl", hash = "sha256:df219e35d1e500826e2cf3f90ad5956c4b58282e0ae3bbf8a7fe897197a6cc61", size = 35789, upload-time = "2026-10-22T08:42:34.741Z" },
+]
+
+[[package]]
+name = "volcenginesdk-vedbm"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/66/4a/24db8baf76dc2e5a36c3501b9529f38ae6a40744ad66398fa21d03c0c3a5/volcenginesdk_vedbm-5.0.54-py2.py3-none-any.whl", hash = "sha256:4da4c00038528fcc7d863c4efe6f9b04fc71ba7654186925d748329768032dc1", size = 346864, upload-time = "2026-10-22T08:42:42.589Z" },
+]
+
+[[package]]
+name = "volcenginesdk-veenedge"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/43/4f/5038240f3190cd76861b11defcd9904bcddfdc2c8bbf7e045b7d1df52698/volcenginesdk_veenedge-5.0.54-py2.py3-none-any.whl", hash = "sha256:ea3eb3adfc285376614d292e7850e4c367ffeabc9e593424892b83b43e148939", size = 1182475, upload-time = "2026-10-22T08:42:49.449Z" },
+]
+
+[[package]]
+name = "volcenginesdk-vefaas"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/6f/b4/bc940333040aeb11c39e7bf2a66fee9a1a33af05fcf0a88f3481ab84a2bd/volcenginesdk_vefaas-5.0.54-py2.py3-none-any.whl", hash = "sha256:1b1f1778e01a5bacd6dbe1c06b772c9b8cdb3997c1068d6b1f78cf5e32bb187b", size = 632915, upload-time = "2026-10-22T08:42:56.295Z" },
+]
+
+[[package]]
+name = "volcenginesdk-vefaasdev"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/38/bd/724ae0d1a34d64a4053ef0c4c0f97876df65c880754071893d25b35b9795/volcenginesdk_vefaasdev-5.0.54-py2.py3-none-any.whl", hash = "sha256:bfd28750bbc2d43d2e3f27d4995dacbdc9e893e8b5ab53fd813b32c4267da5a5", size = 285804, upload-time = "2026-10-22T08:43:02.663Z" },
+]
+
+[[package]]
+name = "volcenginesdk-veiapi"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/d5/08/cd2858e2f144b82004e1f3d3a8a15d4843527ab3dbb3bc6ca299b5273742/volcenginesdk_veiapi-5.0.54-py2.py3-none-any.whl", hash = "sha256:3c572030a9ca8b8a42579c637fc701282f4ac1b94295a506ae2675910a8b3a8c", size = 504749, upload-time = "2026-10-22T08:43:10.939Z" },
+]
+
+[[package]]
+name = "volcenginesdk-vepfs"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/3e/ac/5245779cd017231186046c48e0731b1ff8fdb89f43836c8f252127c4e98d/volcenginesdk_vepfs-5.0.54-py2.py3-none-any.whl", hash = "sha256:0dccfc31c6d105349c30f82dc4ab96321fc1afb2f0ba5246b335f2f337901201", size = 334076, upload-time = "2026-10-22T08:43:18.981Z" },
+]
+
+[[package]]
+name = "volcenginesdk-vikingdb"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/60/f7/bb062d1b703fa85413aedb5fdb576c76eab615039c763ca81fc7095bfa18/volcenginesdk_vikingdb-5.0.54-py2.py3-none-any.whl", hash = "sha256:b3958c14816ad5bac9789fc87c59f334d702dd2c8647d5144ede8ebc5e540518", size = 195474, upload-time = "2026-10-22T08:43:25.137Z" },
+]
+
+[[package]]
+name = "volcenginesdk-vke"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/c8/51/61785490809969774240253445d7c0489ed79b71d1cd22ca125ef24e05b1/volcenginesdk_vke-5.0.54-py2.py3-none-any.whl", hash = "sha256:9da26fb166c96b0454804c781dfb10c66165da7ba94de59834b41e362316c8ab", size = 654001, upload-time = "2026-10-22T08:43:33.145Z" },
+]
+
+[[package]]
+name = "volcenginesdk-vmp"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/96/f7/e03ee265cba08b83827516748bebc5209af15a226de0a4fe253b6c10d960/volcenginesdk_vmp-5.0.54-py2.py3-none-any.whl", hash = "sha256:934142e78813def88ff92726f5e58079f79894d04fb938b10dc31502ba5f3333", size = 632162, upload-time = "2026-10-22T08:43:41.544Z" },
+]
+
+[[package]]
+name = "volcenginesdk-vms"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/10/65/25a52a0bdade100cff9dcba6d6a132bd49fc24c1f19d8305053cb12bd836/volcenginesdk_vms-5.0.54-py2.py3-none-any.whl", hash = "sha256:6763ca6dc5a57491ae8c4aad064a880f87a9e9fbb0af43aa18e59f615501f707", size = 211534, upload-time = "2026-10-22T08:43:48.321Z" },
+]
+
+[[package]]
+name = "volcenginesdk-vod20250101"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/80/e1/7a008ae75482b5e107ee15127a6d5fd45285f4acd165c993a42b0aecfe30/volcenginesdk_vod20250101-5.0.54-py2.py3-none-any.whl", hash = "sha256:c5d822f5a9023051f89153d42c4ceb38a8d2ec9f79e393258e8376edf6f66796", size = 639847, upload-time = "2026-10-22T08:43:54.993Z" },
+]
+
+[[package]]
+name = "volcenginesdk-vod20260101"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/7a/4d/7c24df0fbfb925f5a2ebc506881404fa8e1102799eed059273cf270e2be9/volcenginesdk_vod20260101-5.0.54-py2.py3-none-any.whl", hash = "sha256:88136e916ec053cbc6d57b954f4287b0f2c99466e5b52f089b4cd64e9a64ae8e", size = 880195, upload-time = "2026-10-22T08:44:03.966Z" },
+]
+
+[[package]]
+name = "volcenginesdk-volcobserve"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/8f/22/f73ae1706899ca16ef4a495fb64ee99b35f86207dd31315dd41742f93067/volcenginesdk_volcobserve-5.0.54-py2.py3-none-any.whl", hash = "sha256:011d5dd4765c5f5f1c02c8fa7b533b9a2e6cf34295580a61c73be7e66ff0ce26", size = 483856, upload-time = "2026-10-22T08:44:10.919Z" },
+]
+
+[[package]]
+name = "volcenginesdk-volcsms"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/c4/f9/09d99f3d152d99ff31529431b1f7f5732fe26a8ccc5e7b8d48f37eb2a3ef/volcenginesdk_volcsms-5.0.54-py2.py3-none-any.whl", hash = "sha256:490a42878727e37df6f528bba187abc64fe599ab8a2e5c3e74a6232690f08725", size = 95699, upload-time = "2026-10-22T08:44:17.156Z" },
+]
+
+[[package]]
+name = "volcenginesdk-vpc"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/f8/44/36678dcc20fe8c88047e950eaad0cfc32b9da16481c89572d46a094e2a14/volcenginesdk_vpc-5.0.54-py2.py3-none-any.whl", hash = "sha256:6a3e515a58428935a5189c11574887cf652524000dbcb86d3189d34eeb461ca1", size = 922442, upload-time = "2026-10-22T08:44:24.365Z" },
+]
+
+[[package]]
+name = "volcenginesdk-vpn"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/80/63/41dbbc3208d78dd44d09dbbcf277602416edf64e9de50865946762d3aedd/volcenginesdk_vpn-5.0.54-py2.py3-none-any.whl", hash = "sha256:0c7690983d14d28e07759c7ecbffcb117d253eea6c2260e727ee70b5561d5bb1", size = 235646, upload-time = "2026-10-22T08:44:37.465Z" },
+]
+
+[[package]]
+name = "volcenginesdk-waf"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-core" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/49/e8/a4cb2d1ea7ca133f6729c542bec08c38cb31c9e486abe0621c258cb6c404/volcenginesdk_waf-5.0.54-py2.py3-none-any.whl", hash = "sha256:ca18430fcec18a7df8f8360fe16852070f9dde821ef8f791c61d4e3d9c549c64", size = 631820, upload-time = "2026-10-22T08:44:44.681Z" },
+]
+
+[[package]]
+name = "volcenginesdk-wafruntime"
+version = "5.0.54"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "six" },
+    { name = "volcenginesdk-waf" },
+]
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/f8/93/7df808c0286faf1e728af357f9151139fae6217149a45cc452d2d7252edd/volcenginesdk_wafruntime-5.0.54-py2.py3-none-any.whl", hash = "sha256:eaebaf6a6d097e46d6cecd112f20e0ab79342ca3fb3f009740ca6d578c8de724", size = 9118, upload-time = "2026-10-22T08:44:56.382Z" },
+]
+
+[[package]]
+name = "wcmatch"
+version = "11.2"
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
+dependencies = [
+    { name = "bracex" },
+]
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/bd/07/b7a9162a804bc0f7d03fe84c93e374d3e1c4d828043d5f9b797f7d4e30e0/wcmatch-11.2.tar.gz", hash = "sha256:1605bde546fbde4c063628c7d89eda486909fd4337e51d73a873987fbcb2554c", size = 134939, upload-time = "2026-10-22T00:37:57.622Z" }
+wheels = [
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/34/96/b6cebd4bd75320743a291fed494c79f07c01b58fa9b187d12aeb5110f002/wcmatch-11.2-py3-none-any.whl", hash = "sha256:952bab83c75c233836007a69550a3a8753cf06964c1eb3b84ff11ad5bff1c272", size = 44361, upload-time = "2026-10-22T00:37:56.293Z" },
 ]
 
 [[package]]
