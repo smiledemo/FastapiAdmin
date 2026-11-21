@@ -1,18 +1,21 @@
-
-from abc import ABC, abstractmethod
 import asyncio
+import mimetypes
 import os
+import re
+from abc import ABC, abstractmethod
 from typing import Any
 
-from app.ai_services.ocr_service import parse_document
-from app.core.logger import logger
 from redis.asyncio.client import Redis
-from app.utils.datetime_utils import utc_isoformat
-from app.utils.minio_util import minio_client
+
+from app.ai_services.ocr_service import parse_document
 from app.core.base_schema import AuthSchema
+from app.core.logger import logger
 from app.plugin.module_knowledge.chunking.ragflow_like.presets import ensure_chunk_defaults_in_additional_params
+from app.plugin.module_knowledge.knowledge_base.schemas import FindOutputSchema, FindWindowSchema, SearchOutputSchema, SearchResultSchema
 from app.plugin.module_knowledge.knowledge_file.crud import KnowledgeFilesMapper
 from app.plugin.module_knowledge.utils.kb_utils import is_minio_url, parse_minio_url, prepare_item_metadata, resolve_processing_params, sanitize_processing_params
+from app.utils.datetime_utils import utc_isoformat
+from app.utils.minio_util import minio_client
 
 
 class FileStatus:
@@ -121,6 +124,11 @@ class KnowledgeBase(ABC):
             }
         """
         pass
+
+    @classmethod
+    def get_create_params_config(cls) -> dict[str, Any]:
+        """返回类型专属的创建参数定义。"""
+        return {"options": []}
 
     @classmethod
     def validate_additional_params(cls, additional_params: dict | None) -> dict:
@@ -499,3 +507,202 @@ class KnowledgeBase(ABC):
             Updated file metadata
         """
         pass
+    async def get_file_download(self, kb_id: str, file_id: str, variant: str = "original") -> dict:
+        file_meta = await self._load_file_meta(kb_id, file_id)
+        if file_meta.get("is_folder"):
+            raise ValueError("Cannot download a folder")
+        if variant not in {"original", "parsed"}:
+            raise ValueError("Unsupported download variant")
+
+        filename = file_meta.get("filename") or file_meta.get("original_filename") or file_id
+        if variant == "parsed":
+            markdown_file = file_meta.get("markdown_file")
+            if not markdown_file:
+                raise ValueError("文件尚未生成解析结果")
+            return {
+                "filename": f"{filename}.parsed.md",
+                "content": await self._read_minio_bytes(markdown_file),
+                "media_type": "text/markdown; charset=utf-8",
+            }
+
+        original_path = (file_meta.get("minio_url") or file_meta.get("path"))
+        if not original_path:
+            raise ValueError("文件没有可下载的原始内容")
+        media_type = file_meta.get("content_type") or mimetypes.guess_type(filename)[0] or "application/octet-stream"
+        return {
+            "filename": filename,
+            "content": await self._read_minio_bytes(original_path),
+            "media_type": media_type,
+        }
+
+    def _build_open_file_window(self, content: str, *, offset: int = 0, limit: int = 800) -> dict[str, Any]:
+        lines = content.splitlines()
+        total_lines = len(lines)
+        start = min(max(int(offset), 0), total_lines)
+        window_size = min(max(int(limit), 1), 2000)
+        selected = lines[start : start + window_size]
+        end = start + len(selected)
+
+        return {
+            "start_line": start + 1 if selected else 0,
+            "end_line": end,
+            "total_lines": total_lines,
+            "offset": start,
+            "window_size": window_size,
+            "has_more_before": start > 0,
+            "has_more_after": end < total_lines,
+            "next_offset": end if end < total_lines else None,
+            "content": "\n".join(f"{start + idx + 1:6d}\t{line}" for idx, line in enumerate(selected)),
+        }
+
+    @staticmethod
+    def build_search_output(kb_id: str, retrieval_results: Any) -> dict[str, Any] | Any:
+        if not isinstance(retrieval_results, list):
+            return retrieval_results
+
+        results = []
+        for index, chunk in enumerate(retrieval_results):
+            if not isinstance(chunk, dict):
+                continue
+
+            metadata = chunk.get("metadata") if isinstance(chunk.get("metadata"), dict) else {}
+            metadata = {
+                key: value
+                for key, value in metadata.items()
+                if key not in {"filepath", "parsed_path", "path", "markdown_file"}
+            }
+            file_id = metadata.get("file_id") or chunk.get("file_id") or chunk.get("full_doc_id") or ""
+            chunk_id = metadata.get("chunk_id") or chunk.get("chunk_id") or chunk.get("id")
+            chunk_index = metadata.get("chunk_index")
+            if chunk_index is None:
+                chunk_index = chunk.get("chunk_index")
+            if chunk_index is not None:
+                metadata.setdefault("chunk_index", chunk_index)
+            if chunk.get("score") is not None:
+                metadata.setdefault("score", chunk.get("score"))
+            if chunk.get("distance") is not None:
+                metadata.setdefault("distance", chunk.get("distance"))
+
+            results.append(
+                SearchResultSchema(
+                    id=str(chunk_id or f"{file_id}:{index + 1}"),
+                    kb_id=str(kb_id),
+                    file_id=str(file_id or ""),
+                    content=str(chunk.get("content") or ""),
+                    metadata=metadata,
+                )
+            )
+
+        return SearchOutputSchema(kb_id=str(kb_id), results=results).model_dump()
+
+    @staticmethod
+    def _build_find_file_windows(
+        content: str,
+        *,
+        patterns: list[str],
+        use_regex: bool = False,
+        case_sensitive: bool = False,
+        max_windows: int = 5,
+        window_size: int = 80,
+    ) -> dict[str, Any]:
+        patterns = [pattern for pattern in patterns if pattern]
+        if not patterns:
+            raise ValueError("请提供至少一个 pattern")
+
+        lines = content.splitlines()
+        flags = 0 if case_sensitive else re.IGNORECASE
+        if use_regex:
+            matchers = [re.compile(pattern, flags) for pattern in patterns]
+
+            def line_matches(line: str) -> bool:
+                return any(matcher.search(line) for matcher in matchers)
+
+        else:
+            normalized_patterns = patterns if case_sensitive else [pattern.lower() for pattern in patterns]
+
+            def line_matches(line: str) -> bool:
+                haystack = line if case_sensitive else line.lower()
+                return any(pattern in haystack for pattern in normalized_patterns)
+
+        matched_indexes = [index for index, line in enumerate(lines) if line_matches(line)]
+        windows: list[FindWindowSchema] = []
+        covered_until = -1
+        normalized_window_size = min(max(int(window_size), 1), 200)
+        half_window = normalized_window_size // 2
+
+        for matched_index in matched_indexes:
+            if matched_index < covered_until:
+                continue
+            start = max(matched_index - half_window, 0)
+            end = min(start + normalized_window_size, len(lines))
+            start = max(end - normalized_window_size, 0)
+            matched_lines = [index + 1 for index in matched_indexes if start <= index < end]
+            selected = lines[start:end]
+            windows.append(
+                FindWindowSchema(
+                    start_line=start + 1 if selected else 0,
+                    end_line=end,
+                    matched_lines=matched_lines,
+                    content="\n".join(f"{start + idx + 1:6d}\t{line}" for idx, line in enumerate(selected)),
+                )
+            )
+            covered_until = end
+            if len(windows) >= max_windows:
+                break
+
+        return FindOutputSchema(
+            kb_id="",
+            file_id="",
+            semantic=False,
+            match_mode="regex" if use_regex else "keyword",
+            total_matches=len(matched_indexes),
+            windows=windows,
+        ).model_dump(exclude={"kb_id", "file_id"})
+
+    async def open_file_content(self, kb_id: str, file_id: str, offset: int = 0, limit: int = 800) -> dict:
+        """按行窗口打开文件解析后的 Markdown 内容"""
+        try:
+            file_meta = await self._load_file_meta(kb_id, file_id)
+        except ValueError as exc:
+            raise Exception(f"文件不存在: {file_id}") from exc
+        if file_meta.get("is_folder"):
+            raise Exception(f"文件 {file_id} 是文件夹")
+
+        markdown_file = file_meta.get("markdown_file")
+        if not markdown_file:
+            raise Exception(f"文件 {file_id} 没有解析后的 Markdown 内容")
+
+        content = await self._read_markdown_from_minio(markdown_file)
+        return self._build_open_file_window(content, offset=offset, limit=limit)
+
+    async def find_file_content(
+        self,
+        kb_id: str,
+        file_id: str,
+        patterns: list[str],
+        *,
+        use_regex: bool = False,
+        case_sensitive: bool = False,
+        max_windows: int = 5,
+        window_size: int = 80,
+    ) -> dict:
+        try:
+            file_meta = await self._load_file_meta(kb_id, file_id)
+        except ValueError as exc:
+            raise Exception(f"文件不存在: {file_id}") from exc
+        if file_meta.get("is_folder"):
+            raise Exception(f"文件 {file_id} 是文件夹")
+
+        markdown_file = file_meta.get("markdown_file")
+        if not markdown_file:
+            raise Exception(f"文件 {file_id} 没有解析后的 Markdown 内容")
+
+        content = await self._read_markdown_from_minio(markdown_file)
+        return self._build_find_file_windows(
+            content,
+            patterns=patterns,
+            use_regex=use_regex,
+            case_sensitive=case_sensitive,
+            max_windows=max_windows,
+            window_size=window_size,
+        )

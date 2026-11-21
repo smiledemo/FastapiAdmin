@@ -1,0 +1,112 @@
+.agent-manage-page {
+  padding: 20px;
+  color: var(--el-text-color-primary);
+  background: var(--el-bg-color);
+}
+.manage-content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.manage-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.manage-toolbar .el-input {
+  max-width: 320px;
+}
+.manage-stats {
+  color: var(--el-text-color-secondary);
+  margin-bottom: 20px;
+}
+.agent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.agent-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.agent-heading small {
+  display: block;
+  color: var(--el-text-color-secondary);
+  margin-top: 4px;
+}
+.agent-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 18px;
+}
+.agent-grid p {
+  min-height: 40px;
+  overflow-wrap: anywhere;
+}
+.schedules {
+  display: flex;
+  gap: 24px;
+  min-height: 500px;
+}
+.schedule-list {
+  flex: 1;
+  min-width: 300px;
+}
+.schedule-detail {
+  flex: 1.5;
+  min-width: 0;
+  border-left: 1px solid var(--el-border-color);
+  padding-left: 24px;
+}
+.task-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 16px;
+  margin: 8px 0;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  background: var(--el-bg-color);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  flex-wrap: wrap;
+}
+.task-row.selected {
+  border-color: var(--el-color-primary);
+}
+.task-row:disabled {
+  cursor: default;
+}
+.task-row small {
+  color: var(--el-text-color-secondary);
+}
+.schedule-editor {
+  margin-top: 20px;
+}
+.schedule-editor .el-select {
+  width: 100%;
+}
+.manage-toolbar input {
+  background: var(--el-bg-color);
+  color: inherit;
+  border: 1px solid var(--el-border-color);
+  padding: 8px;
+  min-width: 0;
+}
+@media (max-width: 1000px) {
+  .schedules {
+    flex-direction: column;
+  }
+  .schedule-detail {
+    border-left: 0;
+    padding-left: 0;
+  }
+  .manage-toolbar {
+    flex-wrap: wrap;
+  }
+}

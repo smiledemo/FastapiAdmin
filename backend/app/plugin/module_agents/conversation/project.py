@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import String
+from sqlalchemy import String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base_model import MappedBase
@@ -10,6 +10,7 @@ from app.core.base_model import MappedBase
 
 class Project(MappedBase):
     __tablename__ = "projects"
+    __table_args__ = (UniqueConstraint("id", "uid", name="uq_projects_id_uid"),)
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     uid: Mapped[str] = mapped_column(String(64), nullable=False, index=True)

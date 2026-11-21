@@ -5,16 +5,19 @@ import uuid
 from dataclasses import MISSING, dataclass, field, fields
 from typing import Any, get_origin
 
-from app.plugin.module_agents.agent.crud.agent_crud import AgentCRUD
-from app.plugin.module_agents.backends.knowledge_base_backend import resolve_visible_knowledge_bases_for_context
-from app.plugin.module_agents.mcp.service import get_all_mcp_servers, get_enabled_mcp_server_slugs
-from app.plugin.module_agents.skills.runtime import resolve_runtime_skills_for_context
 from app.ai_services.config.options import system_options
 from app.core.logger import logger
-from app.plugin.module_agents.skills.service import list_accessible_skills
+from app.plugin.module_agents.agent.user import AgentUser
+from app.plugin.module_agents.mcp.service import get_all_mcp_servers, get_enabled_mcp_server_slugs
 from app.plugin.module_agents.tool_approval import DEFAULT_TOOL_APPROVAL_MODE
-from app.plugin.module_agents.toolkits.service import get_tool_metadata
 from app.workspace.filesystem import Workspace
+from app.plugin.module_agents.backends.knowledge_base_backend import resolve_visible_knowledge_bases_for_context
+from app.core.database import async_db_session
+from app.plugin.module_agents.agent.user import get_agent_user
+from app.plugin.module_agents.skills.service import list_accessible_skills
+from app.plugin.module_knowledge.runtime import knowledge_base
+from app.plugin.module_agents.toolkits.service import get_tool_metadata
+from app.plugin.module_agents.skills.runtime import resolve_runtime_skills_for_context
 
 WORKSPACE_AGENTS_PROMPT_MAX_BYTES = 64 * 1024
 WORKSPACE_BASE_CONTEXT_FILES = ("AGENTS.md", "USER.md")
@@ -455,7 +458,7 @@ async def resolve_agent_resource_options(
     resource_fields: set[str] | None = None,
     *,
     db,
-    user,
+    user: AgentUser,
 ) -> dict[str, list[dict[str, str]]]:
     fields_to_load = AGENT_RUNTIME_RESOURCE_FIELDS if resource_fields is None else resource_fields
     if not fields_to_load:
@@ -471,7 +474,6 @@ async def resolve_agent_resource_options(
             if tool.get("slug")
         ]
     if "knowledges" in fields_to_load:
-        # from yuxi.knowledge.runtime import knowledge_base
 
         databases = await knowledge_base.get_databases_by_user(user)
         options["knowledges"] = [
@@ -493,6 +495,7 @@ async def resolve_agent_resource_options(
             _resource_option(skill.slug, skill.name, skill.description) for skill in skills if skill.slug
         ]
     if "subagents" in fields_to_load:
+        from app.plugin.module_agents.agent.crud.agent_crud import AgentCRUD
 
         subagents = await AgentCRUD(db).list_visible_subagents(user=user)
         options["subagents"] = [
@@ -506,7 +509,7 @@ async def normalize_agent_context_config(
     context: dict | None,
     *,
     db,
-    user,
+    user: AgentUser,
     context_schema: type[BaseContext] | None = None,
 ) -> dict:
     schema = context_schema or BaseContext
@@ -550,17 +553,14 @@ async def prepare_agent_runtime_context(
     if not uid:
         return context
 
-    from yuxi.repositories.user_repository import UserRepository
-    from yuxi.storage.postgres.manager import pg_manager
-
     await _append_workspace_agent_prompt(context)
 
     resource_fields = AGENT_RUNTIME_RESOURCE_FIELDS
     context_resource_fields = resource_fields | {"preload_skills"}
-    async with pg_manager.get_async_session_context() as db:
+    async with async_db_session() as db:
         if not str(getattr(context, "model", "") or "").strip():
             setattr(context, "model", (await system_options.get(db))["default_model"])
-        user = await UserRepository().get_by_uid_with_db(db, uid)
+        user = await get_agent_user(db, uid)
         if user is None:
             for field_name in context_resource_fields:
                 if hasattr(context, field_name):
@@ -585,6 +585,7 @@ async def prepare_agent_runtime_context(
                 setattr(context, field_name, normalized.get(field_name, []))
 
         await resolve_visible_knowledge_bases_for_context(context)
+
         skill_scope = await resolve_runtime_skills_for_context(context, db=db, user=user)
         setattr(context, "_skill_runtime_snapshot", skill_scope)
         context.skills = skill_scope["context_skills"]

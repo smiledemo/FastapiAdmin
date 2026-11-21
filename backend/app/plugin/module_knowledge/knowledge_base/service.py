@@ -14,7 +14,6 @@ from redis.asyncio.client import Redis
 from sqlalchemy import or_, select
 
 from app.api.v1.module_system.user.model import UserModel
-from app.config.path_conf import BASE_DIR
 from app.core.base_schema import AuthSchema, BatchSetAvailable
 from app.core.database import async_db_session
 from app.core.exceptions import CustomException
@@ -45,12 +44,9 @@ class KnowledgeBasesService:
 
     @staticmethod
     def _milvus_kb() -> MilvusKB:
-        """使用项目统一工作目录创建 Milvus 知识库执行器。
-
-        所有解析、参数更新和索引入口都通过该工厂构造实例，避免调用方遗漏
-        ``work_dir``，也确保连接 alias 的生成依据保持一致。
-        """
-        return MilvusKB(work_dir=str(BASE_DIR / "saves" / "knowledge_base_data" / "milvus_data"))
+        """复用统一运行时中的 Milvus 执行器。"""
+        from app.plugin.module_knowledge.runtime import knowledge_base
+        return knowledge_base.get_instance("milvus")
 
     @classmethod
     async def get_databases_by_uid(cls, uid: str) -> list[KnowledgeBaseSummary]:
@@ -275,13 +271,15 @@ class KnowledgeBasesService:
             raise CustomException(msg=f"Database {kb_id} not found")
         snapshot = serialize_kb_config(kb)
         kb_type = snapshot.get("kb_type") or "milvus"
-        additional_params = MilvusKB.normalize_additional_params(snapshot.get("additional_params"))
+        from app.plugin.module_knowledge.runtime import knowledge_base
+        executor_class = type(knowledge_base.get_instance(kb_type))
+        additional_params = executor_class.normalize_additional_params(snapshot.get("additional_params"))
         additional_params.pop("stats", None)
         return KnowledgeBaseConfig(
             kb_id=kb_id,
             kb_type=kb_type,
             embedding_model_spec=snapshot.get("embedding_model_spec"),
-            query_params=snapshot.get("query_params") or MilvusKB.get_default_query_params(kb_id),
+            query_params=snapshot.get("query_params") or executor_class.get_default_query_params(kb_id),
             additional_params=additional_params,
         )
 
@@ -453,7 +451,7 @@ class KnowledgeBasesService:
         data.kb_id = kb_id
 
         # 初始化检索配置
-        milvus_kb = MilvusKB(work_dir=str(BASE_DIR / "saves" / "knowledge_base_data" / "milvus_data"))
+        milvus_kb = cls._milvus_kb()
         data.query_params = milvus_kb.get_default_query_params(kb_id=kb_id)
         # TODO 查询重排模型，放入检索配置中
         query_options = data.query_params.get("options", {})

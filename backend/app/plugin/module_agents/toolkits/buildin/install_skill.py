@@ -10,14 +10,14 @@ from langgraph.prebuilt.tool_node import ToolRuntime
 from langgraph.types import Command
 from pydantic import BaseModel, Field
 
+from app.core.database import async_db_session
+from app.core.logger import logger
 from app.plugin.module_agents.backends.paths import VIRTUAL_PATH_PREFIX, VIRTUAL_PERSONAL_SKILLS_PATH
 from app.plugin.module_agents.backends.sandbox.backend import ProvisionerSandboxBackend
 from app.plugin.module_agents.backends.sandbox.download import download_sandbox_directory
 from app.plugin.module_agents.skills.remote_install import prepare_remote_skills_batch
 from app.plugin.module_agents.skills.service import _install_personal_skill_dir_sync, enable_personal_skills_for_agent_config, install_personal_skill_dir, is_valid_skill_slug
 from app.plugin.module_agents.toolkits.registry import tool
-from yuxi.storage.postgres.manager import pg_manager
-from app.core.logger import logger
 
 SANDBOX_PATH_HINT = "请使用当前 Project Workdir 下的目录，或 /home/gem/user-data/..."
 
@@ -156,7 +156,7 @@ async def _run_install_task(
                 await preparation.cleanup()
 
         if installed_slugs:
-            async with pg_manager.get_async_session_context() as db:
+            async with async_db_session() as db:
                 config_success = await enable_personal_skills_for_agent_config(
                     db, thread_id=thread_id, uid=uid, skill_slugs=installed_slugs
                 )

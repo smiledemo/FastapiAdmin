@@ -35,7 +35,7 @@ def upgrade() -> None:
         sa.Column("thread_id", sa.String(length=64), nullable=False),
         sa.Column("uid", sa.String(length=64), nullable=False),
         sa.Column("agent_id", sa.String(length=64), nullable=False),
-        sa.Column("project_id", sa.String(length=64), sa.ForeignKey("projects.id"), nullable=False),
+        sa.Column("project_id", sa.String(length=64), nullable=False),
         sa.Column("title", sa.String(length=255), nullable=True),
         sa.Column("status", sa.String(length=20), nullable=False),
         sa.Column("extra_metadata", sa.JSON(), nullable=True),
@@ -46,7 +46,7 @@ def upgrade() -> None:
     op.create_table(
         "messages",
         sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
-        sa.Column("conversation_id", sa.Integer(), sa.ForeignKey("conversations.id"), nullable=False),
+        sa.Column("conversation_id", sa.Integer(), nullable=False),
         sa.Column("role", sa.String(length=20), nullable=False),
         sa.Column("content", sa.Text(), nullable=False),
         sa.Column("message_type", sa.String(length=30), nullable=True),
@@ -71,7 +71,7 @@ def upgrade() -> None:
     op.create_table(
         "subagent_threads",
         sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
-        sa.Column("child_conversation_id", sa.Integer(), sa.ForeignKey("conversations.id"), nullable=False, unique=True),
+        sa.Column("child_conversation_id", sa.Integer(),  nullable=False, unique=True),
     )
     op.create_table(
         "agent_runs",
@@ -86,7 +86,7 @@ def upgrade() -> None:
         sa.Column("channel", sa.String(length=32), nullable=False),
         sa.Column("external_id", sa.String(length=128), nullable=True),
         sa.Column("origin_metadata", sa.JSON(), nullable=False),
-        sa.Column("conversation_id", sa.Integer(), sa.ForeignKey("conversations.id"), nullable=True),
+        sa.Column("conversation_id", sa.Integer(), nullable=True),
         sa.Column("input_message_id", sa.Integer(), nullable=True),
         sa.Column("input_payload", sa.JSON(), nullable=False),
         sa.Column("runtime_cleanup_pending", sa.Boolean(), nullable=False),

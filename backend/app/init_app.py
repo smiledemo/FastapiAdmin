@@ -30,6 +30,13 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[Any, Any]:
     try:
         await InitializeData().init_db()
         logger.info("✅ {}数据库初始化完成", settings.DATABASE_TYPE)
+        from app.core.database import async_db_session
+        from app.plugin.module_agents.mcp.service import ensure_builtin_mcp_servers_in_db
+        from app.plugin.module_agents.skills.service import init_builtin_skills
+        await ensure_builtin_mcp_servers_in_db()
+        async with async_db_session() as session:
+            await init_builtin_skills(session)
+        logger.info("✅ 内置 MCP 与技能同步完成")
         await import_modules_async(modules=settings.EVENT_LIST, desc="全局事件", app=app, status=True)
         logger.info("✅ 全局事件模块加载完成")
         await ParamsService.init_cache(redis=app.state.redis)
@@ -72,6 +79,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[Any, Any]:
         await import_modules_async(modules=settings.EVENT_LIST, desc="全局事件", app=app, status=False)
         logger.info("✅ 全局事件模块卸载完成")
         from app.core.database import async_engine
+        from app.plugin.module_agents.checkpoint import close_checkpointer
+        await close_checkpointer()
         await async_engine.dispose()
         logger.info("✅ 数据库引擎连接池已释放")
         console_end()

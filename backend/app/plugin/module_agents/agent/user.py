@@ -37,3 +37,21 @@ def to_agent_user(user: UserModel) -> AgentUser:
         role = "admin" if admin_role else "user"
 
     return AgentUser(uid=str(user.id), role=role, department_id=user.dept_id)
+
+
+async def get_agent_user(db, uid: str) -> AgentUser | None:
+    """按系统主键读取有效用户并转换为 Agent 用户快照。"""
+    from sqlalchemy import select
+
+    from app.api.v1.module_system.user.model import UserModel
+
+    normalized_uid = str(uid or "").strip()
+    if not normalized_uid.isdecimal():
+        return None
+    result = await db.execute(select(UserModel).where(
+        UserModel.id == int(normalized_uid),
+        UserModel.is_deleted.is_(False),
+        UserModel.status == 0,
+    ))
+    user = result.scalar_one_or_none()
+    return to_agent_user(user) if user is not None else None

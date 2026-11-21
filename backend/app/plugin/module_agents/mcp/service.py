@@ -104,19 +104,19 @@ async def ensure_builtin_mcp_servers_in_db() -> None:
         result = await session.execute(
             select(MCPServer).where(
                 MCPServer.transport.not_in(_SUPPORTED_TRANSPORTS),
-                MCPServer.enabled == 1,
+                MCPServer.enabled.is_(True),
             )
         )
         for server in result.scalars().all():
-            server.enabled = 0
-            server.updated_by = "system"
+            server.enabled = False
+            server.updated_id = None
             clear_mcp_server_tools_cache(server.slug)
             any_changed = True
             logger.warning(f"Disabled unsupported MCP server '{server.slug}'")
 
         for slug in _RETIRED_BUILTIN_MCP_SERVER_SLUGS:
             result = await session.execute(
-                select(MCPServer).filter(MCPServer.slug == slug, MCPServer.created_by == "system")
+                select(MCPServer).filter(MCPServer.slug == slug, MCPServer.created_id.is_(None))
             )
             retired = result.scalar_one_or_none()
             if retired:
@@ -141,9 +141,9 @@ async def ensure_builtin_mcp_servers_in_db() -> None:
                         sse_read_timeout=config.get("sse_read_timeout"),
                         tags=config.get("tags"),
                         icon=config.get("icon"),
-                        enabled=0,
-                        created_by="system",
-                        updated_by="system",
+                        enabled=False,
+                        created_id=None,
+                        updated_id=None,
                     )
                 )
                 any_changed = True
@@ -156,11 +156,8 @@ async def ensure_builtin_mcp_servers_in_db() -> None:
                 if getattr(existing, field) != next_value:
                     setattr(existing, field, next_value)
                     server_changed = True
-            if existing.created_by != "system":
-                existing.created_by = "system"
-                server_changed = True
             if server_changed:
-                existing.updated_by = "system"
+                existing.updated_id = None
                 any_changed = True
 
         if any_changed:
@@ -201,7 +198,7 @@ async def _load_enabled_mcp_server_configs(
     """Load enabled MCP server configs directly from the database."""
     if db is not None:
         stmt = select(MCPServer).where(
-            MCPServer.enabled == 1,
+            MCPServer.enabled.is_(True),
             MCPServer.transport.in_(_SUPPORTED_TRANSPORTS),
         )
         if names:
@@ -225,7 +222,7 @@ async def get_enabled_mcp_server_slugs(*, db: AsyncSession | None = None) -> lis
     if db is not None:
         result = await db.execute(
             select(MCPServer.slug).where(
-                MCPServer.enabled == 1,
+                MCPServer.enabled.is_(True),
                 MCPServer.transport.in_(_SUPPORTED_TRANSPORTS),
             )
         )
@@ -410,7 +407,7 @@ async def create_mcp_server(
     sse_read_timeout: int = None,
     tags: list = None,
     icon: str = None,
-    created_by: str = None,
+    created_id: int | None = None,
 ) -> MCPServer:
     """Create server."""
     if slug in BUILTIN_MCP_SERVERS:
@@ -433,9 +430,9 @@ async def create_mcp_server(
         sse_read_timeout=sse_read_timeout,
         tags=tags,
         icon=icon,
-        enabled=1,
-        created_by=created_by,
-        updated_by=created_by,
+        enabled=True,
+        created_id=created_id,
+        updated_id=created_id,
     )
     db.add(server)
     await db.commit()
@@ -459,7 +456,7 @@ async def update_mcp_server(
     sse_read_timeout: int = None,
     tags: list = None,
     icon: str = None,
-    updated_by: str = None,
+    updated_id: int | None = None,
 ) -> MCPServer:
     """Update server configuration."""
     server = await get_mcp_server(db, slug)
@@ -497,8 +494,8 @@ async def update_mcp_server(
         server.tags = tags
     if icon is not None:
         server.icon = icon
-    if updated_by is not None:
-        server.updated_by = updated_by
+    if updated_id is not None:
+        server.updated_id = updated_id
 
     await db.commit()
     await db.refresh(server)
@@ -530,7 +527,7 @@ async def delete_mcp_server(db: AsyncSession, slug: str) -> bool:
 
 
 async def set_server_enabled(
-    db: AsyncSession, slug: str, enabled: bool, updated_by: str = None
+    db: AsyncSession, slug: str, enabled: bool, updated_id: int | None = None
 ) -> tuple[bool, MCPServer]:
     """Set server enabled status."""
     server = await get_mcp_server(db, slug)
@@ -539,9 +536,9 @@ async def set_server_enabled(
     if enabled and requires_mcp_transport_migration(server):
         raise ValueError("历史 stdio MCP 已被禁用，请改为 sse 或 streamable_http 后再启用")
 
-    server.enabled = 1 if enabled else 0
-    if updated_by is not None:
-        server.updated_by = updated_by
+    server.enabled = enabled
+    if updated_id is not None:
+        server.updated_id = updated_id
     await db.commit()
 
     is_enabled = bool(server.enabled)
@@ -555,7 +552,7 @@ async def toggle_tool_enabled(
     db: AsyncSession,
     server_slug: str,
     tool_name: str,
-    updated_by: str = None,
+    updated_id: int | None = None,
 ) -> tuple[bool, MCPServer]:
     """Toggle single tool enabled status.
 
@@ -563,7 +560,7 @@ async def toggle_tool_enabled(
         db: Database session
         server_slug: Server slug
         tool_name: Tool name
-        updated_by: Updater
+        updated_id: Updater user ID
 
     Returns:
         (enabled, server): Tool enabled status and updated server object
@@ -582,8 +579,8 @@ async def toggle_tool_enabled(
         enabled = False
 
     server.disabled_tools = disabled_tools
-    if updated_by is not None:
-        server.updated_by = updated_by
+    if updated_id is not None:
+        server.updated_id = updated_id
     await db.commit()
 
     # Clear tool cache (re-filtered on next fetch)

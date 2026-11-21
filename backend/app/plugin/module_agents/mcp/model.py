@@ -85,10 +85,10 @@ class MCPServer(ModelMixin, TenantMixin, UserMixin):
             "icon": self.icon,
             "enabled": bool(self.enabled),
             "disabled_tools": self.disabled_tools or [],
-            "created_by": self.created_by,
-            "updated_by": self.updated_by,
-            "created_at": self.created_at,
-            "updated_at": self.updated_at,
+            "created_by": self.created_by.username if self.created_by else "system",
+            "updated_by": self.updated_by.username if self.updated_by else "system",
+            "created_at": self.created_time,
+            "updated_at": self.updated_time,
         }
 
     def to_mcp_config(self) -> dict[str, Any]:

@@ -374,7 +374,7 @@ class AgentCRUD:
         data["is_builtin"] = is_builtin
         data["permission_locked"] = is_builtin
 
-        from yuxi.agents.buildin import get_agent_backend
+        from app.plugin.module_agents.buildin import get_agent_backend
 
         backend = get_agent_backend(agent.backend_id)
         cache_key = (agent.backend_id, include_configurable_items, user.role)

@@ -379,6 +379,30 @@ export const staticRoutes: AppRouteRecordRaw[] = [
         meta: DASHBOARD_PARENT_META,
         children: dashboardLayoutChildren,
       },
+      {
+        path: "ai/agents/chat",
+        name: "ManagedAgentChat",
+        component: () => import("@views/module_ai/agent_manage/AgentChat.vue"),
+        meta: { title: "智能体对话", hidden: true, activePath: "/ai/agents", keepAlive: false },
+      },
+      {
+        path: "ai/extensions",
+        name: "AgentExtensions",
+        component: () => import("@views/module_ai/extensions/index.vue"),
+        meta: { title: "智能体扩展", icon: "ri:puzzle-line", keepAlive: false },
+      },
+      {
+        path: "ai/extensions/skill/:slug",
+        name: "AgentSkillDetail",
+        component: () => import("@views/module_ai/extensions/components/SkillDetailView.vue"),
+        meta: { title: "技能详情", hidden: true, keepAlive: false, activePath: "/ai/extensions" },
+      },
+      {
+        path: "ai/extensions/mcp/:slug",
+        name: "AgentMcpDetail",
+        component: () => import("@views/module_ai/extensions/components/McpDetailView.vue"),
+        meta: { title: "MCP 详情", hidden: true, keepAlive: false, activePath: "/ai/extensions" },
+      },
       /** 知识库配置：由列表操作进入，不作为独立菜单展示。 */
       {
         path: "ai/knowledge-base/config/:kbId",

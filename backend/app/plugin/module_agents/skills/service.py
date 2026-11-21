@@ -23,22 +23,19 @@ import yaml
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.plugin.module_agents.agent.crud.agent_crud import AgentCRUD
-from app.plugin.module_agents.agent.user import AgentUser
-from app.plugin.module_agents.conversation.crud import ConversationCRUD
-from app.plugin.module_agents.mcp.service import get_enabled_mcp_server_slugs
-from app.plugin.module_agents.skills.buildin import BUILTIN_SKILLS_DIR
-from app.plugin.module_agents.skills.crud import SkillCRUD
-from app.plugin.module_agents.skills.remote_install import prepare_remote_skills_batch
-from app.plugin.module_agents.toolkits.service import get_tool_metadata
-from app.plugin.module_knowledge.permissions.resource_permission import ResourcePermission, normalize_permission_config, resolve_skill_permission
 from app.ai_services.config import (
     get_runtime_dir,
     get_skill_data_dir,
     get_skill_projection_dir,
 )
-from app.plugin.module_agents.skills.model import Skill
 from app.core.logger import logger
+from app.plugin.module_agents.agent.user import AgentUser
+from app.plugin.module_agents.conversation.crud import ConversationCRUD
+from app.plugin.module_agents.mcp.service import get_enabled_mcp_server_slugs
+from app.plugin.module_agents.skills.buildin import BUILTIN_SKILLS_DIR
+from app.plugin.module_agents.skills.crud import SkillCRUD
+from app.plugin.module_agents.skills.model import Skill
+from app.plugin.module_knowledge.permissions.resource_permission import ResourcePermission, normalize_permission_config, resolve_skill_permission
 from app.utils.paths import ensure_within_root, open_directory_fd, open_regular_file_fd
 from app.workspace.paths import ensure_user_workspace, user_workspace_dir, workspace_uid_dirname
 
@@ -347,20 +344,21 @@ async def sync_user_accessible_skills_async(
 
 async def refresh_user_skill_projection_async(uid: str) -> dict[str, str]:
     """按数据库中的最新授权快照重建用户共享 Skill 投影。"""
-    from yuxi.repositories.user_repository import UserRepository
-    from yuxi.storage.postgres.manager import pg_manager
+    from app.core.database import async_db_session
+    from app.plugin.module_agents.agent.user import get_agent_user
 
     normalized_uid = str(uid or "").strip()
     if not normalized_uid:
         raise ValueError("uid is required to refresh the user Skill projection")
 
-    async with pg_manager.get_async_session_context() as db:
-        await db.execute(
-            text("SELECT pg_advisory_xact_lock(hashtext(:lock_scope))"),
-            {"lock_scope": f"{_USER_SKILL_PROJECTION_LOCK_SCOPE}{normalized_uid}"},
-        )
-        user = await UserRepository().get_by_uid_with_db(db, normalized_uid)
-        if user is None or bool(user.is_deleted):
+    async with async_db_session() as db:
+        if db.get_bind().dialect.name == "postgresql":
+            await db.execute(
+                text("SELECT pg_advisory_xact_lock(hashtext(:lock_scope))"),
+                {"lock_scope": f"{_USER_SKILL_PROJECTION_LOCK_SCOPE}{normalized_uid}"},
+            )
+        user = await get_agent_user(db, normalized_uid)
+        if user is None:
             source_dirs: dict[str, str] = {}
         else:
             source_dirs = {
@@ -383,14 +381,17 @@ def _remove_skill_from_user_projection(uid: str, slug: str) -> None:
 async def apply_skill_projection_policy_change(db: AsyncSession, slug: str) -> None:
     """提交 Skill 授权变更，并同步所有已存在的 uid 投影。"""
 
-    result = await db.execute(select(AgentUser.uid).where(AgentUser.is_deleted == 0).order_by(AgentUser.id))
+    from app.api.v1.module_system.user.model import UserModel
+
+    result = await db.execute(select(UserModel.id).where(UserModel.is_deleted.is_(False)).order_by(UserModel.id))
     projection_root = get_skill_projection_dir()
     uids = [str(uid) for uid in result.scalars().all() if (projection_root / workspace_uid_dirname(str(uid))).is_dir()]
-    for uid in uids:
-        await db.execute(
-            text("SELECT pg_advisory_xact_lock(hashtext(:lock_scope))"),
-            {"lock_scope": f"{_USER_SKILL_PROJECTION_LOCK_SCOPE}{uid}"},
-        )
+    if db.get_bind().dialect.name == "postgresql":
+        for uid in uids:
+            await db.execute(
+                text("SELECT pg_advisory_xact_lock(hashtext(:lock_scope))"),
+                {"lock_scope": f"{_USER_SKILL_PROJECTION_LOCK_SCOPE}{uid}"},
+            )
     for uid in uids:
         await asyncio.to_thread(_remove_skill_from_user_projection, uid, slug)
     await db.commit()
@@ -663,6 +664,8 @@ async def get_skill_dependency_options(
 ) -> dict[str, list[str] | list[dict]]:
 
     def get_tools():
+        from app.plugin.module_agents.toolkits.service import get_tool_metadata
+
         all_tools = get_tool_metadata()
         return [{"slug": tool["slug"], "name": tool.get("name", tool["slug"])} for tool in all_tools]
 
@@ -700,6 +703,8 @@ async def _list_shared_skill_slugs(db: AsyncSession, user: AgentUser) -> list[st
 
 def _get_all_tool_names() -> list[str]:
     """获取所有工具名称（包括 buildin 和其他来源）"""
+
+    from app.plugin.module_agents.toolkits.service import get_tool_metadata
 
     all_tools = get_tool_metadata()
     return [tool["slug"] for tool in all_tools]
@@ -975,6 +980,8 @@ async def enable_personal_skills_for_agent_config(
     conversation = await ConversationCRUD(db).get_conversation_by_thread_id(thread_id)
     if not conversation or str(conversation.uid) != str(uid):
         return False
+    from app.plugin.module_agents.agent.crud.agent_crud import AgentCRUD
+
     agent_repo = AgentCRUD(db)
     agent = await agent_repo.get_by_slug(conversation.agent_id)
     if not agent or agent.created_by != str(uid):
@@ -1259,6 +1266,8 @@ async def prepare_remote_skill_install(
 
     preparation = None
     try:
+        from app.plugin.module_agents.skills.remote_install import prepare_remote_skills_batch
+
         preparation = await prepare_remote_skills_batch(source=source, skills=skills)
         items: list[dict[str, Any]] = []
         for result in preparation.results:

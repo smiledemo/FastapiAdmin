@@ -663,9 +663,14 @@ onBeforeUnmount(() => {
 
 <style scoped lang="scss">
 .evaluation-workspace {
+  flex: 1;
+  box-sizing: border-box;
+  width: 100%;
   max-width: 1000px;
+  min-height: 0;
   margin: 0 auto;
   padding: 20px 4px 48px;
+  overflow-y: auto;
 }
 .evaluation-section + .evaluation-section {
   margin-top: 36px;

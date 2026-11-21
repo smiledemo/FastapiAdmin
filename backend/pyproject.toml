@@ -67,8 +67,10 @@ dependencies = [
     "onnxruntime>=1.31.0",
     "langchain-mcp-adapters>=0.3.2",
     "deepagents>=0.7.32",
+    "langgraph-checkpoint-postgres>=3.0,<4",
     "agent-sandbox>=0.0.30",
     "langchain-tavily>=0.2.18",
+    "psycopg-pool>=3.3,<4",
 ]
 
 [dependency-groups]

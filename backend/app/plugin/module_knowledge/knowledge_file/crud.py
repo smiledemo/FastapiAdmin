@@ -1,7 +1,7 @@
+from types import SimpleNamespace
 from typing import Any
 
-from types import SimpleNamespace
-from sqlalchemy import DateTime, String, case, func, or_, select, update, literal, cast, union_all
+from sqlalchemy import DateTime, String, case, cast, func, literal, or_, select, union_all, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai_services.model.models_business import TaskRecord
@@ -622,3 +622,49 @@ class KnowledgeFilesMapper:
                 .limit(page_size)
             )
             return list(result.scalars().all()), total
+    async def search_document_files(
+        self, knowledge_bases: list[dict], *, query: str | None = None,
+        offset: int = 0, limit: int = 300, status: str | None = None,
+        include_is_folder: bool = False, include_parent_id: bool = False,
+    ) -> dict:
+        """在指定知识库中按文件名搜索，统一排序并在数据库中分页。"""
+        from sqlalchemy import func
+        from sqlalchemy.orm import raiseload
+
+        offset = max(int(offset or 0), 0)
+        limit = min(max(int(limit or 300), 1), 5000)
+        names = {kb["kb_id"]: kb.get("name") for kb in knowledge_bases}
+        conditions = [
+            KnowledgeFilesModel.kb_id.in_(names),
+            KnowledgeFilesModel.is_deleted.is_(False),
+            KnowledgeFilesModel.is_folder.is_(False),
+        ]
+        if query and query.strip():
+            conditions.append(KnowledgeFilesModel.filename.icontains(query.strip(), autoescape=True))
+        if status and status != "all":
+            statuses = {"indexed": ["indexed", "done"], "error_indexing": ["error_indexing", "failed"]}
+            conditions.append(KnowledgeFilesModel.status.in_(statuses.get(status, [status])))
+        async with async_db_session() as session:
+            total = int((await session.execute(
+                select(func.count()).select_from(KnowledgeFilesModel).where(*conditions)
+            )).scalar_one())
+            rows = (await session.execute(
+                select(KnowledgeFilesModel).options(raiseload("*")).where(*conditions)
+                .order_by(KnowledgeFilesModel.updated_at.desc(), KnowledgeFilesModel.file_id)
+                .offset(offset).limit(limit)
+            )).scalars().all()
+            files = []
+            for row in rows:
+                item = {field: getattr(row, field) for field in (
+                    "kb_id", "file_id", "filename", "file_type", "status", "file_size",
+                )}
+                item.update(kb_name=names[row.kb_id],
+                            created_at=str(row.created_at) if row.created_at else None,
+                            updated_at=str(row.updated_at) if row.updated_at else None)
+                if include_is_folder:
+                    item["is_folder"] = bool(row.is_folder)
+                if include_parent_id:
+                    item["parent_id"] = row.parent_id
+                files.append(item)
+        return {"files": files, "total": total, "offset": offset, "limit": limit,
+                "has_more": offset + limit < total}

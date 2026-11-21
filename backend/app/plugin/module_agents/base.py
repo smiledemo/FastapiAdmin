@@ -10,11 +10,13 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.stream.transformers import CustomTransformer
 from langgraph.types import Command
 
+from app.core.logger import logger
+from app.plugin.module_agents.agent.user import AgentUser
+from app.plugin.module_agents.checkpoint import get_checkpointer
 from app.plugin.module_agents.context import DEFAULT_MAX_EXECUTION_STEPS, BaseContext, resolve_agent_resource_options
 from app.utils.hash_utils import subagent_child_thread_id
 from app.utils.thread_utils import extract_thread_id as _metadata_thread_id
-from yuxi.storage.postgres.manager import pg_manager
-from app.core.logger import logger
+
 
 def _json_safe(value: Any) -> Any:
     if value is None or isinstance(value, str | int | float | bool):
@@ -117,7 +119,7 @@ class BaseAgent:
         include_configurable_items: bool = True,
         user_role: str | None = None,
         db=None,
-        user=None,
+        user: AgentUser | None = None,
     ):
         # metadata 固定在代码中，由各 Agent 的类属性提供
         metadata = self.load_metadata()
@@ -320,7 +322,7 @@ class BaseAgent:
 
     async def _get_checkpointer(self):
         """每次构图独享 saver，避免全局 Agent 缓存把不同用户的 I/O 串行化。"""
-        return pg_manager.get_langgraph_checkpointer()
+        return await get_checkpointer()
 
     def load_metadata(self) -> dict:
         """Load metadata from agent class attribute."""

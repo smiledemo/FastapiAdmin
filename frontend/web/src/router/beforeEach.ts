@@ -167,6 +167,40 @@ async function handleRouteGuard(
     return await handleDynamicRoutes(to, router);
   }
 
+  if (
+    (to.path === "/ai/extensions" || to.path.startsWith("/ai/extensions/")) &&
+    !userStore.basicInfo?.is_superuser &&
+    !userStore.prems.includes("*:*:*") &&
+    !userStore.prems.includes("module_ai:extensions:query")
+  ) {
+    return { name: "403", replace: true };
+  }
+
+  const aiPermission =
+    to.path === "/ai/extensions"
+      ? "module_ai:extensions:query"
+      : to.path.startsWith("/ai/extensions/skill/")
+        ? "module_ai:skills:query"
+        : to.path.startsWith("/ai/extensions/mcp/")
+          ? "module_ai:mcp:query"
+          : to.path === "/ai/scheduled-agents"
+            ? "module_ai:scheduled_agents:query"
+            : to.path === "/ai/agents/chat"
+              ? ["module_ai:agents:query", "module_ai:scheduled_agents:query"]
+              : to.path === "/ai/agents" || to.path.startsWith("/ai/agents/")
+                ? "module_ai:agents:query"
+                : null;
+  if (
+    aiPermission &&
+    !userStore.basicInfo?.is_superuser &&
+    !userStore.prems.includes("*:*:*") &&
+    !(Array.isArray(aiPermission) ? aiPermission : [aiPermission]).some((permission) =>
+      userStore.prems.includes(permission)
+    )
+  ) {
+    return { name: "403", replace: true };
+  }
+
   const rootRedirect = handleRootPathRedirect(to);
   if (rootRedirect) return rootRedirect;
 

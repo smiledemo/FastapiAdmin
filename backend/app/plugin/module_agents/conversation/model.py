@@ -22,7 +22,7 @@ class Conversation(MappedBase):
     thread_id: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
     uid: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     agent_id: Mapped[str] = mapped_column(String(64), nullable=False)
-    project_id: Mapped[str] = mapped_column(String(64), ForeignKey("projects.id"), nullable=False)
+    project_id: Mapped[str] = mapped_column(String(64), nullable=False)
     title: Mapped[str | None] = mapped_column(String(255), nullable=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
     extra_metadata: Mapped[dict | None] = mapped_column(JSON, nullable=True)
@@ -33,7 +33,7 @@ class Message(MappedBase):
     __tablename__ = "messages"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    conversation_id: Mapped[int] = mapped_column(Integer, ForeignKey("conversations.id"), nullable=False, index=True)
+    conversation_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
     role: Mapped[str] = mapped_column(String(20), nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     message_type: Mapped[str | None] = mapped_column(String(30), nullable=True)
@@ -61,5 +61,5 @@ class SubagentThread(MappedBase):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     child_conversation_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("conversations.id"), nullable=False, unique=True
+        Integer, nullable=False, unique=True
     )

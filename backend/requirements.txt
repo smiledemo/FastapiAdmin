@@ -42,3 +42,5 @@ uvicorn==0.49.0                        # uvicorn web 框架
 websockets>=16.0,<17.0                 # websocket 通信
 weasyprint==69.0                       # HTML/CSS → PDF 渲染（电子发票 PDF 生成）
 requests>=2.34.2                       # HTTP 请求
+
+langgraph-checkpoint-postgres>=3.0,<4

@@ -39,7 +39,7 @@ import { ROLE_ROOT } from "@/constants";
 
 type AuthItem = NonNullable<AppRouteRecord["meta"]["authList"]>[number];
 
-export const useAuth = () => {
+export const useAuth = (options: { menuOnly?: boolean } = {}) => {
   const route = useRoute();
   const userStore = useUserStore();
   const { isFrontendMode } = useAppMode();
@@ -67,8 +67,9 @@ export const useAuth = () => {
     const userPrems = userStore.prems;
     const roles = userStore.basicInfo?.roles as { code?: string }[] | undefined;
 
-    // 与 directives/permission hasPerm 一致：超级管理员角色、通配
-    if (roles?.some((r) => r.code === ROLE_ROOT)) return true;
+    // 菜单权限模式仅以授权为准，避免 ADMIN 角色绕过已撤销的菜单权限。
+    // 默认模式保持与 directives/permission hasPerm 一致：超级管理员角色、通配
+    if (!options.menuOnly && roles?.some((r) => r.code === ROLE_ROOT)) return true;
     if (userPrems.includes("*:*:*")) return true;
 
     /** 登录后由菜单树汇总的全局权限码（与 v-hasPerm 同源） */

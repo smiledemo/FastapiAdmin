@@ -6,14 +6,12 @@ from app.plugin.module_agents import BaseAgent
 from app.plugin.module_agents.backends.composite import create_agent_composite_backend, create_agent_filesystem_middleware, sync_agent_context_skills
 from app.plugin.module_agents.backends.paths import runtime_workdir_path
 from app.plugin.module_agents.context import DEFAULT_TOOL_RESULT_EVICTION_K_TOKENS
-from app.plugin.module_agents.middlewares.model_input import (
-    ImageInputCompatibilityMiddleware,
-    NetworkRetryMiddleware,
-    SteerMiddleware,
-    TokenUsageMiddleware,
-    create_memory_middleware,
-    create_summary_middleware_from_context,
-)
+from app.plugin.module_agents.middlewares.model_input import ImageInputCompatibilityMiddleware
+from app.plugin.module_agents.middlewares.network_retry import NetworkRetryMiddleware
+from app.plugin.module_agents.middlewares.token_usage import TokenUsageMiddleware
+from app.plugin.module_agents.middlewares.summary import create_summary_middleware_from_context
+from app.plugin.module_agents.middlewares.steer import SteerMiddleware
+from app.plugin.module_agents.middlewares.memory import create_memory_middleware
 
 from app.models.chat import load_chat_model, resolve_chat_model_spec
 from app.plugin.module_agents.middlewares.skills import SkillsMiddleware

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base_model import MappedBase
@@ -27,11 +27,12 @@ class AgentRun(MappedBase):
     channel: Mapped[str] = mapped_column(String(32), nullable=False, default="web")
     external_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     origin_metadata: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
-    conversation_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("conversations.id"), nullable=True)
+    conversation_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     input_message_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     input_payload: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     runtime_cleanup_pending: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending")
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     worker_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     first_model_request_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

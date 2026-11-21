@@ -49,7 +49,7 @@ _TASK_DEFINITIONS = {
     for definition in (
         # ─────────────────────────────────────────────
         # 知识库相关任务
-        # 都指向同一个模块 yuxi.services.knowledge_task_service
+        # 都指向同一个模块 app.ai_services.knowledge_task_service
         # ─────────────────────────────────────────────
 
         # 知识库文档摄入：把原始文件读入系统，做预处理
@@ -96,13 +96,13 @@ _TASK_DEFINITIONS = {
         # 无失败回调
         TaskDefinition(
             "knowledge_virtual_folder_migration",
-            "yapp.ai_services.knowledge_task_service",
+            "app.ai_services.knowledge_task_service",
             "run_virtual_folder_migration",
         ),
 
         # ─────────────────────────────────────────────
         # 评估 / 数据集相关任务
-        # 都指向 yuxi.knowledge.eval.service
+        # 与评估接口共用 knowledge_eval.service
         # 都同时挂了 success_function 和 failure_function
         # ─────────────────────────────────────────────
 
@@ -112,7 +112,7 @@ _TASK_DEFINITIONS = {
         # 失败回调 fail_dataset_generation_task（回滚、标记失败）
         TaskDefinition(
             "dataset_generation",
-            "yuxi.knowledge.eval.service",
+            "app.plugin.module_knowledge.knowledge_eval.service",
             "run_dataset_generation_task",
             success_function="finish_dataset_generation_task",
             failure_function="fail_dataset_generation_task",
@@ -124,7 +124,7 @@ _TASK_DEFINITIONS = {
         # 失败回调 fail_rag_evaluation_task
         TaskDefinition(
             "rag_evaluation",
-            "yuxi.knowledge.eval.service",
+            "app.plugin.module_knowledge.knowledge_eval.service",
             "run_rag_evaluation_task",
             success_function="finish_rag_evaluation_task",
             failure_function="fail_rag_evaluation_task",

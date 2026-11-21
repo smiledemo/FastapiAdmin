@@ -10,18 +10,17 @@ from typing import Any
 from langgraph.prebuilt.tool_node import ToolRuntime
 from pydantic import BaseModel, Field
 
-from app.config.path_conf import BASE_DIR
 from app.core.logger import logger
 from app.plugin.module_agents.backends.knowledge_base_backend import resolve_visible_knowledge_bases_for_context
 from app.plugin.module_agents.backends.sandbox.backend import ProvisionerSandboxBackend
 from app.plugin.module_agents.toolkits.registry import tool
-from app.plugin.module_knowledge.implementations.milvus import MilvusKB
 from app.plugin.module_knowledge.knowledge_base.crud import KnowledgeBasesMapper
 from app.plugin.module_knowledge.knowledge_base.schemas import (
     FindInputSchema,
     OpenInputSchema,
     SearchInputSchema,
 )
+from app.plugin.module_knowledge.runtime import knowledge_base
 
 # ========== 通用知识库工具 ==========
 
@@ -411,10 +410,7 @@ async def download_kb_file(
 
 
 def _get_knowledge_base():
-    # from yuxi.knowledge.runtime import knowledge_base
-
-
-    return MilvusKB(work_dir=str(BASE_DIR / "saves" / "knowledge_base_data" / "milvus_data"))
+    return knowledge_base
 
 
 async def _resolve_visible_knowledge_bases_for_query(runtime: ToolRuntime | None) -> list[dict[str, Any]]:

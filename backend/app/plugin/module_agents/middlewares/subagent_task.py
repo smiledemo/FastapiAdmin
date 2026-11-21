@@ -15,11 +15,11 @@ from pydantic import BaseModel
 
 from app.ai_services import subagent_run_service
 from app.ai_services.input_message_service import build_chat_input_message
+from app.core.database import async_db_session
 from app.plugin.module_agents.agent.crud.agent_crud import AgentCRUD
 from app.plugin.module_agents.agent.crud.agent_run_crud import TERMINAL_RUN_STATUSES
 from app.plugin.module_agents.agent.model.agent_model import Agent
-from yuxi.repositories.user_repository import UserRepository
-from yuxi.storage.postgres.manager import pg_manager
+from app.plugin.module_agents.agent.user import get_agent_user
 
 # 四个内建工具的签名固定；仅复用参数类型，闭包与父 Run 仍逐次创建。
 _TOOL_INPUT_SCHEMAS: dict[str, type[BaseModel]] = {}
@@ -91,8 +91,8 @@ async def create_subagent_task_middleware(parent_context) -> YuxiSubAgentMiddlew
     if not uid:
         return None
 
-    async with pg_manager.get_async_session_context() as db:
-        user = await UserRepository().get_by_uid_with_db(db, uid)
+    async with async_db_session() as db:
+        user = await get_agent_user(db, uid)
         if user is None:
             return None
         repo = AgentCRUD(db)
@@ -164,7 +164,7 @@ class YuxiSubAgentMiddleware(AgentMiddleware[Any, ContextT, ResponseT]):
             input_message = build_chat_input_message(description)
             subagent_service = _subagent_run_service_module()
             try:
-                async with pg_manager.get_async_session_context() as db:
+                async with async_db_session() as db:
                     result = await subagent_service.SubagentRunService(db).start(
                         uid=parent_runtime.uid,
                         created_by_run_id=parent_runtime.created_by_run_id,
@@ -212,7 +212,7 @@ class YuxiSubAgentMiddleware(AgentMiddleware[Any, ContextT, ResponseT]):
                 # 如果 run 已经终结，则尝试读取最终结果；否则 result 保持 None
                 result = None
                 if run.status in TERMINAL_RUN_STATUSES:
-                    async with pg_manager.get_async_session_context() as db:
+                    async with async_db_session() as db:
                         result = await get_agent_run_result(run_id=run.id, current_uid=parent_runtime.uid, db=db)
 
             except ValueError as exc:
@@ -250,7 +250,7 @@ class YuxiSubAgentMiddleware(AgentMiddleware[Any, ContextT, ResponseT]):
                 )  # 校验子智能体归属
 
                 # 取消子智能体运行，返回最新 run 状态
-                async with pg_manager.get_async_session_context() as db:
+                async with async_db_session() as db:
                     run = await request_cancel_agent_run(run_id=run_id, current_uid=parent_runtime.uid, db=db)
 
             except ValueError as exc:
@@ -349,7 +349,7 @@ class YuxiSubAgentMiddleware(AgentMiddleware[Any, ContextT, ResponseT]):
     async def _get_verified_subagent_run(self, *, run_id: str, uid: str, created_by_run_id: str):
         """在工具调用前按父 run 作用域校验子 run 归属。"""
         subagent_service = _subagent_run_service_module()
-        async with pg_manager.get_async_session_context() as db:
+        async with async_db_session() as db:
             return await subagent_service.SubagentRunService(db).get_run_for_creator(
                 uid=uid,
                 created_by_run_id=created_by_run_id,
