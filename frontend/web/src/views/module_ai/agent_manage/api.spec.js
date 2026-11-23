@@ -35,3 +35,10 @@ describe("schedule transport preserves the reference retry contract", () => {
     );
   });
 });
+
+it("unwraps the actual backend response envelope", async () => {
+  request.mockResolvedValueOnce({
+    data: { code: 0, msg: "操作成功", data: { jobs: [{ id: "job-1" }] } },
+  });
+  await expect(scheduledAgentApi.list()).resolves.toEqual({ jobs: [{ id: "job-1" }] });
+});

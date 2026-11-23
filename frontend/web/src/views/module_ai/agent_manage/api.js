@@ -8,7 +8,9 @@ async function call(url, method = "get", data) {
       timeout: 0,
       showSuccessMessage: false,
     });
-    return response.data;
+    return response.data?.code === 0 && "data" in response.data
+      ? response.data.data
+      : response.data;
   } catch (error) {
     // The reference autosave contract distinguishes a definitive 4xx from an
     // unknown network outcome; unknown outcomes must replay the same request ID.
@@ -21,6 +23,7 @@ async function call(url, method = "get", data) {
   }
 }
 export const agentApi = {
+  models: () => call("/agent/models"),
   getAgents: ({ includeSubagents = false } = {}) =>
     call("/agent", "get", { include_subagents: includeSubagents }),
   getAgentBackends: () => call("/agent/backends"),

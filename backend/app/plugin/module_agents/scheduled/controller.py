@@ -23,7 +23,6 @@ from app.plugin.module_agents.agent.model.agent_run_model import AgentRun
 from app.plugin.module_agents.agent.user import AgentUser as User
 from app.plugin.module_agents.agent.user import to_agent_user
 from app.plugin.module_agents.conversation.model import Conversation, Message
-from app.plugin.module_agents.conversation.project import Project
 from app.plugin.module_agents.menu_permissions import require_agent_options, require_schedule_menu
 from app.plugin.module_agents.scheduled.time import format_utc_datetime
 
@@ -164,22 +163,18 @@ class ProjectCreate(BaseModel):
 
 @scheduled_agents.get("/projects", dependencies=[Depends(require_agent_options)])
 async def list_projects(user: Annotated[User, Depends(get_required_user)], db: Annotated[AsyncSession, Depends(get_db)]):
-    projects = await db.scalars(select(Project).where(Project.uid == user.uid, Project.status == "active"))
-    return {"projects": [{"id": p.id, "name": p.workdir_path, "workdir_path": p.workdir_path} for p in projects]}
+    from app.plugin.module_agents.conversation.service import list_projects as list_user_projects
+
+    return await list_user_projects(db, user.uid)
 
 
 @scheduled_agents.post("/projects", dependencies=[Depends(require_agent_options)])
 async def create_project(payload: ProjectCreate, user: Annotated[User, Depends(get_required_user)], db: Annotated[AsyncSession, Depends(get_db)]):
     import uuid
 
-    from app.workspace.paths import allocate_default_user_workdir_path, ensure_bound_user_workdir
+    from app.plugin.module_agents.conversation.service import create_project as create_user_project
 
-    path = allocate_default_user_workdir_path(user.uid)
-    project = Project(id=str(uuid.uuid4()), uid=user.uid, workdir_path=path, directory_mode="managed", status="active")
-    db.add(project)
-    await db.commit()
-    ensure_bound_user_workdir(user.uid, path)
-    return {"id": project.id, "name": payload.name, "workdir_path": path}
+    return await create_user_project(db, user.uid, payload.name, str(uuid.uuid4()))
 
 
 @scheduled_agents.get("/conversations/{thread_id}", dependencies=[Depends(require_agent_options)])

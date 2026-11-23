@@ -243,6 +243,7 @@ request.interceptors.response.use(
     }
 
     if (
+      (response.config as ExtendedRequestConfig).showSuccessMessage !== false &&
       response.config.method?.toUpperCase() !== "GET" &&
       !response.config.url?.includes("login") &&
       !response.config.url?.includes("logout")

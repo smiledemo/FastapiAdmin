@@ -46,7 +46,6 @@ declare global {
     /** 是否启动引导 */
     showGuide: boolean;
     /** 是否开启AI助手 */
-    aiEnabled: boolean;
     /** 是否开启灰色模式 */
     grayMode: boolean;
     /** 页面切换动画 */

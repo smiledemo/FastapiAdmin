@@ -9,6 +9,7 @@ from app.core.dependencies import AuthPermission
 
 EXTENSIONS_PERMISSION = "module_ai:extensions:query"
 AGENTS_PERMISSION = "module_ai:agents:query"
+CHAT_PERMISSION = "module_ai:chat:query"
 SCHEDULES_PERMISSION = "module_ai:scheduled_agents:query"
 SKILLS_PERMISSION = "module_ai:skills:query"
 TOOLS_PERMISSION = "module_ai:tools:query"
@@ -19,8 +20,8 @@ async def require_agent_menu(auth: Annotated[AuthSchema, Depends(AuthPermission(
     return auth
 
 
-async def require_agent_options(auth: Annotated[AuthSchema, Depends(AuthPermission([AGENTS_PERMISSION, SCHEDULES_PERMISSION]))]):
-    """任务编辑器也需要读取智能体和模型选项。"""
+async def require_agent_options(auth: Annotated[AuthSchema, Depends(AuthPermission([AGENTS_PERMISSION, SCHEDULES_PERMISSION, CHAT_PERMISSION]))]):
+    """对话工作台和任务编辑器也需要读取智能体和模型选项。"""
     return auth
 
 

@@ -259,13 +259,6 @@ class Settings(BaseSettings):
     FAVICON_URL: str = "static/image/favicon.ico"
 
     # ================================================= #
-    # ******************* AI大模型配置 ****************** #
-    # ================================================= #
-    OPENAI_API_KEY: str = ""
-    OPENAI_MODEL: str = ""
-    OPENAI_BASE_URL: str = ""  # API Base URL，如 https://api.minimax.chat/v1
-
-    # ================================================= #
     # ******************* ChromaDB配置 ****************** #
     # ================================================= #
     CHROMA_PERSIST_DIR: str = str(BASE_DIR / "data" / "chroma")  # ChromaDB 持久化目录

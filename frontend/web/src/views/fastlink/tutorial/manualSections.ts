@@ -235,9 +235,9 @@ export const MANUAL_MODULES_AFTER_SYSTEM: ManualModuleSection[] = [
         title: "AI智能助手",
         path: "module_ai/chat/index.vue",
         notes: [
-          "布局：左侧 `Sidebar`（会话列表、新建会话）；右侧 `ChatNavbar` + `ChatMessages` + `ChatInput`。",
-          "连接：`toggleConnection`、连接状态展示；清空对话、侧栏折叠。",
-          "完整性：发消息、收消息列表滚动、错误条展示与关闭；流式与否依赖后端/WebSocket 对接。",
+          "布局：项目和会话分组导航，右侧为 Agent 对话工作台。",
+          "会话：搜索、置顶、重命名、删除和项目管理；草稿按用户与线程保存。",
+          "运行：实时事件流、排队、停止、工具审批、附件和文件预览；由 ARQ Worker 执行。",
         ],
       },
       {
@@ -247,16 +247,6 @@ export const MANUAL_MODULES_AFTER_SYSTEM: ManualModuleSection[] = [
         notes: [
           "布局：左侧联系人列表（搜索、排序下拉、在线点）；右侧头部「Art Bot」状态与语音/视频等图标按钮；中部消息气泡列表；底部输入框与发送。",
           "完整性：选人切换会话、发送消息、滚动消息区；当前多为演示数据与本地发送逻辑。",
-        ],
-      },
-      {
-        anchor: "page-ai-memory",
-        title: "会话记忆",
-        path: "module_ai/memory/index.vue",
-        notes: [
-          "检索：FaSearchBar + 分页表。",
-          "工具栏：新增、批量删除、刷新、列配置；权限锚点 `module_ai:chat:create|delete`（与后端标识一致）。",
-          "弹层：详情与表单 Drawer（会话记忆字段）；完整性：CRUD 与分页均需验证。",
         ],
       },
     ],

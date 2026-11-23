@@ -186,7 +186,11 @@ async function handleRouteGuard(
           : to.path === "/ai/scheduled-agents"
             ? "module_ai:scheduled_agents:query"
             : to.path === "/ai/agents/chat"
-              ? ["module_ai:agents:query", "module_ai:scheduled_agents:query"]
+              ? [
+                  "module_ai:agents:query",
+                  "module_ai:scheduled_agents:query",
+                  "module_ai:chat:query",
+                ]
               : to.path === "/ai/agents" || to.path.startsWith("/ai/agents/")
                 ? "module_ai:agents:query"
                 : null;

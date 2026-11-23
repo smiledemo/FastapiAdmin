@@ -1,18 +1,17 @@
 <script setup>
 import { onMounted, ref } from "vue";
-import { request } from "@utils";
+import { agentApi } from "./api";
 import { ElMessage } from "element-plus";
-defineProps({ modelValue: { type: String, default: "" } });
+defineProps({
+  modelValue: { type: String, default: "" },
+  placeholder: { type: String, default: "使用智能体默认模型" },
+});
 const emit = defineEmits(["update:modelValue"]);
 const models = ref([]);
 onMounted(async () => {
   try {
-    const result = await request({
-      url: "/agents/agent/models",
-      method: "get",
-      showSuccessMessage: false,
-    });
-    models.value = result.data.models || [];
+    const result = await agentApi.models();
+    models.value = result.models || [];
   } catch (e) {
     ElMessage.error(e.message || "加载模型失败");
   }
@@ -23,7 +22,7 @@ onMounted(async () => {
     :model-value="modelValue"
     filterable
     clearable
-    placeholder="使用智能体默认模型"
+    :placeholder="placeholder"
     @update:model-value="emit('update:modelValue', $event || '')"
     ><ElOption v-for="m in models" :key="m.value" :value="m.value" :label="m.label"
   /></ElSelect>

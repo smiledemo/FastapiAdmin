@@ -17,3 +17,13 @@ class Project(MappedBase):
     workdir_path: Mapped[str] = mapped_column(String(512), nullable=False)
     directory_mode: Mapped[str] = mapped_column(String(20), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
+
+
+class ProjectDetails(MappedBase):
+    """Project 展示信息独立存储，兼容现有 projects 表结构。"""
+
+    __tablename__ = "agent_project_details"
+
+    project_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    creation_request_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
