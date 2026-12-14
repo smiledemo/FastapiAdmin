@@ -19,11 +19,7 @@
           @reset="onConfigResetSearch"
         />
 
-        <ElCard
-          shadow="hover"
-          class="fa-table-card"
-          :style="{ 'margin-top': configShowSearchBar ? '12px' : '0' }"
-        >
+        <ElCard class="fa-table-card" :style="{ 'margin-top': configShowSearchBar ? '12px' : '0' }">
           <FaTableHeader
             v-model:columns="configColumnChecks"
             v-model:showSearchBar="configShowSearchBar"
@@ -74,7 +70,6 @@
         />
 
         <ElCard
-          shadow="hover"
           class="fa-table-card"
           :style="{ 'margin-top': templateShowSearchBar ? '12px' : '0' }"
         >
@@ -128,11 +123,7 @@
           @reset="onLogResetSearch"
         />
 
-        <ElCard
-          shadow="hover"
-          class="fa-table-card"
-          :style="{ 'margin-top': logShowSearchBar ? '12px' : '0' }"
-        >
+        <ElCard class="fa-table-card" :style="{ 'margin-top': logShowSearchBar ? '12px' : '0' }">
           <FaTableHeader
             v-model:columns="logColumnChecks"
             v-model:showSearchBar="logShowSearchBar"
@@ -295,7 +286,6 @@ import type { SearchFormItem } from "@/components/forms/fa-search-bar/index.vue"
 import type { FormItem } from "@/components/forms/fa-form/index.vue";
 import type FaForm from "@/components/forms/fa-form/index.vue";
 import FaStatusTag from "@/components/others/fa-status-tag/index.vue";
-import { ElMessage } from "element-plus";
 
 defineOptions({ name: "Email" });
 
@@ -342,6 +332,37 @@ const {
 } = useTableSelection<EmailConfigTable>();
 
 const configCreateLoading = ref(false);
+
+function buildConfigRowActions(row: EmailConfigTable): TableOperationAction[] {
+  const all: TableOperationAction[] = [
+    {
+      key: "test",
+      label: "测试",
+      artType: "view",
+      perm: "module_platform:email:update",
+      run: () => openTestDialog(row),
+    },
+    {
+      key: "edit",
+      label: "编辑",
+      artType: "edit",
+      perm: "module_platform:email:update",
+      run: () => openConfigDialog("update", row),
+    },
+    {
+      key: "delete",
+      label: "删除",
+      artType: "delete",
+      perm: "module_platform:email:update",
+      run: () => deleteConfigRow(row),
+    },
+  ];
+  return all.filter((a) => a.perm != null && hasAuth(a.perm));
+}
+
+function formatConfigOperationCell(row: EmailConfigTable) {
+  return renderTableOperationCell(buildConfigRowActions(row));
+}
 
 const {
   columns: configColumns,
@@ -402,33 +423,8 @@ const {
         label: "操作",
         width: 240,
         fixed: "right",
-        align: "right",
-        formatter: (row: EmailConfigTable) => {
-          const actions: TableOperationAction[] = [
-            {
-              key: "test",
-              label: "测试",
-              artType: "view" as const,
-              perm: "module_platform:email:update",
-              run: () => openTestDialog(row),
-            },
-            {
-              key: "edit",
-              label: "编辑",
-              artType: "edit" as const,
-              perm: "module_platform:email:update",
-              run: () => openConfigDialog("update", row),
-            },
-            {
-              key: "delete",
-              label: "删除",
-              artType: "delete" as const,
-              perm: "module_platform:email:update",
-              run: () => deleteConfigRow(row),
-            },
-          ];
-          return renderTableOperationCell(actions.filter((a) => a.perm != null && hasAuth(a.perm)));
-        },
+        align: "center",
+        formatter: (row: EmailConfigTable) => formatConfigOperationCell(row),
       },
     ]),
   },
@@ -483,6 +479,30 @@ const {
 
 const templateCreateLoading = ref(false);
 
+function buildTemplateRowActions(row: EmailTemplateTable): TableOperationAction[] {
+  const all: TableOperationAction[] = [
+    {
+      key: "edit",
+      label: "编辑",
+      artType: "edit",
+      perm: "module_platform:email:update",
+      run: () => openTemplateDialog("update", row),
+    },
+    {
+      key: "delete",
+      label: "删除",
+      artType: "delete",
+      perm: "module_platform:email:update",
+      run: () => deleteTemplateRow(row),
+    },
+  ];
+  return all.filter((a) => a.perm != null && hasAuth(a.perm));
+}
+
+function formatTemplateOperationCell(row: EmailTemplateTable) {
+  return renderTableOperationCell(buildTemplateRowActions(row));
+}
+
 const {
   columns: templateColumns,
   columnChecks: templateColumnChecks,
@@ -529,26 +549,8 @@ const {
         label: "操作",
         width: 160,
         fixed: "right",
-        align: "right",
-        formatter: (row: EmailTemplateTable) => {
-          const actions: TableOperationAction[] = [
-            {
-              key: "edit",
-              label: "编辑",
-              artType: "edit" as const,
-              perm: "module_platform:email:update",
-              run: () => openTemplateDialog("update", row),
-            },
-            {
-              key: "delete",
-              label: "删除",
-              artType: "delete" as const,
-              perm: "module_platform:email:update",
-              run: () => deleteTemplateRow(row),
-            },
-          ];
-          return renderTableOperationCell(actions.filter((a) => a.perm != null && hasAuth(a.perm)));
-        },
+        align: "center",
+        formatter: (row: EmailTemplateTable) => formatTemplateOperationCell(row),
       },
     ]),
   },
@@ -1004,7 +1006,7 @@ async function handleSubmitSend() {
   sendSubmitting.value = true;
   try {
     await EmailAPI.sendEmail(sendFormData.value);
-    ElMessage.success("发送成功");
+    // 成功 / 失败提示由 axios 拦截器统一处理
     sendVisible.value = false;
   } catch {
     /* ignore */
@@ -1057,7 +1059,7 @@ async function handleSubmitTest() {
       config_id: testFormData.value.config_id,
       to_email: testFormData.value.to_email,
     });
-    ElMessage.success("测试邮件已发送");
+    // 成功 / 失败提示由 axios 拦截器统一处理
     testVisible.value = false;
   } catch {
     /* ignore */

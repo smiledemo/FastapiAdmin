@@ -35,7 +35,11 @@ import { router } from "@/router";
 const appStore = useAppStore();
 const settingsStore = useSettingsStore();
 
-const size = computed(() => appStore.size as ComponentSize);
+// H5 用小尺寸，桌面用用户设置的大小
+const size = computed(() => {
+  if (width.value < MOBILE_BREAKPOINT) return "small" as ComponentSize;
+  return appStore.size as ComponentSize;
+});
 const showWatermark = computed(() => settingsStore.showWatermark);
 const watermarkContent = defaultSettings.watermarkContent;
 

@@ -8,6 +8,9 @@
     @close="onDrawerClosed"
   >
     <ElTabs v-model="activeTabRef" type="border-card">
+      <ElTabPane label="AI 模型" name="aiModel">
+        <FaAiModelConfigPanel />
+      </ElTabPane>
       <ElTabPane label="接口白名单" name="apiWhitelist">
         <ElForm :model="configState" label-suffix=":" label-width="100px" label-position="right">
           <!-- 系统配置 -->
@@ -121,10 +124,10 @@
                   inline-prompt
                   active-text="启用"
                   inactive-text="禁用"
-                  :model-value="item?.config_value === 'true'"
+                  :model-value="item?.config_value === 'on'"
                   @update:model-value="
                     (value) => {
-                      item!.config_value = value ? 'true' : 'false';
+                      item!.config_value = value ? 'on' : 'off';
                       markModified(key);
                     }
                   "
@@ -195,7 +198,8 @@
     <template #footer>
       <ElButton @click="handleCloseDialog">取消</ElButton>
       <ElButton
-        v-hasPerm="['module_system:config:update']"
+        v-if="activeTabRef !== 'aiModel'"
+        v-hasPerm="['module_system:param:update']"
         type="primary"
         :disabled="!hasChanges"
         @click="submitChanges"
@@ -209,10 +213,10 @@
 <script lang="ts" setup>
 import { ref, reactive, onMounted, computed } from "vue";
 import ParamsAPI, { type ConfigTable } from "@/api/module_system/params";
-import { useAppStore, useConfigStore } from "@stores";
+import { useConfigStore } from "@stores";
 import { useI18n } from "vue-i18n";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { DeviceEnum } from "@/enums/settings/device.enum";
+import FaAiModelConfigPanel from "@/views/module_ai/chat/components/FaAiModelConfigPanel.vue";
 
 defineOptions({ name: "FaConfigInfoDrawer" });
 
@@ -240,8 +244,7 @@ const isValidApiPath = (path: string): boolean => {
   return pathRegex.test(path);
 };
 
-const appStore = useAppStore();
-const drawerSize = computed(() => (appStore.device === DeviceEnum.DESKTOP ? "60%" : "60%"));
+const drawerSize = ref("60%");
 
 const t = useI18n().t;
 const configStore = useConfigStore();

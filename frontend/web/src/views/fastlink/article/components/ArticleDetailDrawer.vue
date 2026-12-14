@@ -1,12 +1,10 @@
 <!-- 文章详情（抽屉，无独立路由） -->
 <template>
-  <ElDrawer
+  <FaDrawer
     v-model="visible"
     :title="drawerTitle"
     direction="rtl"
     size="min(900px, 100vw)"
-    destroy-on-close
-    append-to-body
     class="article-detail-drawer"
   >
     <div v-loading="loading" class="article-detail-drawer-inner">
@@ -28,7 +26,7 @@
         <ElButton v-if="articleId != null" type="primary" @click="onEditClick"> 编辑 </ElButton>
       </div>
     </template>
-  </ElDrawer>
+  </FaDrawer>
 </template>
 
 <script setup lang="ts">

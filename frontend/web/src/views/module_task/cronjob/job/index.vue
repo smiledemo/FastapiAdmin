@@ -39,7 +39,7 @@
                   size="small"
                   effect="dark"
                 >
-                  {{ schedulerStatus.status }}
+                  {{ getSchedulerStatusLabel(schedulerStatus.status) }}
                 </ElTag>
               </div>
               <ElDivider direction="vertical" />
@@ -65,7 +65,7 @@
                 v-hasPerm="['module_task:cronjob:job:scheduler']"
                 type="success"
                 icon="VideoPlay"
-                :disabled="schedulerStatus.status !== 0"
+                :disabled="schedulerStatus.status !== '停止'"
                 size="small"
                 @click="handleStartScheduler"
               >
@@ -75,7 +75,7 @@
                 v-hasPerm="['module_task:cronjob:job:scheduler']"
                 type="warning"
                 icon="VideoPause"
-                :disabled="schedulerStatus.status !== 1"
+                :disabled="schedulerStatus.status !== '运行中'"
                 size="small"
                 @click="handlePauseScheduler"
               >
@@ -85,7 +85,7 @@
                 v-hasPerm="['module_task:cronjob:job:scheduler']"
                 type="primary"
                 icon="RefreshRight"
-                :disabled="schedulerStatus.status !== 2"
+                :disabled="schedulerStatus.status !== '暂停'"
                 size="small"
                 @click="handleResumeScheduler"
               >
@@ -95,7 +95,7 @@
                 v-hasPerm="['module_task:cronjob:job:scheduler']"
                 type="danger"
                 icon="SwitchButton"
-                :disabled="schedulerStatus.status === 0"
+                :disabled="schedulerStatus.status === '停止'"
                 size="small"
                 @click="handleShutdownScheduler"
               >
@@ -137,7 +137,25 @@
         </template>
       </FaTableHeader>
 
-      <ElScrollbar v-loading="jobLoading" class="job-cards-container mt-3 min-h-0 flex-1">
+      <!-- 卡片骨架：初始加载时显示 -->
+      <ElSkeleton
+        v-if="jobLoading && (!jobList || jobList.length === 0)"
+        animated
+        class="job-skeleton"
+      >
+        <template #template>
+          <div class="job-skeleton-grid">
+            <div v-for="i in 12" :key="i" class="job-skeleton-card">
+              <ElSkeletonItem
+                variant="rect"
+                style="width: 100%; height: 100%; border-radius: var(--custom-radius)"
+              />
+            </div>
+          </div>
+        </template>
+      </ElSkeleton>
+
+      <ElScrollbar v-else class="job-cards-container mt-3 min-h-0 flex-1">
         <ElEmpty
           v-if="!jobLoading && (!jobList || jobList.length === 0)"
           :image-size="80"
@@ -297,29 +315,6 @@
             @pagination:size-change="logHandleSizeChange"
             @pagination:current-change="logHandleCurrentChange"
           >
-            <template #log_job_state="{ row }">
-              <ElButton
-                v-if="row.job_state"
-                type="primary"
-                size="small"
-                link
-                @click="handleViewJobState(row)"
-              >
-                查看
-              </ElButton>
-              <span v-else>-</span>
-            </template>
-            <template #log_operation="{ row }">
-              <ElButton
-                v-hasPerm="['module_task:cronjob:job:delete']"
-                type="danger"
-                size="small"
-                link
-                @click="deleteLogRow(row.id)"
-              >
-                删除
-              </ElButton>
-            </template>
           </FaTable>
         </ElCard>
       </div>
@@ -345,12 +340,16 @@ import type { SearchFormItem } from "@/components/forms/fa-search-bar/index.vue"
 import type FaSearchBar from "@/components/forms/fa-search-bar/index.vue";
 import { useTable } from "@/hooks/core/useTable";
 import type { ColumnOption } from "@/types/component";
-import { ElDivider, ElMessageBox } from "element-plus";
-import { computed, nextTick, onMounted, ref } from "vue";
+import { ElButton, ElDivider, ElMessageBox } from "element-plus";
+import { useAuth } from "@/hooks/core/useAuth";
+import { renderTableOperationCell, type TableOperationAction } from "@/utils/table";
+import { computed, h, nextTick, onMounted, ref } from "vue";
 import { Terminal, TerminalApi } from "vue-web-terminal";
 
+const { hasAuth } = useAuth();
+
 const schedulerStatus = ref<SchedulerStatus>({
-  status: 0,
+  status: "未知",
   is_running: false,
   job_count: 0,
 });
@@ -387,8 +386,8 @@ const jobSearchItems = computed<SearchFormItem[]>(() => [
       clearable: true,
       options: [
         { label: "运行中", value: 0 },
-        { label: "暂停", value: 1 },
-        { label: "停止", value: 2 },
+        { label: "暂停中", value: 1 },
+        { label: "已停止", value: 2 },
       ],
     },
     span: 6,
@@ -413,9 +412,9 @@ const jobColumnChecks = ref<ColumnOption<SchedulerJob>[]>([]);
 function matchesJobStatusFilter(jobStatus: number | undefined, filter?: number): boolean {
   if (filter === undefined) return true;
   const map: Record<number, number[]> = {
-    0: [0],  // 运行中
-    1: [1],  // 暂停
-    2: [2],  // 停止
+    0: [0], // 运行中
+    1: [1], // 暂停
+    2: [2], // 停止
   };
   const allowed = map[filter];
   if (!allowed) return true;
@@ -521,6 +520,23 @@ const logSearchItems = computed<SearchFormItem[]>(() => [
 ]);
 
 const currentLogJobId = ref<string | undefined>(undefined);
+function buildLogRowActions(row: JobLogTable): TableOperationAction[] {
+  const all: TableOperationAction[] = [
+    {
+      key: "delete",
+      label: "删除",
+      artType: "delete",
+      perm: "module_task:cronjob:job:delete",
+      run: () => deleteLogRow(row.id),
+    },
+  ];
+  return all.filter((a) => a.perm != null && hasAuth(a.perm));
+}
+
+function formatLogOperationCell(row: JobLogTable) {
+  return renderTableOperationCell(buildLogRowActions(row));
+}
+
 const logfaTableRef = ref<{ elTableRef?: { clearSelection: () => void } } | null>(null);
 const logSelectedRows = ref<JobLogTable[]>([]);
 const logSelectedIds = computed(() =>
@@ -617,8 +633,14 @@ const {
         prop: "job_state",
         label: "执行元数据",
         minWidth: 100,
-        useSlot: true,
-        slotName: "log_job_state",
+        formatter: (row: JobLogTable) => {
+          if (!row.job_state) return h("span", null, "—");
+          return h(
+            ElButton,
+            { type: "primary", size: "small", link: true, onClick: () => handleViewJobState(row) },
+            () => "查看"
+          );
+        },
       },
       {
         prop: "created_time",
@@ -638,8 +660,7 @@ const {
         width: 88,
         fixed: "right",
         align: "center",
-        useSlot: true,
-        slotName: "log_operation",
+        formatter: (row: JobLogTable) => formatLogOperationCell(row),
       },
     ],
   },
@@ -724,17 +745,21 @@ const executionLogDrawerVisible = ref(false);
 const jobStateVisible = ref(false);
 const jobStateData = ref<any>(null);
 
-function getSchedulerStatusType(status: number) {
+function getSchedulerStatusType(status: string) {
   switch (status) {
-    case 1:
+    case "运行中":
       return "success";
-    case 2:
+    case "暂停":
       return "warning";
-    case 0:
+    case "停止":
       return "danger";
     default:
       return "info";
   }
+}
+
+function getSchedulerStatusLabel(status: string) {
+  return status || "未知";
 }
 
 function getJobStatusType(status: number) {
@@ -1178,5 +1203,19 @@ function handleViewJobState(row: JobLogTable) {
 .execution-log-drawer :deep(.el-card.data-table) {
   flex: 1;
   min-height: 0;
+}
+/* ── 卡片骨架 ── */
+.job-skeleton {
+  margin-top: 12px;
+}
+
+.job-skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.job-skeleton-card {
+  height: 200px;
 }
 </style>

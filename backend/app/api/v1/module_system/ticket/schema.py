@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from fastapi import Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from fastapi import Query
