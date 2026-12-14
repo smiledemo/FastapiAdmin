@@ -10,6 +10,10 @@ ENV TZ Asia/Shanghai
 # 设置容器内工作目录
 WORKDIR /home
 
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends fonts-noto-cjk \
+    && rm -rf /var/lib/apt/lists/*
+
 # 将当前主机目录全部文件复制至容器工作目录
 COPY ./backend/requirements.txt .
 

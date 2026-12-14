@@ -125,6 +125,10 @@ export default ({ mode }: { mode: string }) => {
           }
         : {},
       rollupOptions: {
+        input: {
+          main: path.resolve(root, "index.html"),
+          scanOffline: path.resolve(root, "scan-offline/index.html"),
+        },
         output: {
           manualChunks(id) {
             if (!id.includes("node_modules")) return;

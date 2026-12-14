@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import quote_plus
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.common.enums import EnvironmentEnum
@@ -161,6 +162,22 @@ class Settings(BaseSettings):
     OAUTH_QQ_APP_ID: str = ""
     OAUTH_QQ_APP_SECRET: str = ""
 
+    HOSPITAL_OPS_TOKEN: str = ""  # 独立运维采集凭据
+
+    # 医院 OIDC。已绑定账号通过本渠道认证。
+    HOSPITAL_SSO_ENABLED: bool = False
+    HOSPITAL_SSO_TENANT_CODE: str = ""
+    HOSPITAL_SSO_ISSUER: str = ""
+    HOSPITAL_SSO_AUTHORIZE_URL: str = ""
+    HOSPITAL_SSO_TOKEN_URL: str = ""
+    HOSPITAL_SSO_JWKS_URL: str = ""
+    HOSPITAL_SSO_CLIENT_ID: str = ""
+    HOSPITAL_SSO_CLIENT_SECRET: str = ""
+    HOSPITAL_SSO_CALLBACK_URL: str = ""
+    HOSPITAL_SSO_FRONTEND_URL: str = ""
+    HOSPITAL_SSO_SESSION_SECONDS: int = 8 * 60 * 60
+
+
     # ================================================= #
     # ******************* 外部 HTTP（httpx）******************* #
     # ================================================= #
@@ -243,6 +260,26 @@ class Settings(BaseSettings):
     EXTERNAL_MINIO_ENDPOINT: str =""
     # 所有对象的可选统一前缀，例如 "prod"；不能包含 ".."。
     MINIO_OBJECT_PREFIX: str = ""
+
+    # Hospital originals and renditions use independent credentials and a private bucket.
+    HOSPITAL_ARCHIVE_S3_BUCKET: str = ""
+    HOSPITAL_ARCHIVE_S3_ACCESS_KEY: str = ""
+    HOSPITAL_ARCHIVE_S3_SECRET_KEY: str = ""
+    HOSPITAL_ARCHIVE_S3_AUTO_CREATE_BUCKET: bool = False
+    HOSPITAL_ARCHIVE_WATERMARK_FONT: str = ""
+    HOSPITAL_ARCHIVE_MILVUS_URI: str = ""
+    HOSPITAL_ARCHIVE_MILVUS_DB: str = ""
+    HOSPITAL_ARCHIVE_MILVUS_TOKEN: str = ""
+    HOSPITAL_SPEECH_PROVIDER: Literal["funasr", "openai_compatible"] = "funasr"
+    HOSPITAL_SPEECH_URL: str = ""
+    HOSPITAL_SPEECH_TOKEN: str = ""
+    HOSPITAL_SPEECH_MODEL: str = ""
+    HOSPITAL_SPEECH_MODEL_VERSION: str = ""
+    HOSPITAL_SPEECH_RETENTION_DAYS: int = Field(default=90, ge=1, le=365)
+    HOSPITAL_COLLECTOR_CONFIG_FILE: str = ""
+    HOSPITAL_QUALITY_CONFIG_FILE: str = ""
+    HOSPITAL_QUALITY_PYTHON: str = ""
+    HOSPITAL_MEETING_MINUTES_MODEL: str = ""
 
     # ================================================= #
     # ******************* OCR ************* #

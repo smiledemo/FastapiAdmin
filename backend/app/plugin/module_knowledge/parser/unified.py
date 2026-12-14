@@ -309,13 +309,18 @@ def _parse_data_uri(data_uri: str) -> tuple[bytes, str]:
     image_data = base64.b64decode(base64_data)
     return image_data, mime_type
 
+def parse_local_office_document(file_path: Path) -> DoclingDocument:
+    """Convert Office bytes to structure without exporting or uploading embedded images."""
+    with _docling_office_lock:
+        return _convert_office_document(file_path)
+
+
 def _convert_with_docling(file_path: Path, params: dict | None = None) -> str:
     """使用 Docling Slim 将 Office 文件转换为 Markdown。"""
     params = params or {}
     image_bucket, image_prefix = _resolve_image_storage_params(params)
 
-    with _docling_office_lock:
-        doc = _convert_office_document(file_path)
+    doc = parse_local_office_document(file_path)
 
     if hasattr(doc, "pictures") and doc.pictures:
         replacements: list[str] = []

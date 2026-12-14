@@ -1,0 +1,105 @@
+groups:
+  - name: hospital-operations
+    rules:
+      - alert: HospitalMetricsTargetUnavailable
+        expr: up{job="hospital-operations"} == 0 or absent(up{job="hospital-operations"})
+        for: 1m
+        labels:
+          severity: critical
+          owner: platform
+        annotations:
+          summary: 医院平台监控采集不可用
+      - alert: HospitalDependencyUnavailable
+        expr: hospital_dependency_up{job="hospital-operations"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          owner: platform
+        annotations:
+          summary: '医院依赖 {{ $labels.dependency }} 不可用'
+      - alert: HospitalWorkerUnavailable
+        expr: max by (worker) (hospital_worker_up{job="hospital-operations"}) == 0
+        for: 1m
+        labels:
+          severity: critical
+          owner: platform
+        annotations:
+          summary: '医院 Worker {{ $labels.worker }} 心跳失效'
+      - alert: HospitalQueueDelayed
+        expr: hospital_queue_oldest_queue_seconds{job="hospital-operations"} > 300 or hospital_queue_expired_leases{job="hospital-operations"} > 0
+        for: 2m
+        labels:
+          severity: warning
+          owner: platform
+        annotations:
+          summary: '医院队列 {{ $labels.queue }} 积压或有过期租约'
+      - alert: HospitalQueueFailures
+        expr: hospital_queue_failures_15m{job="hospital-operations"} >= 3
+        for: 1m
+        labels:
+          severity: warning
+          owner: platform
+        annotations:
+          summary: '医院队列 {{ $labels.queue }} 近期失败达到阈值'
+      - alert: HospitalIndexProjectionDelayed
+        expr: hospital_index_projection_errors{job="hospital-operations"} > 0 or hospital_index_projection_pending{job="hospital-operations"} > 0
+        for: 5m
+        labels:
+          severity: warning
+          owner: platform
+        annotations:
+          summary: 医院档案索引投影持续待同步或失败
+      - alert: HospitalArchiveSearchSlow
+        expr: histogram_quantile(0.95, sum by (le) (rate(hospital_operation_duration_seconds_bucket{job="hospital-operations",operation="archive_search",outcome="ok"}[5m]))) > 3
+        for: 5m
+        labels:
+          severity: warning
+          owner: platform
+        annotations:
+          summary: 医院档案普通检索服务耗时超出 3 秒
+      - alert: HospitalModelErrors
+        expr: sum by (operation) (increase(hospital_operation_duration_seconds_count{job="hospital-operations",operation=~"clause_model|minutes_model",outcome="error"}[5m])) >= 3
+        for: 1m
+        labels:
+          severity: warning
+          owner: model
+        annotations:
+          summary: '医院模型调用 {{ $labels.operation }} 连续失败'
+      - alert: HospitalCollectionUnconfirmed
+        expr: max(hospital_collection_unknown{job="hospital-operations"}) > 0
+        for: 2m
+        labels:
+          severity: warning
+          owner: data
+        annotations:
+          summary: 医院采集存在待确认作业，按原编号查询引擎状态
+      - alert: HospitalCollectionDelayed
+        expr: max(hospital_collection_oldest_active_seconds{job="hospital-operations"}) > 900
+        for: 2m
+        labels:
+          severity: warning
+          owner: data
+        annotations:
+          summary: 医院采集作业长时间未结束
+      - alert: HospitalCollectionFailures
+        expr: max(hospital_collection_failures_15m{job="hospital-operations"}) >= 3
+        for: 1m
+        labels:
+          severity: warning
+          owner: data
+        annotations:
+          summary: 医院采集近期失败达到阈值
+      - alert: HospitalCollectionWatermarkBlocked
+        expr: max by (outcome) (hospital_collection_watermark_blocks_15m{job="hospital-operations"}) > 0
+        labels:
+          severity: warning
+          owner: data
+        annotations:
+          summary: '医院采集批次未按正常流程推进水位（{{ $labels.outcome }}）'
+      - alert: HospitalCollectionQualityError
+        expr: max(hospital_collection_quality_results_15m{job="hospital-operations",outcome="error"}) > 0
+        labels:
+          severity: warning
+          owner: data
+        annotations:
+          summary: 医院采集质控执行失败

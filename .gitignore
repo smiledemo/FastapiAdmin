@@ -81,3 +81,5 @@ CLAUDE.md
 AGENTS.md
 .codebuddy
 .engineer
+# Local hospital lab credentials and recovery backups
+/.hospital-local/

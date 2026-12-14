@@ -1,0 +1,91 @@
+name: fastapiadmin-hospital-dev
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${DATABASE_NAME:?set DATABASE_NAME}
+      POSTGRES_USER: ${DATABASE_USER:?set DATABASE_USER}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?set DATABASE_PASSWORD}
+    ports:
+      - "127.0.0.1:${DATABASE_PORT:-15432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  redis:
+    image: redis:7.4.10-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+    command: ["sh", "-ec", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-16379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -qx PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:3.99
+    command: ["server", "-dir=/data", "-ip=seaweedfs", "-s3", "-s3.config=/etc/seaweedfs/s3.json"]
+    ports:
+      - "127.0.0.1:${HOSPITAL_S3_PORT:-18333}:8333"
+    configs:
+      - source: seaweed_s3
+        target: /etc/seaweedfs/s3.json
+    volumes:
+      - s3_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8888/"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  milvus:
+    image: milvusdb/milvus:v2.6.24
+    command: ["milvus", "run", "standalone"]
+    environment:
+      DEPLOY_MODE: STANDALONE
+      ETCD_USE_EMBED: "true"
+      ETCD_DATA_DIR: /var/lib/milvus/etcd
+      ETCD_CONFIG_PATH: /milvus/configs/embed-etcd.yaml
+      COMMON_STORAGETYPE: local
+    configs:
+      - source: milvus_etcd
+        target: /milvus/configs/embed-etcd.yaml
+    ports:
+      - "127.0.0.1:${HOSPITAL_MILVUS_PORT:-19531}:19530"
+    volumes:
+      - milvus_data:/var/lib/milvus
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9091/healthz"]
+      interval: 5s
+      timeout: 3s
+      start_period: 30s
+      retries: 18
+
+configs:
+  seaweed_s3:
+    content: |
+      {"identities":[
+        {"name":"hospital-dev","credentials":[{"accessKey":"${MINIO_ACCESS_KEY:?set MINIO_ACCESS_KEY}","secretKey":"${MINIO_SECRET_KEY:?set MINIO_SECRET_KEY}"}],"actions":["Admin:${MINIO_BUCKET:-hospital-dev}","Read:${MINIO_BUCKET:-hospital-dev}","Write:${MINIO_BUCKET:-hospital-dev}","List:${MINIO_BUCKET:-hospital-dev}","Tagging:${MINIO_BUCKET:-hospital-dev}","Admin:knowledgebases","Read:knowledgebases","Write:knowledgebases","List:knowledgebases","Tagging:knowledgebases","Admin:public","Read:public","Write:public","List:public","Tagging:public"]},
+        {"name":"hospital-archives","credentials":[{"accessKey":"${HOSPITAL_ARCHIVE_S3_ACCESS_KEY:?set HOSPITAL_ARCHIVE_S3_ACCESS_KEY}","secretKey":"${HOSPITAL_ARCHIVE_S3_SECRET_KEY:?set HOSPITAL_ARCHIVE_S3_SECRET_KEY}"}],"actions":["Admin:${HOSPITAL_ARCHIVE_S3_BUCKET:?set HOSPITAL_ARCHIVE_S3_BUCKET}","Read:${HOSPITAL_ARCHIVE_S3_BUCKET}","Write:${HOSPITAL_ARCHIVE_S3_BUCKET}","List:${HOSPITAL_ARCHIVE_S3_BUCKET}"]}
+      ]}
+  milvus_etcd:
+    content: |
+      listen-client-urls: http://127.0.0.1:2379
+      advertise-client-urls: http://127.0.0.1:2379
+      quota-backend-bytes: 4294967296
+
+volumes:
+  postgres_data:
+  redis_data:
+  s3_data:
+  milvus_data:

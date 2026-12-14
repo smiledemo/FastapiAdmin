@@ -8,6 +8,7 @@ from redis.asyncio.client import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app.common.enums import RedisInitKeyConfig
 from app.config.setting import settings
@@ -125,7 +126,7 @@ async def _try_sliding_refresh(redis: Redis, session_id: str) -> None:
             expire=settings.REFRESH_TOKEN_EXPIRE_MINUTES,
         )
 
-async def _load_user_from_db(db: AsyncSession, username: str):
+async def _load_user_from_db(db: AsyncSession, user_id: int, username: str):
     """从数据库加载用户（含角色、菜单、部门、职位全量预加载）
 
     使用原始查询以绕过 CRUDBase 的权限过滤，确保用户认证阶段不受数据权限影响。
@@ -133,6 +134,7 @@ async def _load_user_from_db(db: AsyncSession, username: str):
 
     参数:
         db: 数据库会话
+        user_id: 已认证会话中的用户ID
         username: 用户名
 
     返回:
@@ -149,20 +151,20 @@ async def _load_user_from_db(db: AsyncSession, username: str):
             selectinload(UserModel.positions),
             selectinload(UserModel.created_by),
         )
-        .where(UserModel.username == username, UserModel.is_deleted == False)  # noqa: E712
+        .where(UserModel.id == user_id, UserModel.username == username, UserModel.is_deleted.is_(False))
     )
     result = await db.execute(stmt)
     user = result.scalars().first()
     if not user:
         raise CustomException(msg="用户不存在", code=10401, status_code=401)
-    if user.status == 1:
+    if user.status != 0:
         raise CustomException(msg="用户已被停用", code=10401, status_code=401)
 
     # 过滤不可用的角色和职位（在会话内完成，确保关联数据已加载）
     if hasattr(user, "roles"):
-        user.roles = [role for role in user.roles if role and role.status]
+        set_committed_value(user, "roles", [role for role in user.roles if role and role.status == 0 and not role.is_deleted])
     if hasattr(user, "positions"):
-        user.positions = [pos for pos in user.positions if pos and pos.status]
+        set_committed_value(user, "positions", [pos for pos in user.positions if pos and pos.status == 0 and not pos.is_deleted])
 
     return user
 
@@ -197,7 +199,9 @@ async def get_current_user(
     ctx = getattr(request.state, "ctx", None)
     cached_user_info = ctx.jwt_user_info if ctx else None
 
-    if cached_user_info:
+    if cached_user_info and ctx.jwt_payload is not None:
+        if ctx.jwt_payload.is_refresh:
+            raise CustomException(msg="非法凭证", code=10401, status_code=401)
         user_info = cached_user_info
     else:
         # 降级路径：自行从 Redis 读取会话信息
@@ -209,16 +213,22 @@ async def get_current_user(
 
     # Redis 在线检查 + 滑动续期
     await _check_token_online(redis, session_id)
-    await _try_sliding_refresh(redis, session_id)
+    if "hospital_identity" not in user_info:
+        await _try_sliding_refresh(redis, session_id)
 
     username = user_info.get("user_name")
-    if not username:
+    user_id = user_info.get("user_id")
+    if not username or not isinstance(user_id, int):
         raise CustomException(msg="认证已失效", code=10401, status_code=401)
     tenant_id = user_info.get("tenant_id")
 
     # 用户查询使用独立只读会话（不参与请求事务，查询后立即释放快照）
     async with async_db_session() as lookup_db:
-        user = await _load_user_from_db(lookup_db, username)
+        user = await _load_user_from_db(lookup_db, user_id, username)
+
+        from app.plugin.module_hospital.identity_session import validate_hospital_session
+
+        await validate_hospital_session(lookup_db, user, user_info)
 
     # 设置请求上下文（仅在当前 request 对象上，业务方通过 request.state.ctx 读取）
     request.state.ctx = replace(
@@ -277,14 +287,19 @@ async def _verify_token(
 
     user_info, session_id = await _decode_token_info(token, redis)
     await _check_token_online(redis, session_id)
-    await _try_sliding_refresh(redis, session_id)
+    if "hospital_identity" not in user_info:
+        await _try_sliding_refresh(redis, session_id)
 
     username = user_info.get("user_name")
-    if not username:
+    user_id = user_info.get("user_id")
+    if not username or not isinstance(user_id, int):
         raise CustomException(msg="认证已失效", code=10401, status_code=401)
     tenant_id = user_info.get("tenant_id")
 
-    user = await _load_user_from_db(db, username)
+    user = await _load_user_from_db(db, user_id, username)
+    from app.plugin.module_hospital.identity_session import validate_hospital_session
+
+    await validate_hospital_session(db, user, user_info)
 
     auth = AuthSchema(db=db, tenant_id=tenant_id, check_data_scope=False)
     auth.user = user

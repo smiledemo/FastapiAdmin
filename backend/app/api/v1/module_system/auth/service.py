@@ -2,6 +2,7 @@
 import json
 import uuid
 from datetime import datetime, timedelta
+from time import time
 from typing import NewType
 
 import ua_parser
@@ -160,6 +161,10 @@ class LoginService:
             )
             raise CustomException(msg="用户已被停用")
 
+        from app.plugin.module_hospital.identity_session import require_local_login
+
+        await require_local_login(db, user)
+
         from sqlalchemy import select
 
         from app.api.v1.module_platform.tenant.model import TenantModel
@@ -223,7 +228,7 @@ class LoginService:
         )
 
     @classmethod
-    async def create_token(cls, request: Request, redis: Redis, user: UserModel, login_type: str) -> JWTOutSchema:
+    async def create_token(cls, request: Request, redis: Redis, user: UserModel, login_type: str, *, hospital_identity: dict | None = None) -> JWTOutSchema:
         """创建访问令牌和刷新令牌"""
         session_id = str(uuid.uuid4())
         ua_result = ua_parser.parse(request.headers.get("user-agent"))
@@ -245,6 +250,10 @@ class LoginService:
 
         access_expires = timedelta(seconds=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
         refresh_expires = timedelta(seconds=settings.REFRESH_TOKEN_EXPIRE_MINUTES)
+        if hospital_identity is not None:
+            remaining = timedelta(seconds=max(1, hospital_identity["expires_at"] - int(time())))
+            access_expires, refresh_expires = min(access_expires, remaining), min(refresh_expires, remaining)
+
 
         now = datetime.now()
 
@@ -261,12 +270,16 @@ class LoginService:
             browser=ua_result.user_agent.family if ua_result.user_agent else "Unknown",
             login_time=user.last_login,
             login_type=login_type,
-        ).model_dump_json()
+        ).model_dump(mode="json")
+        if hospital_identity is not None:
+            from app.plugin.module_hospital.identity_session import SESSION_FIELD
+
+            session_info[SESSION_FIELD] = hospital_identity
 
         # 会话信息存 Redis（完整 JSON），JWT sub 仅含 session_id
         await RedisCURD(redis).set(
             key=f"{RedisInitKeyConfig.USER_SESSION.key}:{session_id}",
-            value=session_info,
+            value=json.dumps(session_info),
             expire=int(refresh_expires.total_seconds()),
         )
 
@@ -323,7 +336,8 @@ class LoginService:
         if not session_info:
             raise CustomException(msg="会话已过期，请重新登录")
 
-        user_id = json.loads(session_info).get("user_id")
+        session = json.loads(session_info)
+        user_id = session.get("user_id")
 
         if not session_id or not user_id:
             raise CustomException(msg="非法凭证,无法获取会话编号或用户ID")
@@ -335,8 +349,22 @@ class LoginService:
         if user.status == 1:
             raise CustomException(msg="用户已被停用")
 
+        from app.plugin.module_hospital.identity_session import SESSION_FIELD, validate_hospital_session
+
+        await validate_hospital_session(db, user, session)
+        if SESSION_FIELD in session:
+            stored = await RedisCURD(redis).get(f"{RedisInitKeyConfig.REFRESH_TOKEN.key}:{session_id}")
+            if isinstance(stored, bytes):
+                stored = stored.decode()
+            if stored != refresh_token.refresh_token:
+                raise CustomException(msg="刷新凭证已失效", code=10401, status_code=401)
+
         access_expires = timedelta(seconds=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
         refresh_expires = timedelta(seconds=settings.REFRESH_TOKEN_EXPIRE_MINUTES)
+        if SESSION_FIELD in session:
+            remaining = timedelta(seconds=max(1, session[SESSION_FIELD]["expires_at"] - int(time())))
+            access_expires, refresh_expires = min(access_expires, remaining), min(refresh_expires, remaining)
+
         now = datetime.now()
 
         # 延长会话信息 Redis TTL
@@ -469,6 +497,11 @@ class LoginService:
 
         if not session_id or not session_info:
             raise CustomException(msg="会话已失效")
+
+        from app.plugin.module_hospital.identity_session import SESSION_FIELD
+
+        if session_info.get(SESSION_FIELD):
+            raise CustomException(msg="医院统一身份会话固定在所属租户", status_code=403)
 
         # 更新会话中的租户 ID 并写回 Redis
         session_info["tenant_id"] = tenant_id
@@ -692,6 +725,9 @@ class AutoLoginService:
         if user.status == 1:
             raise CustomException(msg="用户已被停用")
 
+        from app.plugin.module_hospital.identity_session import require_local_login
+
+        await require_local_login(db, user)
         await RedisCURD(redis).delete(token_key)
 
         jwt_token = await LoginService.create_token(request=request, redis=redis, user=user, login_type="PC端")

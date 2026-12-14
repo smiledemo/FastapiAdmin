@@ -1,0 +1,921 @@
+{
+  "status": "synthetic_test_only",
+  "samples": {
+    "EMR_GENERAL_NURSING": [
+      {
+        "NURSE_LEVEL_CODE": "1"
+      },
+      {
+        "NURSE_LEVEL_CODE": "2"
+      },
+      {
+        "NURSE_LEVEL_CODE": "2"
+      },
+      {
+        "NURSE_LEVEL_CODE": "3"
+      },
+      {
+        "NURSE_LEVEL_CODE": "3"
+      },
+      {
+        "NURSE_LEVEL_CODE": "3"
+      },
+      {
+        "NURSE_LEVEL_CODE": "4"
+      },
+      {
+        "NURSE_LEVEL_CODE": "4"
+      },
+      {
+        "NURSE_LEVEL_CODE": "4"
+      },
+      {
+        "NURSE_LEVEL_CODE": "4"
+      }
+    ],
+    "EMR_CHILDBIRTH": [
+      {
+        "DELIVERY_WAY_CODE": "3",
+        "BIRTH_TIMES": 1,
+        "ANES_METHOD_CODE": "22",
+        "DELIVERY_GESTATIONAL_WEEKS": 31,
+        "DELIVERY_GESTATIONAL_DAYS": 6,
+        "NEWBORN_HEAVY": 1600,
+        "DELIVERY_OUTCOME_CODE": "1"
+      },
+      {
+        "DELIVERY_WAY_CODE": "1",
+        "BIRTH_TIMES": 1,
+        "ANES_METHOD_CODE": "21",
+        "DELIVERY_GESTATIONAL_WEEKS": 32,
+        "DELIVERY_GESTATIONAL_DAYS": 0,
+        "NEWBORN_HEAVY": 2000,
+        "DELIVERY_OUTCOME_CODE": "1"
+      },
+      {
+        "DELIVERY_WAY_CODE": "2",
+        "BIRTH_TIMES": 2,
+        "ANES_METHOD_CODE": "3",
+        "DELIVERY_GESTATIONAL_WEEKS": 36,
+        "DELIVERY_GESTATIONAL_DAYS": 6,
+        "NEWBORN_HEAVY": 3999,
+        "DELIVERY_OUTCOME_CODE": "1"
+      },
+      {
+        "DELIVERY_WAY_CODE": "3",
+        "BIRTH_TIMES": 2,
+        "ANES_METHOD_CODE": "1",
+        "DELIVERY_GESTATIONAL_WEEKS": 37,
+        "DELIVERY_GESTATIONAL_DAYS": 0,
+        "NEWBORN_HEAVY": 4000,
+        "DELIVERY_OUTCOME_CODE": "1"
+      },
+      {
+        "DELIVERY_WAY_CODE": "1",
+        "BIRTH_TIMES": 1,
+        "ANES_METHOD_CODE": "22",
+        "DELIVERY_GESTATIONAL_WEEKS": 40,
+        "DELIVERY_GESTATIONAL_DAYS": 0,
+        "NEWBORN_HEAVY": 4100,
+        "DELIVERY_OUTCOME_CODE": "1"
+      },
+      {
+        "DELIVERY_WAY_CODE": "3",
+        "BIRTH_TIMES": 2,
+        "ANES_METHOD_CODE": "1",
+        "DELIVERY_GESTATIONAL_WEEKS": 30,
+        "DELIVERY_GESTATIONAL_DAYS": 0,
+        "NEWBORN_HEAVY": 1500,
+        "DELIVERY_OUTCOME_CODE": "2"
+      }
+    ]
+  },
+  "items": [
+    {
+      "code": "TEST-NUR-1",
+      "description": "特级护理记录 / 有效护理记录",
+      "preview": {
+        "numerator": "1",
+        "denominator": "10",
+        "value": "10",
+        "incomplete_numerator": 0,
+        "incomplete_denominator": 0
+      },
+      "definition": {
+        "name": "特级护理级别占比",
+        "table": "EMR_GENERAL_NURSING",
+        "ratio_scale": "percent",
+        "precision": 2,
+        "hospital": {
+          "numerator": {
+            "filters": [
+              {
+                "field": "NURSE_LEVEL_CODE",
+                "values": [
+                  "1"
+                ]
+              }
+            ]
+          },
+          "denominator": {
+            "filters": [
+              {
+                "field": "NURSE_LEVEL_CODE",
+                "values": [
+                  "1",
+                  "2",
+                  "3",
+                  "4"
+                ]
+              }
+            ]
+          }
+        },
+        "standard": {
+          "numerator": {
+            "filters": [
+              {
+                "field": "NURSE_LEVEL_CODE",
+                "values": [
+                  "1"
+                ]
+              }
+            ]
+          },
+          "denominator": {
+            "filters": [
+              {
+                "field": "NURSE_LEVEL_CODE",
+                "values": [
+                  "1",
+                  "2",
+                  "3",
+                  "4"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "code": "TEST-NUR-2",
+      "description": "一级护理记录 / 有效护理记录",
+      "preview": {
+        "numerator": "2",
+        "denominator": "10",
+        "value": "20",
+        "incomplete_numerator": 0,
+        "incomplete_denominator": 0
+      },
+      "definition": {
+        "name": "一级护理级别占比",
+        "table": "EMR_GENERAL_NURSING",
+        "ratio_scale": "percent",
+        "precision": 2,
+        "hospital": {
+          "numerator": {
+            "filters": [
+              {
+                "field": "NURSE_LEVEL_CODE",
+                "values": [
+                  "2"
+                ]
+              }
+            ]
+          },
+          "denominator": {
+            "filters": [
+              {
+                "field": "NURSE_LEVEL_CODE",
+                "values": [
+                  "1",
+                  "2",
+                  "3",
+                  "4"
+                ]
+              }
+            ]
+          }
+        },
+        "standard": {
+          "numerator": {
+            "filters": [
+              {
+                "field": "NURSE_LEVEL_CODE",
+                "values": [
+                  "2"
+                ]
+              }
+            ]
+          },
+          "denominator": {
+            "filters": [
+              {
+                "field": "NURSE_LEVEL_CODE",
+                "values": [
+                  "1",
+                  "2",
+                  "3",
+                  "4"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "code": "TEST-NUR-3",
+      "description": "二级护理记录 / 有效护理记录",
+      "preview": {
+        "numerator": "3",
+        "denominator": "10",
+        "value": "30",
+        "incomplete_numerator": 0,
+        "incomplete_denominator": 0
+      },
+      "definition": {
+        "name": "二级护理级别占比",
+        "table": "EMR_GENERAL_NURSING",
+        "ratio_scale": "percent",
+        "precision": 2,
+        "hospital": {
+          "numerator": {
+            "filters": [
+              {
+                "field": "NURSE_LEVEL_CODE",
+                "values": [
+                  "3"
+                ]
+              }
+            ]
+          },
+          "denominator": {
+            "filters": [
+              {
+                "field": "NURSE_LEVEL_CODE",
+                "values": [
+                  "1",
+                  "2",
+                  "3",
+                  "4"
+                ]
+              }
+            ]
+          }
+        },
+        "standard": {
+          "numerator": {
+            "filters": [
+              {
+                "field": "NURSE_LEVEL_CODE",
+                "values": [
+                  "3"
+                ]
+              }
+            ]
+          },
+          "denominator": {
+            "filters": [
+              {
+                "field": "NURSE_LEVEL_CODE",
+                "values": [
+                  "1",
+                  "2",
+                  "3",
+                  "4"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "code": "TEST-NUR-4",
+      "description": "三级护理记录 / 有效护理记录",
+      "preview": {
+        "numerator": "4",
+        "denominator": "10",
+        "value": "40",
+        "incomplete_numerator": 0,
+        "incomplete_denominator": 0
+      },
+      "definition": {
+        "name": "三级护理级别占比",
+        "table": "EMR_GENERAL_NURSING",
+        "ratio_scale": "percent",
+        "precision": 2,
+        "hospital": {
+          "numerator": {
+            "filters": [
+              {
+                "field": "NURSE_LEVEL_CODE",
+                "values": [
+                  "4"
+                ]
+              }
+            ]
+          },
+          "denominator": {
+            "filters": [
+              {
+                "field": "NURSE_LEVEL_CODE",
+                "values": [
+                  "1",
+                  "2",
+                  "3",
+                  "4"
+                ]
+              }
+            ]
+          }
+        },
+        "standard": {
+          "numerator": {
+            "filters": [
+              {
+                "field": "NURSE_LEVEL_CODE",
+                "values": [
+                  "4"
+                ]
+              }
+            ]
+          },
+          "denominator": {
+            "filters": [
+              {
+                "field": "NURSE_LEVEL_CODE",
+                "values": [
+                  "1",
+                  "2",
+                  "3",
+                  "4"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "code": "OB-CSR-01",
+      "description": "剖宫产产妇 / 分娩产妇",
+      "preview": {
+        "numerator": "3",
+        "denominator": "6",
+        "value": "50",
+        "incomplete_numerator": 0,
+        "incomplete_denominator": 0
+      },
+      "definition": {
+        "name": "剖宫产率",
+        "table": "EMR_CHILDBIRTH",
+        "ratio_scale": "percent",
+        "precision": 2,
+        "hospital": {
+          "numerator": {
+            "filters": [
+              {
+                "field": "DELIVERY_WAY_CODE",
+                "values": [
+                  "3"
+                ]
+              }
+            ]
+          },
+          "denominator": {
+            "filters": [
+              {
+                "field": "DELIVERY_WAY_CODE",
+                "values": [
+                  "1",
+                  "2",
+                  "3",
+                  "9"
+                ]
+              }
+            ]
+          }
+        },
+        "standard": {
+          "numerator": {
+            "filters": [
+              {
+                "field": "DELIVERY_WAY_CODE",
+                "values": [
+                  "3"
+                ]
+              }
+            ]
+          },
+          "denominator": {
+            "filters": [
+              {
+                "field": "DELIVERY_WAY_CODE",
+                "values": [
+                  "1",
+                  "2",
+                  "3",
+                  "9"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "code": "OB-PCS-01",
+      "description": "初产剖宫产产妇 / 初产妇（产次含本次）",
+      "preview": {
+        "numerator": "1",
+        "denominator": "3",
+        "value": "33.33",
+        "incomplete_numerator": 0,
+        "incomplete_denominator": 0
+      },
+      "definition": {
+        "name": "初产妇剖宫产率",
+        "table": "EMR_CHILDBIRTH",
+        "ratio_scale": "percent",
+        "precision": 2,
+        "hospital": {
+          "numerator": {
+            "filters": [
+              {
+                "field": "BIRTH_TIMES",
+                "values": [
+                  1
+                ]
+              },
+              {
+                "field": "DELIVERY_WAY_CODE",
+                "values": [
+                  "3"
+                ]
+              }
+            ]
+          },
+          "denominator": {
+            "filters": [
+              {
+                "field": "BIRTH_TIMES",
+                "values": [
+                  1
+                ]
+              },
+              {
+                "field": "DELIVERY_WAY_CODE",
+                "values": [
+                  "1",
+                  "2",
+                  "3",
+                  "9"
+                ]
+              }
+            ]
+          }
+        },
+        "standard": {
+          "numerator": {
+            "filters": [
+              {
+                "field": "BIRTH_TIMES",
+                "values": [
+                  1
+                ]
+              },
+              {
+                "field": "DELIVERY_WAY_CODE",
+                "values": [
+                  "3"
+                ]
+              }
+            ]
+          },
+          "denominator": {
+            "filters": [
+              {
+                "field": "BIRTH_TIMES",
+                "values": [
+                  1
+                ]
+              },
+              {
+                "field": "DELIVERY_WAY_CODE",
+                "values": [
+                  "1",
+                  "2",
+                  "3",
+                  "9"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "code": "OB-EPD-02",
+      "description": "椎管内麻醉阴道分娩产妇 / 阴道分娩产妇",
+      "preview": {
+        "numerator": "2",
+        "denominator": "3",
+        "value": "66.67",
+        "incomplete_numerator": 0,
+        "incomplete_denominator": 0
+      },
+      "definition": {
+        "name": "阴道分娩椎管内麻醉使用率",
+        "table": "EMR_CHILDBIRTH",
+        "ratio_scale": "percent",
+        "precision": 2,
+        "hospital": {
+          "numerator": {
+            "filters": [
+              {
+                "field": "DELIVERY_WAY_CODE",
+                "values": [
+                  "1",
+                  "2"
+                ]
+              },
+              {
+                "field": "ANES_METHOD_CODE",
+                "values": [
+                  "2",
+                  "21",
+                  "22"
+                ]
+              }
+            ]
+          },
+          "denominator": {
+            "filters": [
+              {
+                "field": "DELIVERY_WAY_CODE",
+                "values": [
+                  "1",
+                  "2"
+                ]
+              }
+            ]
+          }
+        },
+        "standard": {
+          "numerator": {
+            "filters": [
+              {
+                "field": "DELIVERY_WAY_CODE",
+                "values": [
+                  "1",
+                  "2"
+                ]
+              },
+              {
+                "field": "ANES_METHOD_CODE",
+                "values": [
+                  "2",
+                  "21",
+                  "22"
+                ]
+              }
+            ]
+          },
+          "denominator": {
+            "filters": [
+              {
+                "field": "DELIVERY_WAY_CODE",
+                "values": [
+                  "1",
+                  "2"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "code": "OB-PB/EPB-03",
+      "description": "满28周未满37周活产儿 / 满28至不足46周活产儿",
+      "preview": {
+        "numerator": "3",
+        "denominator": "5",
+        "value": "60",
+        "incomplete_numerator": 0,
+        "incomplete_denominator": 0
+      },
+      "definition": {
+        "name": "早产率",
+        "table": "EMR_CHILDBIRTH",
+        "ratio_scale": "percent",
+        "precision": 2,
+        "hospital": {
+          "numerator": {
+            "ranges": [
+              {
+                "field": "DELIVERY_GESTATIONAL_WEEKS",
+                "minimum": 28,
+                "below": 37,
+                "integer": true
+              },
+              {
+                "field": "DELIVERY_GESTATIONAL_DAYS",
+                "minimum": 0,
+                "below": 7,
+                "integer": true
+              }
+            ],
+            "filters": [
+              {
+                "field": "DELIVERY_OUTCOME_CODE",
+                "values": [
+                  "1"
+                ]
+              }
+            ]
+          },
+          "denominator": {
+            "ranges": [
+              {
+                "field": "DELIVERY_GESTATIONAL_WEEKS",
+                "minimum": 28,
+                "below": 46,
+                "integer": true
+              },
+              {
+                "field": "DELIVERY_GESTATIONAL_DAYS",
+                "minimum": 0,
+                "below": 7,
+                "integer": true
+              }
+            ],
+            "filters": [
+              {
+                "field": "DELIVERY_OUTCOME_CODE",
+                "values": [
+                  "1"
+                ]
+              }
+            ]
+          }
+        },
+        "standard": {
+          "numerator": {
+            "ranges": [
+              {
+                "field": "DELIVERY_GESTATIONAL_WEEKS",
+                "minimum": 28,
+                "below": 37,
+                "integer": true
+              },
+              {
+                "field": "DELIVERY_GESTATIONAL_DAYS",
+                "minimum": 0,
+                "below": 7,
+                "integer": true
+              }
+            ],
+            "filters": [
+              {
+                "field": "DELIVERY_OUTCOME_CODE",
+                "values": [
+                  "1"
+                ]
+              }
+            ]
+          },
+          "denominator": {
+            "ranges": [
+              {
+                "field": "DELIVERY_GESTATIONAL_WEEKS",
+                "minimum": 28,
+                "below": 46,
+                "integer": true
+              },
+              {
+                "field": "DELIVERY_GESTATIONAL_DAYS",
+                "minimum": 0,
+                "below": 7,
+                "integer": true
+              }
+            ],
+            "filters": [
+              {
+                "field": "DELIVERY_OUTCOME_CODE",
+                "values": [
+                  "1"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "code": "OB-EPB-03",
+      "description": "满28周未满32周活产儿 / 满28至不足46周活产儿",
+      "preview": {
+        "numerator": "1",
+        "denominator": "5",
+        "value": "20",
+        "incomplete_numerator": 0,
+        "incomplete_denominator": 0
+      },
+      "definition": {
+        "name": "早期早产率",
+        "table": "EMR_CHILDBIRTH",
+        "ratio_scale": "percent",
+        "precision": 2,
+        "hospital": {
+          "numerator": {
+            "ranges": [
+              {
+                "field": "DELIVERY_GESTATIONAL_WEEKS",
+                "minimum": 28,
+                "below": 32,
+                "integer": true
+              },
+              {
+                "field": "DELIVERY_GESTATIONAL_DAYS",
+                "minimum": 0,
+                "below": 7,
+                "integer": true
+              }
+            ],
+            "filters": [
+              {
+                "field": "DELIVERY_OUTCOME_CODE",
+                "values": [
+                  "1"
+                ]
+              }
+            ]
+          },
+          "denominator": {
+            "ranges": [
+              {
+                "field": "DELIVERY_GESTATIONAL_WEEKS",
+                "minimum": 28,
+                "below": 46,
+                "integer": true
+              },
+              {
+                "field": "DELIVERY_GESTATIONAL_DAYS",
+                "minimum": 0,
+                "below": 7,
+                "integer": true
+              }
+            ],
+            "filters": [
+              {
+                "field": "DELIVERY_OUTCOME_CODE",
+                "values": [
+                  "1"
+                ]
+              }
+            ]
+          }
+        },
+        "standard": {
+          "numerator": {
+            "ranges": [
+              {
+                "field": "DELIVERY_GESTATIONAL_WEEKS",
+                "minimum": 28,
+                "below": 32,
+                "integer": true
+              },
+              {
+                "field": "DELIVERY_GESTATIONAL_DAYS",
+                "minimum": 0,
+                "below": 7,
+                "integer": true
+              }
+            ],
+            "filters": [
+              {
+                "field": "DELIVERY_OUTCOME_CODE",
+                "values": [
+                  "1"
+                ]
+              }
+            ]
+          },
+          "denominator": {
+            "ranges": [
+              {
+                "field": "DELIVERY_GESTATIONAL_WEEKS",
+                "minimum": 28,
+                "below": 46,
+                "integer": true
+              },
+              {
+                "field": "DELIVERY_GESTATIONAL_DAYS",
+                "minimum": 0,
+                "below": 7,
+                "integer": true
+              }
+            ],
+            "filters": [
+              {
+                "field": "DELIVERY_OUTCOME_CODE",
+                "values": [
+                  "1"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "code": "OB-MS-04",
+      "description": "出生体重≥4000克活产儿 / 有效体重活产儿",
+      "preview": {
+        "numerator": "2",
+        "denominator": "5",
+        "value": "40",
+        "incomplete_numerator": 0,
+        "incomplete_denominator": 0
+      },
+      "definition": {
+        "name": "巨大儿发生率",
+        "table": "EMR_CHILDBIRTH",
+        "ratio_scale": "percent",
+        "precision": 2,
+        "hospital": {
+          "numerator": {
+            "ranges": [
+              {
+                "field": "NEWBORN_HEAVY",
+                "minimum": 4000
+              }
+            ],
+            "filters": [
+              {
+                "field": "DELIVERY_OUTCOME_CODE",
+                "values": [
+                  "1"
+                ]
+              }
+            ]
+          },
+          "denominator": {
+            "ranges": [
+              {
+                "field": "NEWBORN_HEAVY",
+                "minimum": 1
+              }
+            ],
+            "filters": [
+              {
+                "field": "DELIVERY_OUTCOME_CODE",
+                "values": [
+                  "1"
+                ]
+              }
+            ]
+          }
+        },
+        "standard": {
+          "numerator": {
+            "ranges": [
+              {
+                "field": "NEWBORN_HEAVY",
+                "minimum": 4000
+              }
+            ],
+            "filters": [
+              {
+                "field": "DELIVERY_OUTCOME_CODE",
+                "values": [
+                  "1"
+                ]
+              }
+            ]
+          },
+          "denominator": {
+            "ranges": [
+              {
+                "field": "NEWBORN_HEAVY",
+                "minimum": 1
+              }
+            ],
+            "filters": [
+              {
+                "field": "DELIVERY_OUTCOME_CODE",
+                "values": [
+                  "1"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

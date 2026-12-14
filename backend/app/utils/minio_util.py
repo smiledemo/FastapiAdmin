@@ -100,10 +100,16 @@ class MinioClient:
         return name
 
     @staticmethod
+    def _check_common_bucket(bucket_name: str) -> None:
+        if settings.HOSPITAL_ARCHIVE_S3_BUCKET and bucket_name == settings.HOSPITAL_ARCHIVE_S3_BUCKET:
+            raise CustomException(msg="医院档案须通过资源授权接口访问")
+
+    @staticmethod
     def _parse_file_path(file_path: str) -> tuple[str, str]:
         parsed = urlparse(file_path)
         if parsed.scheme != "minio" or not parsed.netloc or not parsed.path:
             raise CustomException(msg="非法的 MinIO 文件路径")
+        MinioClient._check_common_bucket(parsed.netloc)
         if parsed.netloc != settings.MINIO_BUCKET:
             raise CustomException(msg="不允许访问其他 MinIO 存储桶")
         object_name = parsed.path.lstrip("/")
@@ -133,6 +139,7 @@ class MinioClient:
         return content_types.get(ext, "application/octet-stream")
 
     def ensure_bucket(self, bucket_name: str, client: Minio | None = None) -> None:
+        self._check_common_bucket(bucket_name)
         try:
             if client is None:
                 client = client = self._get_client()
@@ -266,6 +273,7 @@ class MinioClient:
         presigned: bool = False,
     ) -> str:
         """根据 ``presigned`` 返回对象的预签名地址或外部直链。"""
+        self._check_common_bucket(bucket_name)
         if not presigned:
             endpoint = settings.EXTERNAL_MINIO_ENDPOINT.rstrip("/")
             return f"{endpoint}/{bucket_name}/{object_name}"
@@ -306,6 +314,7 @@ class MinioClient:
 
     def stat_file(self, bucket_name: str, object_name: str) -> int | None:
         """获取文件大小（字节），文件不存在时返回 None"""
+        self._check_common_bucket(bucket_name)
         try:
             client = self._get_client()
             stat = client.stat_object(bucket_name=bucket_name, object_name=object_name)
@@ -321,6 +330,7 @@ class MinioClient:
 
     async def adownload_file(self, bucket_name: str, object_name: str) -> bytes:
         """异步下载文件"""
+        self._check_common_bucket(bucket_name)
         response = None
         try:
             response = await asyncio.to_thread(self._get_client().get_object, bucket_name=bucket_name, object_name=object_name)

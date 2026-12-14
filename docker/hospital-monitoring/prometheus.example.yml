@@ -1,0 +1,15 @@
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+  evaluation_interval: 15s
+
+rule_files:
+  - hospital-alerts.yml
+
+scrape_configs:
+  - job_name: hospital-operations
+    metrics_path: /api/v1/hospital/operations/metrics
+    authorization:
+      credentials_file: /run/secrets/hospital_ops_token
+    static_configs:
+      - targets: ["hospital-api:8001"]

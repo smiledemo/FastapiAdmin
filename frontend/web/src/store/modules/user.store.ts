@@ -54,7 +54,7 @@ export const useUserStore = defineStore(
     // 搜索历史记录
     const searchHistory = ref<AppRouteRecord[]>([]);
     // 访问令牌
-    const accessToken = ref("");
+    const accessToken = ref(Auth.getAccessToken());
     // 刷新令牌
     const refreshToken = ref("");
     // 路由列表
@@ -487,6 +487,7 @@ export const useUserStore = defineStore(
     persist: {
       key: "user",
       storage: localStorage,
+      omit: ["accessToken"],
     },
   }
 );

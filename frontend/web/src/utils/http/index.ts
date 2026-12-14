@@ -238,7 +238,7 @@ request.interceptors.response.use(
     const data = response.data;
 
     if (data.code !== ResultEnum.SUCCESS) {
-      ElMessage.error(data.msg);
+      if ((response.config as ExtendedRequestConfig).showErrorMessage !== false) ElMessage.error(data.msg);
       return Promise.reject(response);
     }
 
@@ -254,6 +254,7 @@ request.interceptors.response.use(
     return response;
   },
   async (error: AxiosError<ApiResponse>) => {
+    const quiet = (error.config as ExtendedRequestConfig | undefined)?.showErrorMessage === false;
     // ── 网络错误（无响应体） ──
     if (!error.response) {
       let errorMessage = "网络连接异常";
@@ -266,8 +267,10 @@ request.interceptors.response.use(
         errorMessage = "网络连接错误，请检查您的网络设置";
       }
 
-      console.error("网络请求失败:", error);
-      ElMessage.error(errorMessage);
+      if (!quiet) {
+        console.error("网络请求失败:", error);
+        ElMessage.error(errorMessage);
+      }
       return Promise.reject(new Error(errorMessage));
     }
 
@@ -356,6 +359,7 @@ request.interceptors.response.use(
     }
 
     // ── 业务错误（按 code 分类） ──
+    if (quiet) return Promise.reject(new HttpError(data?.msg || error.message, status));
     if (data?.code === ResultEnum.ERROR) {
       ElMessage.error(data.msg || "请求错误");
       return Promise.reject(new HttpError(data.msg || "请求错误", ApiStatus.error));

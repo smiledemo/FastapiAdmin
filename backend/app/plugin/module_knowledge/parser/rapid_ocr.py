@@ -6,6 +6,7 @@ RapidOCR 解析器 - 纯OCR文字识别
 
 import os
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -16,6 +17,8 @@ from PIL import Image
 from rapidocr import EngineType, LangDet, LangRec, ModelType, OCRVersion, RapidOCR
 
 from app.core.logger import logger
+
+PDFIUM_LOCK = threading.RLock()
 
 
 class RapidOCRParser(BaseDocumentProcessor):
@@ -28,6 +31,7 @@ class RapidOCRParser(BaseDocumentProcessor):
     def __init__(self, det_box_thresh: float = 0.3):
         self.ocr = None
         self.det_box_thresh = det_box_thresh
+        self._recognition_lock = threading.Lock()
 
     def _get_model_params(self) -> dict[str, object]:
         return {
@@ -69,6 +73,12 @@ class RapidOCRParser(BaseDocumentProcessor):
         except Exception as e:
             raise OCRException(f"RapidOCR模型加载失败: {str(e)}", self.get_service_name(), "load_failed")
 
+    def recognize_image(self, image):
+        """Return RapidOCR's boxes, text and confidence for a local image."""
+        with self._recognition_lock:
+            self._load_model()
+            return self.ocr(image)
+
     def process_image(self, image, params: dict | None = None) -> str:
         """
         处理单张图像并提取文本
@@ -83,8 +93,6 @@ class RapidOCRParser(BaseDocumentProcessor):
         Returns:
             str: 提取的文本内容
         """
-        self._load_model()
-
         try:
             # 处理不同类型的输入
             if isinstance(image, str):
@@ -98,7 +106,7 @@ class RapidOCRParser(BaseDocumentProcessor):
             try:
                 # 执行 OCR
                 start_time = time.time()
-                result = self.ocr(image_path)
+                result = self.recognize_image(image_path)
                 processing_time = time.time() - start_time
 
                 # 提取文本
@@ -121,6 +129,8 @@ class RapidOCRParser(BaseDocumentProcessor):
                     except Exception as e:
                         logger.warning(f"临时文件清理失败: {image_path} - {e}")
 
+        except OCRException:
+            raise
         except Exception as e:
             error_msg = f"图像OCR处理失败: {str(e)}"
             logger.error(error_msg)
@@ -157,6 +167,10 @@ class RapidOCRParser(BaseDocumentProcessor):
         Returns:
             str: 提取的文本
         """
+        with PDFIUM_LOCK:
+            return self._process_pdf(pdf_path, params)
+
+    def _process_pdf(self, pdf_path: str, params: dict | None = None) -> str:
         if not os.path.exists(pdf_path):
             raise OCRException(f"PDF 文件不存在: {pdf_path}", self.get_service_name(), "file_not_found")
 

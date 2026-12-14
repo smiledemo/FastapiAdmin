@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>医院离线材料打开工具</title>
+  <style>
+    body { font: 1rem/1.6 system-ui, sans-serif; color: #172c36; background: #f6fafb; margin: 8vh auto; padding: 0 1rem; max-width: 34rem; }
+    form { display: grid; gap: .8rem; padding: 1.25rem; background: white; border: 1px solid #c2d2d9; border-radius: .75rem; }
+    h1 { font-size: 1.55rem; }
+    label { display: grid; gap: .25rem; }
+    input, button { font: inherit; padding: .5rem; min-width: 0; }
+    button { color: white; background: #135c67; border: 0; border-radius: .35rem; cursor: pointer; }
+    #download { margin-top: 1rem; }
+  </style>
+</head>
+<body>
+  <h1>医院离线材料打开工具</h1>
+  <p>选择 .hmp 材料包并输入领取时保存的口令。请在受信任的设备打开，按领取期限使用，结束后清理加密包、解压副本及口令。</p>
+  <form id="reader">
+    <label>加密材料包<input id="packet" type="file" accept=".hmp" required></label>
+    <label>解密口令<input id="secret" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+    <button type="submit">解密材料包</button>
+    <output id="status" aria-live="polite"></output>
+  </form>
+  <p id="download" hidden><a id="save" download="医院应评材料.zip">保存解密后的 ZIP</a> · <button id="clear" type="button">清除本页材料</button></p>
+  <script>
+    const reader = document.getElementById("reader");
+    const packet = document.getElementById("packet");
+    const secret = document.getElementById("secret");
+    const status = document.getElementById("status");
+    const download = document.getElementById("download");
+    const save = document.getElementById("save");
+    const button = reader.querySelector("button");
+    let link;
+    function clearLink() {
+      if (link) URL.revokeObjectURL(link);
+      link = undefined;
+      save.removeAttribute("href");
+      download.hidden = true;
+    }
+    document.getElementById("clear").addEventListener("click", () => {
+      clearLink();
+      reader.reset();
+      status.value = "本页材料已清除。请另行删除已保存的文件。";
+    });
+    window.addEventListener("pagehide", clearLink);
+    reader.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      clearLink();
+      const file = packet.files[0];
+      const keyText = secret.value.trim();
+      if (!globalThis.crypto?.subtle) {
+        status.value = "本浏览器无法在本地文件中解密。请用支持 Web Crypto 的浏览器打开工具。";
+        return;
+      }
+      if (!file || file.size > 22 * 1024 * 1024 || !/^[a-fA-F0-9]{64}$/.test(keyText)) {
+        status.value = "请选择有效的材料包并输入 64 位十六进制口令。";
+        return;
+      }
+      button.disabled = true;
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const magic = Uint8Array.of(72, 77, 80, 49);
+        if (bytes.length < 33 || !magic.every((value, index) => bytes[index] === value)) throw new Error("format");
+        const key = await crypto.subtle.importKey("raw", Uint8Array.from(keyText.match(/../g), (value) => parseInt(value, 16)), "AES-GCM", false, ["decrypt"]);
+        const zip = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.subarray(4, 16), additionalData: magic }, key, bytes.subarray(16));
+        link = URL.createObjectURL(new Blob([zip], { type: "application/zip" }));
+        save.href = link;
+        download.hidden = false;
+        secret.value = "";
+        status.value = "解密成功，可保存 ZIP。";
+      } catch {
+        status.value = "解密失败。请核对口令及材料包是否完整。";
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

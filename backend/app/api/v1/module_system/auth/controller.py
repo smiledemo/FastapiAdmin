@@ -24,6 +24,7 @@ from app.core.redis_crud import RedisCURD
 from app.core.router_class import OperationLogRoute
 from app.core.security import CustomOAuth2PasswordRequestForm
 
+from .hospital_sso import HospitalSSORouter
 from .oauth_service import (
     STATE_PREFIX,
     _callback_url,
@@ -53,6 +54,10 @@ from .service import (
 
 AuthRouter = APIRouter(route_class=OperationLogRoute, prefix="/auth", tags=["系统管理", "认证授权"])
 
+AuthRouter.include_router(HospitalSSORouter)
+# Refresh requests and responses carry credentials and bypass operation-body logging.
+TokenRouter = APIRouter()
+
 _AUTH_TENANTS_NS = "auth_tenants"
 
 
@@ -76,7 +81,7 @@ async def login_for_access_token_controller(
     return SuccessResponse(data=login_result, msg="登录成功")
 
 
-@AuthRouter.post(
+@TokenRouter.post(
     "/token/refresh",
     summary="刷新token",
     response_model=ResponseSchema[JWTOutSchema],
@@ -87,7 +92,12 @@ async def get_new_token_controller(
     redis: Annotated[Redis, Depends(redis_getter)],
 ) -> JSONResponse:
     new_token = await LoginService.refresh_token(db=db, redis=redis, refresh_token=payload)
-    return SuccessResponse(data=new_token, msg="刷新成功")
+    response = SuccessResponse(data=new_token, msg="刷新成功")
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+AuthRouter.include_router(TokenRouter)
 
 
 @AuthRouter.get(

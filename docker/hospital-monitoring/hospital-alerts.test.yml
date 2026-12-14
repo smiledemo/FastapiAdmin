@@ -1,0 +1,125 @@
+rule_files:
+  - hospital-alerts.yml
+
+evaluation_interval: 15s
+
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'up{job="hospital-operations",instance="api"}'
+        values: '1 0 0 0 0 0 0 0 0'
+      - series: 'hospital_dependency_up{job="hospital-operations",instance="api",dependency="archive_storage"}'
+        values: '1 0 0 0 0 0 0 0 0'
+      - series: 'hospital_worker_up{job="hospital-operations",instance="api",worker="metric_run"}'
+        values: '1 0 0 0 0 0 0 0 0'
+      - series: 'hospital_queue_oldest_queue_seconds{job="hospital-operations",instance="api",queue="archive_ocr"}'
+        values: '360+0x8'
+      - series: 'hospital_operation_duration_seconds_count{job="hospital-operations",instance="api",operation="clause_model",outcome="error"}'
+        values: '0+1x8'
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: HospitalDependencyUnavailable
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: HospitalDependencyUnavailable
+        exp_alerts:
+          - exp_labels:
+              job: hospital-operations
+              instance: api
+              dependency: archive_storage
+              severity: critical
+              owner: platform
+            exp_annotations:
+              summary: 医院依赖 archive_storage 不可用
+      - eval_time: 2m
+        alertname: HospitalWorkerUnavailable
+        exp_alerts:
+          - exp_labels:
+              worker: metric_run
+              severity: critical
+              owner: platform
+            exp_annotations:
+              summary: 医院 Worker metric_run 心跳失效
+      - eval_time: 2m
+        alertname: HospitalMetricsTargetUnavailable
+        exp_alerts:
+          - exp_labels:
+              job: hospital-operations
+              instance: api
+              severity: critical
+              owner: platform
+            exp_annotations:
+              summary: 医院平台监控采集不可用
+      - eval_time: 2m
+        alertname: HospitalQueueDelayed
+        exp_alerts:
+          - exp_labels:
+              job: hospital-operations
+              instance: api
+              queue: archive_ocr
+              severity: warning
+              owner: platform
+            exp_annotations:
+              summary: 医院队列 archive_ocr 积压或有过期租约
+      - eval_time: 2m
+        alertname: HospitalModelErrors
+        exp_alerts:
+          - exp_labels:
+              operation: clause_model
+              severity: warning
+              owner: model
+            exp_annotations:
+              summary: 医院模型调用 clause_model 连续失败
+  - interval: 15s
+    input_series:
+      - series: 'hospital_collection_unknown{job="hospital-operations",instance="api"}'
+        values: '1+0x9 0'
+      - series: 'hospital_collection_oldest_active_seconds{job="hospital-operations",instance="api"}'
+        values: '960+0x10'
+      - series: 'hospital_collection_failures_15m{job="hospital-operations",instance="api"}'
+        values: '2+0x10'
+      - series: 'hospital_collection_failures_15m{job="hospital-operations",instance="replica"}'
+        values: '2+0x10'
+      - series: 'hospital_collection_watermark_blocks_15m{job="hospital-operations",instance="api",outcome="count_mismatch"}'
+        values: '1+0x10'
+      - series: 'hospital_collection_quality_results_15m{job="hospital-operations",instance="api",outcome="rejected"}'
+        values: '5+0x10'
+      - series: 'hospital_collection_quality_results_15m{job="hospital-operations",instance="api",outcome="error"}'
+        values: '0 1+0x9'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: HospitalCollectionUnconfirmed
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: HospitalCollectionUnconfirmed
+        exp_alerts:
+          - exp_labels: {severity: warning, owner: data}
+            exp_annotations:
+              summary: 医院采集存在待确认作业，按原编号查询引擎状态
+      - eval_time: 2m30s
+        alertname: HospitalCollectionUnconfirmed
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: HospitalCollectionDelayed
+        exp_alerts:
+          - exp_labels: {severity: warning, owner: data}
+            exp_annotations:
+              summary: 医院采集作业长时间未结束
+      - eval_time: 2m
+        alertname: HospitalCollectionFailures
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: HospitalCollectionWatermarkBlocked
+        exp_alerts:
+          - exp_labels: {severity: warning, owner: data, outcome: count_mismatch}
+            exp_annotations:
+              summary: 医院采集批次未按正常流程推进水位（count_mismatch）
+      - eval_time: 0m
+        alertname: HospitalCollectionQualityError
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: HospitalCollectionQualityError
+        exp_alerts:
+          - exp_labels: {severity: warning, owner: data}
+            exp_annotations:
+              summary: 医院采集质控执行失败

@@ -67,6 +67,13 @@
                           @register="setAuthPanel('register')"
                           @oauth="handleOAuthLogin"
                         />
+                        <ElButton
+                          v-if="hospitalLoginEnabled"
+                          class="mt-3 w-full"
+                          :loading="hospitalLoginBusy"
+                          @click="startHospitalLogin"
+                          >医院统一身份登录</ElButton
+                        >
                       </template>
 
                       <FaLoginMobilePanel
@@ -274,6 +281,61 @@ function backToAccountLogin() {
 function handleOAuthLogin(provider: OAuthProvider) {
   startOAuthLogin(provider);
 }
+
+const hospitalLoginEnabled = ref(false);
+const hospitalLoginBusy = ref(false);
+const hospitalAuthBase =
+  (import.meta.env.VITE_APP_BASE_API || "/api/v1").replace(/\/$/, "") + "/system/auth/hospital-sso";
+
+function startHospitalLogin() {
+  window.location.assign(hospitalAuthBase + "/login");
+}
+
+async function loadHospitalLogin() {
+  try {
+    const response = await fetch(hospitalAuthBase + "/options", { cache: "no-store" });
+    if (response.ok) hospitalLoginEnabled.value = (await response.json()).data?.enabled === true;
+  } catch {
+    hospitalLoginEnabled.value = false;
+  }
+}
+
+async function tryConsumeHospitalLogin() {
+  const status = route.query.hospital_sso;
+  if (!status || hospitalLoginBusy.value) return;
+  hospitalLoginBusy.value = true;
+  try {
+    const query = { ...route.query };
+    delete query.hospital_sso;
+    await router.replace({ path: route.path, query });
+    if (status !== "ready") {
+      ElMessage.error("医院统一身份登录失败，请核对账号或联系院方管理员。");
+      return;
+    }
+    const response = await fetch(hospitalAuthBase + "/exchange", {
+      method: "POST",
+      credentials: "include",
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error("Hospital sign-in failed");
+    const { access_token: access, refresh_token: refresh } = (await response.json()).data;
+    if (typeof access !== "string" || typeof refresh !== "string")
+      throw new Error("Missing credentials");
+    Auth.setTokens(access, refresh, false);
+    userStore.setToken(access, refresh);
+    userStore.setLoginStatus(true);
+    await router.replace("/hospital/foundation");
+  } catch {
+    ElMessage.error("医院登录凭据已失效，请重新发起登录。");
+  } finally {
+    hospitalLoginBusy.value = false;
+  }
+}
+
+watch(
+  () => route.query.hospital_sso,
+  () => void tryConsumeHospitalLogin()
+);
 
 async function tryConsumeOAuthCallback() {
   const q = route.query;
@@ -569,6 +631,8 @@ let voteTimer: ReturnType<typeof setTimeout> | null = null;
 
 onMounted(async () => {
   setupAccount("super");
+  void loadHospitalLogin();
+  await tryConsumeHospitalLogin();
   await configStore.getConfig(true);
   await tryConsumeOAuthCallback();
   if (userStore.isLogin) {
