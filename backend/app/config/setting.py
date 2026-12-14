@@ -2,9 +2,9 @@ import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
-from urllib.parse import quote_plus
+from urllib.parse import quote, quote_plus
 
-from pydantic import Field
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.common.enums import EnvironmentEnum
@@ -64,8 +64,14 @@ class Settings(BaseSettings):
     # ================================================= #
     SECRET_KEY: str = "vgb0tnl9d58+6n-6h-ea&u^1#s0ccp!794=krylxcjq75vzps$"  # JWT密钥
     ALGORITHM: str = "HS256"  # JWT算法
-    ACCESS_TOKEN_EXPIRE_SECONDS: int = 60 * 60 * 12  # access_token过期时间(秒)12 小时
-    REFRESH_TOKEN_EXPIRE_SECONDS: int = 60 * 60 * 12  # refresh_token过期时间(秒)12 小时
+    ACCESS_TOKEN_EXPIRE_SECONDS: int = Field(
+        default=60 * 60 * 12,
+        validation_alias=AliasChoices("ACCESS_TOKEN_EXPIRE_SECONDS", "ACCESS_TOKEN_EXPIRE_MINUTES"),
+    )  # access_token过期时间(秒)12 小时
+    REFRESH_TOKEN_EXPIRE_SECONDS: int = Field(
+        default=60 * 60 * 12,
+        validation_alias=AliasChoices("REFRESH_TOKEN_EXPIRE_SECONDS", "REFRESH_TOKEN_EXPIRE_MINUTES"),
+    )  # refresh_token过期时间(秒)12 小时
     TOKEN_TYPE: str = "Bearer"  # token类型（RFC 6750 标准大小写）
     TOKEN_SLIDING_EXPIRE: bool = True  # 是否启用滑动过期(用户操作时自动续期)
 
@@ -122,6 +128,7 @@ class Settings(BaseSettings):
     REDIS_DB_NAME: int = 1
     REDIS_USER: str = ""
     REDIS_PASSWORD: str = ""
+    REDIS_URL: str = ""  # ARQ 使用独立 Redis 时配置
 
     # ================================================= #
     # ******************** 验证码配置 ******************* #
@@ -335,6 +342,15 @@ class Settings(BaseSettings):
         else:
             db_connect = f"sqlite:///{self.DATABASE_NAME}.db"
         return db_connect
+
+    @property
+    def REDIS_URI(self) -> str:
+        auth = ""
+        if self.REDIS_PASSWORD:
+            user = quote(self.REDIS_USER, safe="")
+            password = quote(self.REDIS_PASSWORD, safe="")
+            auth = f"{user}:{password}@"
+        return f"redis://{auth}{self.REDIS_HOST}:{self.REDIS_PORT}/{self.REDIS_DB_NAME}"
 
     @property
     def FASTAPI_CONFIG(self) -> dict[str, Any]:

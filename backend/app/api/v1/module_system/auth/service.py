@@ -277,8 +277,8 @@ class LoginService:
             login_location=login_location,
         )
 
-        access_expires = timedelta(seconds=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-        refresh_expires = timedelta(seconds=settings.REFRESH_TOKEN_EXPIRE_MINUTES)
+        access_expires = timedelta(seconds=settings.ACCESS_TOKEN_EXPIRE_SECONDS)
+        refresh_expires = timedelta(seconds=settings.REFRESH_TOKEN_EXPIRE_SECONDS)
         if hospital_identity is not None:
             remaining = timedelta(seconds=max(1, hospital_identity["expires_at"] - int(time())))
             access_expires, refresh_expires = min(access_expires, remaining), min(refresh_expires, remaining)
@@ -388,8 +388,8 @@ class LoginService:
             if stored != refresh_token.refresh_token:
                 raise CustomException(msg="刷新凭证已失效", code=10401, status_code=401)
 
-        access_expires = timedelta(seconds=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-        refresh_expires = timedelta(seconds=settings.REFRESH_TOKEN_EXPIRE_MINUTES)
+        access_expires = timedelta(seconds=settings.ACCESS_TOKEN_EXPIRE_SECONDS)
+        refresh_expires = timedelta(seconds=settings.REFRESH_TOKEN_EXPIRE_SECONDS)
         if SESSION_FIELD in session:
             remaining = timedelta(seconds=max(1, session[SESSION_FIELD]["expires_at"] - int(time())))
             access_expires, refresh_expires = min(access_expires, remaining), min(refresh_expires, remaining)

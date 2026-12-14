@@ -194,37 +194,19 @@ async def get_current_user(
     return await _authenticate(token, db, redis, request)
 
 
-async def get_current_user_ws(
-    token: str = Query(..., description="认证token"),
-    db: AsyncSession = Depends(db_getter),
-    redis: Redis = Depends(redis_getter),
-) -> AuthSchema:
-    """获取当前用户（WebSocket专用，从查询参数获取token）
-
-    参数:
-    - token (str): 认证token
-    - db (AsyncSession): 数据库会话
-    - redis (Redis): Redis连接
-
-    返回:
-    - AuthSchema: 认证信息模型
-    """
-    return await _authenticate(token, db, redis)
-
-
 async def _authenticate(
     token: str,
     db: AsyncSession,
     redis: Redis,
-    request: Request | None = None,
+    request: Request,
 ) -> AuthSchema:
-    """核心认证逻辑（HTTP 与 WebSocket 共享）
+    """HTTP 请求认证逻辑
 
     参数:
     - token: 访问令牌
     - db: 请求级事务会话
     - redis: Redis连接
-    - request: HTTP 请求对象（WebSocket 场景为 None）
+    - request: HTTP 请求对象
 
     返回:
     - AuthSchema: 认证信息模型
@@ -237,10 +219,8 @@ async def _authenticate(
         token = token.split(" ")[1]
 
     # 优先使用 TenantMiddleware 缓存在 request.state.ctx 中的会话信息（避免重复 Redis 读取）
-    user_info = None
-    if request:
-        ctx = getattr(request.state, "ctx", None)
-        user_info = ctx.jwt_user_info if ctx else None
+    ctx = getattr(request.state, "ctx", None)
+    cached_user_info = ctx.jwt_user_info if ctx else None
 
     if cached_user_info and ctx.jwt_payload is not None:
         if ctx.jwt_payload.is_refresh:
@@ -274,14 +254,13 @@ async def _authenticate(
         await validate_hospital_session(lookup_db, user, user_info)
 
     # 设置请求上下文（仅在当前 request 对象上，业务方通过 request.state.ctx 读取）
-    if request:
-        request.state.ctx = replace(
-            (getattr(request.state, "ctx", None) or RequestContext()),
-            user_id=user.id,
-            user_username=user.username,
-            session_id=session_id,
-            session_info=user_info,
-        )
+    request.state.ctx = replace(
+        ctx or RequestContext(),
+        user_id=user.id,
+        user_username=user.username,
+        session_id=session_id,
+        session_info=user_info,
+    )
 
     # 返回的 auth.db 指向请求级事务会话，供后续读写操作使用
     auth = AuthSchema(db=db, tenant_id=tenant_id, check_data_scope=False)
